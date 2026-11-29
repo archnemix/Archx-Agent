@@ -56,15 +56,15 @@ COMMAND: cargo test -p archx-training --locked
 
 [1m[93mwarning[0m: `archx-training` (lib) generated 2 warnings
 [1m[93mwarning[0m: `archx-training` (lib test) generated 2 warnings (2 duplicates)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 42.84s
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 40.72s
 [1m[92m     Running[0m unittests src\lib.rs (target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.exe)
 
 running 28 tests
 test config::tests::lion_uses_less_optimizer_memory_than_adamw_and_checkpointing_shrinks_activations ... ok
 test config::tests::moe_increases_total_params_more_than_active_params ... ok
+test app::tests::manifest_satisfies_archx_shared_ready_and_file_contract ... ok
 test config::tests::sanitize_keeps_head_and_kv_divisibility_valid ... ok
 test config::tests::size_prediction_and_chinchilla_ratio_adjuster_work ... ok
-test app::tests::manifest_satisfies_archx_shared_ready_and_file_contract ... ok
 test dataset::tests::jsonl_and_csv_parsers_extract_prompt_response_and_columns ... ok
 test dataset::tests::builtin_dataset_deduplicates_and_splits_deterministically ... ok
 test hardware::tests::live_hardware_probe_and_optimization_plan_succeed ... ok
@@ -89,7 +89,7 @@ test trainer::tests::moe_pipeline_with_muon_trains_and_records_expert_load ... o
 test trainer::tests::end_to_end_pipeline_trains_exports_genesis_and_provenance_and_generates_tokens ... ok
 test trainer::tests::real_learning_memorizes_pattern_and_mutates_safetensors_weights ... ok
 
-test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.98s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.55s
 
 [1m[92m     Running[0m unittests src\bin\archx-training.rs (target\debug\build\archx-training/3c2617e712f2c5ba\out\archx_training-3c2617e712f2c5ba.exe)
 
@@ -175,6 +175,6 @@ COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p a
 
 [1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
 [1m[93mwarning[0m: `archx-training` (lib) generated 2 warnings
-[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 07s
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 49.96s
 PASS: Windows GUI subsystem 2 (no console)
 PASS: Archnemix Windows product metadata verified
