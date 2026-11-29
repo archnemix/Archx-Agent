@@ -75,10 +75,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
 fn short_source_name(src: DatasetSource) -> &'static str {
     match src {
-        DatasetSource::BuiltinDialogues => "Tiny Dialogues",
-        DatasetSource::BuiltinReasoning => "Micro Reasoning",
-        DatasetSource::BuiltinCode => "Rust & Python",
-        DatasetSource::BuiltinLiterature => "Classic Prose",
+        DatasetSource::BuiltinTinyDialogues => "Tiny Dialogues",
+        DatasetSource::BuiltinRustCode => "Rust & Algorithms",
+        DatasetSource::BuiltinLogicQa => "Logic Q&A",
+        DatasetSource::BuiltinClassicVerse => "Classic Verse",
         DatasetSource::LocalPath => "Local Files",
         DatasetSource::HuggingFaceHub => "Hugging Face",
         DatasetSource::KaggleDataset => "Kaggle",

@@ -5,7 +5,7 @@ use iced::{Border, Center, Color, Element, Fill, Theme};
 
 use archx_shared::style;
 
-use crate::app::{App, BannerTone, Message, OpenPicker, PipelineStage, Surface};
+use crate::app::{App, Message, OpenPicker, PipelineStage, Surface};
 
 const ICON_MONITOR: &[u8] = include_bytes!("../../../shared/assets/icons/monitor.svg");
 const ICON_CHAT: &[u8] = include_bytes!("../../../shared/assets/icons/message-square.svg");
@@ -470,16 +470,13 @@ pub fn metric_strip(items: [(&'static str, String); 4]) -> Element<'static, Mess
 
 /// Quiet dismissible status toast.
 pub fn banner_notice(app: &App) -> Element<'_, Message> {
-    let Some(b) = &app.banner else {
+    let Some((is_err, msg)) = &app.banner else {
         return space().height(0).into();
     };
-    let text_col = match b.tone {
-        BannerTone::Danger | BannerTone::Warn => style::WHITE,
-        BannerTone::Success | BannerTone::Info => style::TEXT_2,
-    };
+    let text_col = if *is_err { style::WHITE } else { style::TEXT_2 };
     container(
         row![
-            text(b.text.clone()).size(12.5).color(text_col).width(Fill),
+            text(msg.clone()).size(12.5).color(text_col).width(Fill),
             button(text("×").size(14).color(style::GREY))
                 .padding([2, 8])
                 .on_press(Message::DismissBanner)
@@ -652,13 +649,12 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::UiComplexity;
-    use crate::config::Routing;
+    use crate::config::{Routing, UiComplexity};
 
     #[test]
     fn all_surfaces_and_pipeline_stages_render_without_panicking() {
         std::env::set_var("ARCHX_SNAPSHOT", "render_test.png");
-        let mut app = App::new();
+        let mut app = App::new(None);
         app.prepare_snapshot("pipeline");
 
         for complexity in UiComplexity::ALL {

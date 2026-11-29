@@ -724,31 +724,31 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         ),
         (
             "CPU",
-            exec.target == ComputeTarget::CpuSimd,
-            Message::SelectComputeTarget(ComputeTarget::CpuSimd),
+            exec.target == ComputeTarget::Cpu,
+            Message::SelectComputeTarget(ComputeTarget::Cpu),
         ),
         (
             "GPU",
-            exec.target == ComputeTarget::GpuWgsl,
-            Message::SelectComputeTarget(ComputeTarget::GpuWgsl),
+            exec.target == ComputeTarget::Gpu,
+            Message::SelectComputeTarget(ComputeTarget::Gpu),
         ),
     ];
 
     let prec_choices = vec![
         (
             "FP32",
-            exec.precision == PrecisionMode::Fp32Exact,
-            Message::SelectPrecisionMode(PrecisionMode::Fp32Exact),
+            exec.precision == PrecisionMode::Fp32Strict,
+            Message::SelectPrecisionMode(PrecisionMode::Fp32Strict),
         ),
         (
             "BF16",
-            exec.precision == PrecisionMode::Bf16Mixed,
-            Message::SelectPrecisionMode(PrecisionMode::Bf16Mixed),
+            exec.precision == PrecisionMode::Bf16MixedPlan,
+            Message::SelectPrecisionMode(PrecisionMode::Bf16MixedPlan),
         ),
         (
             "FP16",
-            exec.precision == PrecisionMode::Fp16WgslMixed,
-            Message::SelectPrecisionMode(PrecisionMode::Fp16WgslMixed),
+            exec.precision == PrecisionMode::Fp16Wgsl,
+            Message::SelectPrecisionMode(PrecisionMode::Fp16Wgsl),
         ),
     ];
 
