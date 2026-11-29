@@ -189,7 +189,8 @@ fn builtin_size(app: &App, source: DatasetSource) -> Option<(usize, usize)> {
 }
 
 /// One mix row: checkbox · name + live size · weight stepper (×1…×8) · remove (external only).
-fn mix_row(app: &App, entry: &DatasetEntry) -> Element<'_, Message> {
+// All row content is owned (names are cloned to String, ids/flags are Copy).
+fn mix_row(app: &App, entry: &DatasetEntry) -> Element<'static, Message> {
     let eid = entry.id;
     let enabled = entry.enabled;
     let focused = eid == app.cfg.dataset.focused_entry_id;
