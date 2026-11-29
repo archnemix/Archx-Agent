@@ -1040,11 +1040,12 @@ impl App {
     }
 
     fn probe_failure_seen(&mut self, id: &str, output: &str) {
-        let status = output.split(' ').next().and_then(|word| word.strip_prefix("HTTP")).and_then(|code| code.parse::<u16>().ok());
-        let diagnosis = match status {
-            Some(code) => diagnostics::from_http(code, Some(output)),
-            None => diagnostics::from_http(500, Some(output)),
-        };
+        // Only attribute an explicit HTTP refusal. A missing key, a timeout or
+        // an unexpected test word is not evidence that the model is broken.
+        let Some(status) = output.strip_prefix("HTTP ")
+            .and_then(|rest| rest.split_whitespace().next())
+            .and_then(|code| code.parse::<u16>().ok()) else { return; };
+        let diagnosis = diagnostics::from_http(status, Some(output));
         if let Some(note) = self.model_health.record_failure(id, &diagnosis, storage::now_secs()) {
             self.settings.status = note;
         }

@@ -539,3 +539,17 @@ fn personalisation_is_saved_and_prefix_is_only_for_chat_requests() {
     assert_eq!(personalisation_prefix("", ""), "");
     assert!(!personalisation_prefix("a\nb", "").contains("a\nb"));
 }
+
+#[test]
+fn key_rate_limits_do_not_disable_the_tested_model() {
+    let _dir = ConfigDir::new("probe-rate-limit");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    app.settings.probe_busy = true;
+    let nonce = app.settings.probe_nonce;
+    for _ in 0..4 {
+        let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(),
+            Err("HTTP 429 · rate limited".into())));
+    }
+    assert!(app.model_health.is_enabled("vendor/one"), "a key rate limit is not a model failure");
+}
