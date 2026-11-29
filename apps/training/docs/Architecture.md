@@ -97,6 +97,12 @@ context:
   table, data & hardware provenance, outcome, sampled step table) into the
   run directory on `TrainEvent::Finished`; the completion banner points at
   the saved report.
+- ✅ **One-click live neural activity on Train** (user-requested): an
+  opt-in "Neural activity" toggle on the active Train screen lifts
+  `TelemetryMode` from `Off` (back to `Off` on untoggle) and reveals the
+  latest `NeuralSnapshot` — 16×16 weight & gradient heatmaps with peaks
+  plus the MoE expert-load strip — so the parameters are visibly changing
+  while the model learns.
 - ⏳ Stage 02 Architecture & Ratio Sizing → stage screen with Live Spec
   Card inspector; stage 03 Compute & Benchmark polish (one-time calibration
   + recommended max size + time estimator surfacing).
