@@ -19,6 +19,18 @@ pub enum Stage {
     Export,
 }
 
+impl Default for Stage {
+    fn default() -> Self {
+        Stage::Data
+    }
+}
+
+impl std::fmt::Display for Stage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 impl Stage {
     pub const ORDER: [Stage; 6] = [
         Stage::Data,
