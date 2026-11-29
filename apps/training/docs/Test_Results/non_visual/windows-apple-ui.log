@@ -40,6 +40,26 @@ COMMAND: cargo test -p archx-training --locked
     [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[93mwarning[0m[1m[97m: unused variable: `cur_name`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:298:31
+    [1m[96m|[0m
+[1m[96m298[0m [1m[96m|[0m     let (cur_bytes, cur_docs, cur_name) = match &app.dataset {
+    [1m[96m|[0m                               [1m[93m^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_cur_name`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused variable: `final_docs`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:312:23
+    [1m[96m|[0m
+[1m[96m312[0m [1m[96m|[0m     let (final_bytes, final_docs, active_count) = match &app.dataset {
+    [1m[96m|[0m                       [1m[93m^^^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_final_docs`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `active_count`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:312:35
+    [1m[96m|[0m
+[1m[96m312[0m [1m[96m|[0m     let (final_bytes, final_docs, active_count) = match &app.dataset {
+    [1m[96m|[0m                                   [1m[93m^^^^^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_active_count`[0m
+
 [1m[93mwarning[0m[1m[97m: type `NativeRuntime` is more private than the item `tokenization::engine::RuntimeTokenizer::Native::0`[0m
   [1m[96m--> [0mapps\training\src\tokenization\engine.rs:81:12
    [1m[96m|[0m
@@ -53,26 +73,26 @@ COMMAND: cargo test -p archx-training --locked
    [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^[0m
    [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
 
-[1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[93mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 45.89s
+[1m[93mwarning[0m: `archx-training` (lib) generated 4 warnings (run `cargo fix --lib -p archx-training` to apply 3 suggestions)
+[1m[93mwarning[0m: `archx-training` (lib test) generated 4 warnings (4 duplicates)
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 33.93s
 [1m[92m     Running[0m unittests src\lib.rs (target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.exe)
 
 running 48 tests
 test app::tests::manifest_satisfies_archx_shared_ready_and_file_contract ... ok
 test compute::tests::live_hardware_probe_and_optimization_plan_succeed ... ok
-test compute::tests::live_compute_benchmark_runs_cleanly_on_any_host ... ok
 test compute::tests::three_workload_tiers_scale_resources_and_respect_cpu_only_hosts ... ok
 test config::tests::lion_uses_less_optimizer_memory_than_adamw_and_checkpointing_shrinks_activations ... ok
 test config::tests::moe_increases_total_params_more_than_active_params ... ok
-test config::tests::sanitize_keeps_head_and_kv_divisibility_valid ... ok
+test compute::tests::live_compute_benchmark_runs_cleanly_on_any_host ... ok
 test config::tests::ratio_actively_resizes_model_without_overwriting_user_steps ... ok
+test config::tests::sanitize_keeps_head_and_kv_divisibility_valid ... ok
 test config::tests::size_prediction_and_chinchilla_ratio_adjuster_work ... ok
 test data::tests::jsonl_and_csv_parsers_extract_prompt_response_and_columns ... ok
 test data::tests::builtin_dataset_deduplicates_and_splits_deterministically ... ok
+test data::tests::multi_dataset_combiner_tracks_current_and_final_sizes ... ok
 test engine::optim::tests::all_four_optimizers_reduce_quadratic_objective ... ok
 test engine::optim::tests::lr_schedules_warm_up_and_stay_bounded ... ok
-test data::tests::multi_dataset_combiner_tracks_current_and_final_sizes ... ok
 test engine::optim::tests::per_micro_batch_accum_matches_full_batch_gradient_step_exactly ... ok
 test engine::rng::tests::greedy_and_top_k_sampling_respect_constraints ... ok
 test engine::rng::tests::same_seed_yields_identical_sequences_across_all_four_prng_engines ... ok
@@ -87,7 +107,7 @@ test labs::tests::every_lab_has_a_full_descriptor ... ok
 test labs::tests::live_engines_cover_the_language_and_code_labs ... ok
 test models::tests::chunked_cross_entropy_matches_full_logits_and_gradients ... ok
 test models::tests::sandwich_norm_softcap_and_sparse_moe_backpropagate_cleanly ... ok
-test models::tests::seeded_init_is_deterministic_and_genesis_safetensors_reloads_across_seeds ... ok
+test app::tests::persisted_documents_pass_credential_guard_and_never_touch_agent_files ... ok
 test pipeline::stages::tests::builtin_source_counts_as_concrete_external_does_not ... ok
 test pipeline::stages::tests::data_step_order_and_state_propagation ... ok
 test pipeline::stages::tests::empty_sources_block_the_flow_with_a_reason ... ok
@@ -101,14 +121,14 @@ test pipeline::tests::stage_order_and_neighbours_are_sane ... ok
 test tokenization::tests::byte_bpe_roundtrips_utf8_custom_specials_and_single_digits_losslessly ... ok
 test tokenization::tests::sequence_packing_builds_uniform_causal_windows ... ok
 test tokenization::tests::wordpiece_unigram_and_char_tokenizers_encode_and_arena_compares_all_four ... ok
-test app::tests::persisted_documents_pass_credential_guard_and_never_touch_agent_files ... ok
+test models::tests::seeded_init_is_deterministic_and_genesis_safetensors_reloads_across_seeds ... ok
 test ui::pipeline_canvas::tests::node_messages_target_the_transition_destinations ... ok
 test ui::pipeline_canvas::tests::node_status_maps_running_and_blocked_correctly ... ok
 test engine::tests::end_to_end_pipeline_trains_exports_genesis_and_provenance_and_generates_tokens ... ok
 test ui::chrome::tests::all_surfaces_and_pipeline_stages_render_without_panicking ... ok
 test engine::tests::real_learning_memorizes_pattern_and_mutates_safetensors_weights ... ok
 
-test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.30s
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.63s
 
 [1m[92m     Running[0m unittests src\bin\archx-training.rs (target\debug\build\archx-training/3c2617e712f2c5ba\out\archx_training-3c2617e712f2c5ba.exe)
 
@@ -162,6 +182,27 @@ COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p a
     [1m[96m|[0m
     [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
+[1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[93mwarning[0m[1m[97m: unused variable: `cur_name`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:298:31
+    [1m[96m|[0m
+[1m[96m298[0m [1m[96m|[0m     let (cur_bytes, cur_docs, cur_name) = match &app.dataset {
+    [1m[96m|[0m                               [1m[93m^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_cur_name`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused variable: `final_docs`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:312:23
+    [1m[96m|[0m
+[1m[96m312[0m [1m[96m|[0m     let (final_bytes, final_docs, active_count) = match &app.dataset {
+    [1m[96m|[0m                       [1m[93m^^^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_final_docs`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `active_count`[0m
+   [1m[96m--> [0mapps\training\src\ui\screen_setup.rs:312:35
+    [1m[96m|[0m
+[1m[96m312[0m [1m[96m|[0m     let (final_bytes, final_docs, active_count) = match &app.dataset {
+    [1m[96m|[0m                                   [1m[93m^^^^^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_active_count`[0m
+
 [1m[93mwarning[0m[1m[97m: type `NativeRuntime` is more private than the item `tokenization::engine::RuntimeTokenizer::Native::0`[0m
   [1m[96m--> [0mapps\training\src\tokenization\engine.rs:81:12
    [1m[96m|[0m
@@ -175,8 +216,7 @@ COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p a
    [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^[0m
    [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
 
-[1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 08s
+[1m[93mwarning[0m: `archx-training` (lib) generated 4 warnings (run `cargo fix --lib -p archx-training` to apply 3 suggestions)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 43.49s
 PASS: Windows GUI subsystem 2 (no console)
 PASS: Archnemix Windows product metadata verified
