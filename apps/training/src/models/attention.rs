@@ -31,7 +31,7 @@ pub(crate) struct CausalSelfAttention {
 }
 
 impl CausalSelfAttention {
-    fn build(
+    pub(crate) fn build(
         sb: &mut SeededBuilder<'_>,
         prefix: &str,
         cfg: &TransformerConfig,
@@ -69,7 +69,7 @@ impl CausalSelfAttention {
         })
     }
 
-    fn forward(&self, x: &Tensor, causal_mask: &Tensor) -> CandleResult<Tensor> {
+    pub(crate) fn forward(&self, x: &Tensor, causal_mask: &Tensor) -> CandleResult<Tensor> {
         let (b, seq, _) = x.dims3()?;
         let mut q = self
             .wq
@@ -119,7 +119,7 @@ impl CausalSelfAttention {
         self.wo.forward(&ctx)
     }
 
-    fn forward_cached(
+    pub(crate) fn forward_cached(
         &self,
         x: &Tensor,
         pos_offset: usize,

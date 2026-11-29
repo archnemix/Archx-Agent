@@ -10,7 +10,7 @@ pub(crate) struct RotaryCache {
 }
 
 impl RotaryCache {
-    fn new(
+    pub(crate) fn new(
         max_seq: usize,
         head_dim: usize,
         theta: f32,
@@ -49,7 +49,7 @@ impl RotaryCache {
         })
     }
 
-    fn apply_at(&self, x: &Tensor, pos_offset: usize, seq_len: usize) -> CandleResult<Tensor> {
+    pub(crate) fn apply_at(&self, x: &Tensor, pos_offset: usize, seq_len: usize) -> CandleResult<Tensor> {
         let half = x.dim(3)? / 2;
         let x1 = x.narrow(3, 0, half)?;
         let x2 = x.narrow(3, half, half)?;
@@ -61,7 +61,7 @@ impl RotaryCache {
         Tensor::cat(&[&rot1, &rot2], 3)
     }
 
-    fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
+    pub(crate) fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
         self.apply_at(x, 0, seq_len)
     }
 }

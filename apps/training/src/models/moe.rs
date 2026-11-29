@@ -18,7 +18,7 @@ pub(crate) struct SparseMoE {
 }
 
 impl SparseMoE {
-    fn build(
+    pub(crate) fn build(
         sb: &mut SeededBuilder<'_>,
         prefix: &str,
         cfg: &TransformerConfig,
@@ -60,7 +60,7 @@ impl SparseMoE {
         })
     }
 
-    fn forward(
+    pub(crate) fn forward(
         &self,
         x: &Tensor,
         training_rng: Option<&mut Rng>,

@@ -307,7 +307,7 @@ fn synthetic_hw(
     }
 }
 
-fn detect_known_hardware_note(hw: &HardwareProfile) -> Option<String> {
+pub(crate) fn detect_known_hardware_note(hw: &HardwareProfile) -> Option<String> {
     if let Some(gpu) = hw.best_hardware_gpu() {
         let up = gpu.name.to_uppercase();
         if up.contains("RTX 40") || up.contains("RTX 50") {

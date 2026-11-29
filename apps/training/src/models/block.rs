@@ -18,7 +18,7 @@ pub(crate) struct SeededBuilder<'a> {
 }
 
 impl<'a> SeededBuilder<'a> {
-    fn new(varmap: &'a VarMap, device: &'a Device, cfg: &TransformerConfig) -> Self {
+    pub(crate) fn new(varmap: &'a VarMap, device: &'a Device, cfg: &TransformerConfig) -> Self {
         Self {
             varmap,
             device,
@@ -41,7 +41,7 @@ impl<'a> SeededBuilder<'a> {
         Ok(out)
     }
 
-    fn matrix(&mut self, name: &str, out_dim: usize, in_dim: usize, scale: f32) -> CandleResult<Tensor> {
+    pub(crate) fn matrix(&mut self, name: &str, out_dim: usize, in_dim: usize, scale: f32) -> CandleResult<Tensor> {
         let count = out_dim * in_dim;
         let vals = match self.dist {
             InitDist::Normal => self.rng.normal_vec(count, 0.0, self.base_std * scale),
@@ -63,7 +63,7 @@ impl<'a> SeededBuilder<'a> {
         self.insert_var(name, vec![0.0f32; dim], &[dim])
     }
 
-    fn linear(
+    pub(crate) fn linear(
         &mut self,
         prefix: &str,
         in_dim: usize,
@@ -80,7 +80,7 @@ impl<'a> SeededBuilder<'a> {
         Ok(Linear::new(w, b))
     }
 
-    fn norm(&mut self, prefix: &str, dim: usize, kind: NormKind, eps: f64) -> CandleResult<LayerNorm> {
+    pub(crate) fn norm(&mut self, prefix: &str, dim: usize, kind: NormKind, eps: f64) -> CandleResult<LayerNorm> {
         let w = self.ones(&format!("{prefix}.weight"), dim)?;
         match kind {
             NormKind::RmsNorm => Ok(LayerNorm::rms_norm(w, eps)),
@@ -101,7 +101,7 @@ pub(crate) struct FeedForward {
 }
 
 impl FeedForward {
-    fn build(
+    pub(crate) fn build(
         sb: &mut SeededBuilder<'_>,
         prefix: &str,
         cfg: &TransformerConfig,
@@ -134,7 +134,7 @@ impl FeedForward {
         })
     }
 
-    fn forward(&self, x: &Tensor) -> CandleResult<Tensor> {
+    pub(crate) fn forward(&self, x: &Tensor) -> CandleResult<Tensor> {
         let up_v = self.up.forward(x)?;
         let hidden = match (&self.gate, self.activation) {
             (Some(g), ActivationKind::SwiGlu) => (g.forward(x)?.silu()? * up_v)?,
@@ -149,20 +149,20 @@ impl FeedForward {
 }
 
 #[derive(Clone)]
-pub(crate)  BlockFfn {
+pub(crate) struct BlockFfn {
     Dense(FeedForward),
     MoE(SparseMoE),
 }
 
 #[derive(Clone)]
 pub(crate) struct TransformerBlock {
-    attn_norm: LayerNorm,
-    post_attn_norm: Option<LayerNorm>,
-    attn: CausalSelfAttention,
-    ffn_norm: LayerNorm,
-    post_ffn_norm: Option<LayerNorm>,
-    ffn: BlockFfn,
-    placement: NormPlacement,
+    pub(crate) attn_norm: LayerNorm,
+    pub(crate) post_attn_norm: Option<LayerNorm>,
+    pub(crate) attn: CausalSelfAttention,
+    pub(crate) ffn_norm: LayerNorm,
+    pub(crate) post_ffn_norm: Option<LayerNorm>,
+    pub(crate) ffn: BlockFfn,
+    pub(crate) placement: NormPlacement,
 }
 
 pub(crate) fn chunked_lm_cross_entropy(
