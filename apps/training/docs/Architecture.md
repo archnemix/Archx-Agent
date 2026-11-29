@@ -42,7 +42,7 @@ GUI-free by construction: `labs/`, `pipeline/`, `config/`, `data/`,
 `iced` — they will power the GUI today and the headless `archx` CLI / cloud
 runner tomorrow.
 
-**R0 status (complete on branch; CI-verifying).** The map is the end state of
+**R0 status (complete — CI green: 181 workspace tests, 0 failed, standalone build published).** The map is the end state of
 the zero-behavior-change refactor. R0 landed in three refactor pushes plus two
 CI-fix rounds: (1) `config/`, `data/` (+`connectors/`), `tokenization/`,
 `compute/`, `telemetry/`, `engine/{rng,optim,repro}` and `ui/charts` in place,
