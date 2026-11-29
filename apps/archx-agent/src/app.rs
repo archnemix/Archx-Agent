@@ -685,6 +685,7 @@ impl App {
             "debug" => Page::Debug,
             _ => Page::Chat,
         };
+        if self.snapshot.is_none() { self.apply_memory_stage(); }
     }
 
     /// Called by the launcher when the user leaves the Agent entirely.
@@ -702,6 +703,8 @@ impl App {
         self.mode_menu_open = false;
         self.settings.provider_picker = false;
         self.persist_now();
+        self.visible = false;
+        if self.snapshot.is_none() { self.apply_memory_stage(); }
         Task::none()
     }
 
@@ -796,10 +799,49 @@ impl App {
             archx_shared::memory::Item::ModelCatalog => {
                 self.store.catalogs = std::array::from_fn(|_| Vec::new());
                 self.store.catalog_fetched = [0; Provider::COUNT];
+                // Keep staged manual entries while a dialog is open; fetched
+                // catalog copies must not silently remain resident here.
+                for index in 0..Provider::COUNT {
+                    let manual = &self.settings.catalog_manual[index];
+                    self.settings.catalog[index].retain(|model| manual.contains(&model.id));
+                }
             }
             archx_shared::memory::Item::ModelMeta => { self.meta = None; self.settings.meta = None; }
             archx_shared::memory::Item::DebugJournal => { /* Cannot unload safely while new requests can write it. */ }
             archx_shared::memory::Item::KeyHealth => { /* rotation state is a few bytes; kept */ }
+        }
+        self.refresh_usage();
+    }
+
+    /// The active stage is derived from the actual surface and request state.
+    pub(crate) fn memory_stage(&self) -> archx_shared::memory::Stage {
+        use archx_shared::memory::Stage;
+        if !self.visible { Stage::Launcher }
+        else if self.page == Page::Settings { Stage::Settings }
+        else if self.drafts.iter().any(|draft| draft.busy) { Stage::ChatActive }
+        else { Stage::AgentIdle }
+    }
+
+    /// Apply supported drop decisions on entry. The journal and key health are
+    /// intentionally fixed: unloading them while requests run could lose data.
+    pub(crate) fn apply_memory_stage(&mut self) {
+        use archx_shared::memory::Item;
+        let stage = self.memory_stage();
+        for item in [Item::ChatBodies, Item::ModelCatalog, Item::ModelMeta] {
+            if !self.memory_budget.keeps(stage, item) { self.release(item); }
+        }
+        // A visible conversation needs its parsed Markdown. If it was dropped,
+        // recreate the view from the intact transcript when it is next opened.
+        if self.visible && self.page == Page::Chat {
+            if let Some(draft) = self.drafts.iter_mut().find(|draft| draft.id == self.selected_draft) {
+                for (slot, turn) in draft.turns.iter().enumerate() {
+                    if turn.role == "assistant" && !draft.formatted.iter().any(|entry| entry.0 == slot) {
+                        draft.formatted.push((slot, markdown::Content::parse(&turn.content),
+                            draft.reasoning.get(slot).cloned().flatten(), false));
+                    }
+                }
+                draft.formatted.sort_by_key(|entry| entry.0);
+            }
         }
         self.refresh_usage();
     }
@@ -813,8 +855,9 @@ impl App {
             .filter_map(|(slot, _, _, _)| draft.turns.get(*slot)))
             .map(|turn| turn.content.len()).sum();
         let body_entries: usize = self.drafts.iter().map(|draft| draft.formatted.len()).sum();
-        let catalogs: usize = self.store.catalogs.iter().flat_map(|models| models.iter()).map(|model| model.id.len() + model.name.len()).sum();
-        let catalog_entries: usize = self.store.catalogs.iter().map(Vec::len).sum();
+        let catalogs: usize = self.store.catalogs.iter().chain(self.settings.catalog.iter())
+            .flat_map(|models| models.iter()).map(|model| model.id.len() + model.name.len()).sum();
+        let catalog_entries: usize = self.store.catalogs.iter().chain(self.settings.catalog.iter()).map(Vec::len).sum();
         let meta_entries = self.meta.as_ref().map_or(0, |registry| registry.len());
         let journal_bytes: usize = self.journal.entries().iter()
             .map(|entry| entry.model.len() + entry.detail.len() + std::mem::size_of::<debug_log::Entry>()).sum();
@@ -875,6 +918,7 @@ impl App {
                 self.model_menu_open = false;
                 self.mode_menu_open = false;
                 self.settings.provider_picker = false;
+                if self.snapshot.is_none() { self.apply_memory_stage(); }
                 if page == Page::Settings { return self.update(Message::RefreshKeys); }
             }
             Message::ToggleSidebar => self.sidebar_expanded = !self.sidebar_expanded,
@@ -893,11 +937,13 @@ impl App {
                 self.model_menu_open = false;
                 self.mode_menu_open = false;
                 self.notice = None;
+                if self.snapshot.is_none() { self.apply_memory_stage(); }
             }
             Message::OpenChat(id) if self.drafts.iter().any(|draft| draft.id == id) => {
                 self.page = Page::Chat;
                 self.selected_draft = id;
                 if let Some(draft) = self.current_mut() { draft.last_viewed = storage::now_secs(); }
+                if self.snapshot.is_none() { self.apply_memory_stage(); }
                 if self.current().is_some_and(|draft| draft.follow_tail && !draft.turns.is_empty()) {
                     return iced::widget::operation::snap_to("chat-log", iced::widget::scrollable::RelativeOffset::END);
                 }
@@ -1045,6 +1091,7 @@ impl App {
                         }
                     }
                     self.persist_chat(id);
+                    if self.snapshot.is_none() { self.apply_memory_stage(); }
                     if at_tail {
                         return iced::widget::operation::snap_to("chat-log", iced::widget::scrollable::RelativeOffset::END);
                     }
@@ -1263,6 +1310,7 @@ impl App {
             if let Some(last) = context.last_mut() { last.content = format!("{prefix}{}", last.content); }
             context
         };
+        if !test && self.snapshot.is_none() { self.apply_memory_stage(); }
         let request_bytes = provider_api::request_size(provider, &model, &turns, if test { TEST_OUTPUT_TOKENS } else { CHAT_OUTPUT_TOKENS });
         let journal_id = self.journal.begin(provider.name(), model.clone(), plan.first().copied().unwrap_or(0), streamed, request_bytes);
         self.save_journal();

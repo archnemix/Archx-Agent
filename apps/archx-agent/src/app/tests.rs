@@ -553,3 +553,57 @@ fn key_rate_limits_do_not_disable_the_tested_model() {
     }
     assert!(app.model_health.is_enabled("vendor/one"), "a key rate limit is not a model failure");
 }
+
+#[test]
+fn runtime_stage_releases_both_catalog_copies_but_keeps_saved_models() {
+    use archx_shared::memory::{Item, Stage};
+    let _dir = ConfigDir::new("stage-catalog");
+    let mut app = configured();
+    let provider = Provider::OpenRouter;
+    let fake = CatalogModel { id: "vendor/cache".into(), name: "Cached model".into(), free: false, router: false, reasoning: false };
+    app.store.store_catalog(provider, vec![fake.clone()]);
+    app.settings.catalog[provider.index()] = vec![fake];
+    app.memory_budget.set(Stage::Settings, Item::ModelCatalog, true);
+    app.memory_budget.set(Stage::AgentIdle, Item::ModelCatalog, false);
+    app.enter_surface("settings");
+    assert_eq!(app.store.catalogs[provider.index()].len(), 1);
+    assert_eq!(app.settings.catalog[provider.index()].len(), 1);
+    app.enter_surface("agent");
+    assert!(app.store.catalogs[provider.index()].is_empty());
+    assert!(app.settings.catalog[provider.index()].is_empty());
+    assert_eq!(app.settings.models[provider.index()].len(), 2);
+}
+
+#[test]
+fn dropped_chat_render_cache_is_rebuilt_without_losing_transcript() {
+    use archx_shared::memory::{Item, Stage};
+    let _dir = ConfigDir::new("stage-chat");
+    let mut app = configured();
+    app.drafts[0].turns.push(Turn { role: "assistant", content: "**hello**".into() });
+    app.drafts[0].reasoning.push(Some("reason".into()));
+    app.drafts[0].formatted.push((0, markdown::Content::parse("**hello**"), Some("reason".into()), false));
+    app.memory_budget.set(Stage::Settings, Item::ChatBodies, false);
+    app.memory_budget.set(Stage::AgentIdle, Item::ChatBodies, true);
+    app.enter_surface("settings");
+    assert!(app.drafts[0].formatted.is_empty());
+    assert_eq!(app.drafts[0].turns[0].content, "**hello**");
+    app.enter_surface("agent");
+    assert_eq!(app.drafts[0].formatted.len(), 1);
+    assert_eq!(app.drafts[0].formatted[0].2.as_deref(), Some("reason"));
+}
+
+#[test]
+fn changing_a_different_stage_does_not_release_the_current_cache() {
+    use archx_shared::memory::{Item, Stage};
+    let _dir = ConfigDir::new("stage-toggle");
+    let mut app = configured();
+    let provider = Provider::OpenRouter;
+    app.store.store_catalog(provider, vec![CatalogModel { id: "x".into(), name: "x".into(), free: false, router: false, reasoning: false }]);
+    app.memory_budget.set(Stage::Settings, Item::ModelCatalog, true);
+    app.memory_budget.set(Stage::Launcher, Item::ModelCatalog, true);
+    app.enter_surface("settings");
+    let _ = app.update(Message::ToggleRuntime(Stage::Launcher, Item::ModelCatalog));
+    assert_eq!(app.store.catalogs[provider.index()].len(), 1);
+    let _ = app.leave_app();
+    assert!(app.store.catalogs[provider.index()].is_empty());
+}

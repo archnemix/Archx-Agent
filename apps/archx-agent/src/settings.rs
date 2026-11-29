@@ -880,7 +880,7 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
             ].spacing(8),
             matrix,
             space().height(8),
-            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. Drop releases supported caches when selected; automatic stage transitions are not yet implemented. Fixed rows cannot safely be released here.")
+            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. The choice applies when the stage begins. A visible chat may re-parse its text when needed. Fixed rows cannot safely be released here.")
                 .size(10.5).color(style::DIM)
         ].width(Fill)),
         surface(column![

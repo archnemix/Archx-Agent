@@ -554,10 +554,9 @@ impl App {
             Message::ToggleRuntime(_, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal) => {}
             Message::ToggleRuntime(stage, item) => {
                 self.memory_budget.toggle(stage, item);
-                if !self.memory_budget.keeps(stage, item) { self.release(item); }
-                self.memory_budget = self.memory_budget.clone();
-                self.settings.status = format!("{} is {} at {}.",
-                    item.label(), if self.memory_budget.keeps(stage, item) { "kept" } else { "dropped" }, stage.label());
+                if stage == self.memory_stage() { self.apply_memory_stage(); }
+                self.settings.status = format!("{} will {} at {}.",
+                    item.label(), if self.memory_budget.keeps(stage, item) { "be kept" } else { "be released" }, stage.label());
                 self.persist_settings();
             }
             Message::SetUserName(value) => {
