@@ -112,11 +112,11 @@ fn neural_pane(app: &App) -> Element<'_, Message> {
     }
 
     let snap_view: Element<'_, Message> = if let Some(snap) = &app.latest_neural {
-        let moe_card: Element<'_, Message> = if let Some(loads) = &snap.expert_loads {
+        let moe_card: Element<'_, Message> = if !snap.expert_load_pct.is_empty() {
             card_panel(
                 column![
                     card_eyebrow("MOE ROUTER LOAD"),
-                    svg(moe_load_svg(loads)).width(Fill).height(110),
+                    svg(moe_load_svg(&snap.expert_load_pct)).width(Fill).height(110),
                 ]
                 .spacing(10),
             )
@@ -128,16 +128,16 @@ fn neural_pane(app: &App) -> Element<'_, Message> {
             card_panel(
                 row![
                     column![
-                        card_eyebrow("ATTENTION MAP (16×16)"),
-                        svg(heatmap_16x16_svg(&snap.attention_16x16, false))
+                        card_eyebrow("WEIGHT MATRIX TILE (16×16)"),
+                        svg(heatmap_16x16_svg(&snap.weight_tile, false))
                             .width(Fill)
                             .height(190),
                     ]
                     .spacing(10)
                     .width(FillPortion(1)),
                     column![
-                        card_eyebrow("ACTIVATION GRID (16×16)"),
-                        svg(heatmap_16x16_svg(&snap.activation_16x16, true))
+                        card_eyebrow("GRADIENT TILE (16×16)"),
+                        svg(heatmap_16x16_svg(&snap.grad_tile, false))
                             .width(Fill)
                             .height(190),
                     ]

@@ -39,10 +39,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
             ]
             .spacing(7)
             .align_y(Center),
-            button(text(if app.cfg.sampling.compare_ab { "A/B on" } else { "A/B" }).size(11.5))
+            button(text(if app.cfg.sampling.ab_compare { "A/B on" } else { "A/B" }).size(11.5))
                 .padding([5, 11])
                 .on_press(Message::ToggleAbCompare)
-                .style(move |t, s| style::mini_toggle(app.cfg.sampling.compare_ab, t, s)),
+                .style(move |t, s| style::mini_toggle(app.cfg.sampling.ab_compare, t, s)),
             button(text("Clear").size(12))
                 .padding([5, 10])
                 .on_press(Message::ClearPlaygroundChat)
