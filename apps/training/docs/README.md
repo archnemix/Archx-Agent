@@ -7,10 +7,11 @@
 
 | Document | Purpose |
 | --- | --- |
-| [Architecture.md](Architecture.md) | Composable 4-axis model taxonomy, module map, UI surfaces, optimizations, and Slice 1 (Text Autoregressive Transformer) specification |
-| [Decisions.md](Decisions.md) | Engineering decisions, verified Rust ML crate choices, deterministic seeding, and zero-overhead telemetry |
-| [Roadmap.md](Roadmap.md) | Ordered vertical-slice implementation plan starting with Text Generation · Autoregressive Transformer |
-| [Research.json](Research.json) | Authoritative crate and API research records |
+| [Architecture.md](Architecture.md) | Module map, two-area + Model Lab data flow, hardware/optimization model, crash-safety (2026-11 redesign) |
+| [Design.md](Design.md) | Binding UI/UX spec: rail/topbar matching Archx Agent, Data Studio, pipeline canvas, lab screens, progressive disclosure |
+| [Decisions.md](Decisions.md) | Engineering + design decisions (crate choices, determinism, two-area IA, Agent-exact chrome, calibration benchmark, warm-up, neural activity, reports) |
+| [Roadmap.md](Roadmap.md) | Ordered slice plan R0→R7 for the 2026-11 redesign |
+| [Research.json](Research.json) | Authoritative crate/API research records + required UI design research findings |
 | [Test_Results/Unreleased/](Test_Results/Unreleased/README.md) | Automated GitHub Actions `App harness` build and test logs |
 
 ## Lab-Wide Contract Followed Here

@@ -1,28 +1,69 @@
-<!-- Purpose: Ordered vertical-slice roadmap for Model Training inside Archx AI Lab. -->
-# Model Training — Roadmap
+<!-- Purpose: Ordered slice plan for the 2026-11 Training Studio redesign, each slice shipped end-to-end and CI-green. -->
+# Model Training — Roadmap (2026-11 redesign)
 
-Each slice is completed end-to-end (data, preprocessing, model graph, optimizer, live telemetry, `.safetensors` checkpoints, Playground inference, and CI tests) before starting the next slice.
+Each slice ships end-to-end (code, docs, CI tests, screenshots) before the next
+starts. "CI-green" = `training-preview.yml` passing on Linux + Windows with the
+updated snapshot specs.
 
-## Slice 1 — Text Generation · Autoregressive Transformer (`Dense` & `MoE`) *(Current)*
+## Slice R0 — Structural refactor, zero behavior change *(current)*
 
-- Dataset Hub: Built-in offline corpora, local `TXT`/`JSONL`/`CSV`/directory import, Hugging Face Hub / Kaggle / HTTPS fetchers, deterministic split & deduplication.
-- Native Rust Tokenizer: `ByteLevelBpe`, `WordPiece`, `Unigram`, and `CharLevel` training + Hugging Face `tokenizer.json` import/export, sequence packing, and live token preview.
-- Configurable Seeded Transformer: `MHA`/`GQA`/`MQA`, `RoPE`/learned/sinusoidal positions, `RMSNorm`/`LayerNorm`, `QK-Norm`, sliding window, `SwiGLU`/`GeGLU`/`GELU`/`SiLU`/`ReLU²` Dense FFN, and Top-$k$ `SparseMoE` (with shared experts + load-balance & z-loss).
-- Optimizers & Schedules: `AdamW`, `Muon`, `Lion`, `SGD+Nesterov`, grad clipping, warmup + `Cosine`/`WSD`/`Linear`/`InvSqrt`/`Constant`.
-- Visuals & Playground: Live Spec Card, SVG loss/LR/grad charts, atomic-gated Neural Live View ($16\times16$ heatmaps + layer norms + MoE load histogram), streaming Playground chat + Checkpoint A/B comparison, and app-scoped persistence.
+- Split the flat `src/` into `labs/ pipeline/ config/ data/ tokenization/ models/
+  engine/ compute/ telemetry/ ui/` per `Architecture.md` §3, every file
+  single-responsibility with a line-1 purpose comment.
+- Re-exports keep all public paths stable; `cargo test --workspace` stays green;
+  no UI change yet.
 
-## Slice 2 — Text Generation · State-Space & Hybrid Backbones (`Mamba`, `Jamba`, `RWKV`)
+## Slice R1 — New shell + Data Studio
 
-- Selective SSM (`Mamba`) blocks, custom interleaved `Jamba` (`Mamba + Attention + MoE`) block patterns, linear-attention `RWKV`, and selective $\Delta$-gate live telemetry.
+- Agent-exact rail & topbar chrome (`ui/components/rail.rs`, `topbar.rs`).
+- Area ① Data Studio: Sources → Mix & Curate → Tokenizer/Codec → Data ready
+  (validation chips, live Current/Final size & tokens, prepared-bundle cache).
+- Per-screen `Advanced` disclosure replaces the global Simple/Normal tier.
+- Lab home gallery (six Model Labs, engine-status chips).
 
-## Slice 3 — Text Generation · Discrete Masked Diffusion
+## Slice R2 — Pipeline canvas + Training stages
 
-- Masked-token diffusion forward corruption schedules, bidirectional Diffusion Transformer (`DiT` text), per-timestep loss buckets, and live iterative token-unmasking Playground view.
+- `pipeline/` state machine + validation gates; stage ribbon in `ui/`.
+- Stage screens: Architecture & Ratio Sizing (exact param/RAM/FLOPs readout,
+  5×–80×/custom sizer), Compute & Benchmark, Train & Telemetry, Evaluate,
+  Export.
+- Preserved features wired in: multi-dataset combiner, tokens-per-parameter
+  sizer, strict real-GPU rule, Idle/Light/Heavy workload tiers, pause/resume,
+  playground A/B, interactive docs.
 
-## Slice 4 — Vision & Image Generation (`Continuous Diffusion`, `Flow Matching`, `DiT` & `UNet`)
+## Slice R3 — Hardware calibration, estimator, warm-up, reports
 
-- 2D image patchifier & folder/caption dataset loader, DDPM/DDIM & Rectified Flow objectives, timestep-conditioned `DiT` and `UNet` backbones, and live denoising strip preview.
+- `compute::benchmark`: one-time sequential engine/context calibration with
+  abort-before-crash memory guard + thermal best-effort → saved custom profile.
+- `compute::estimate`: recommended max model size + wall-time estimator per
+  workload tier (modern vs classic CPU optimization tier).
+- `engine::warmup`: one-time compiled-style prepare pass (packed data cache,
+  preallocation, RoPE tables, warm run) persisted for fast starts.
+- Crash-safe reports: step journal + `report.json`/`report.md`, atomic
+  checkpoint verification, resume-mid-run after power loss.
+- Neural-activity strip (one-click, hidden by default) + deep Neural sub-view.
 
-## Slice 5 — Audio, Multimodal, OCR & Hypernetworks
+## Slice R4 — Encoder & Representation lab (live engine)
 
-- Audio mel-frame codec, Vision/Audio-to-Text multimodal projector & OCR `Seq2Seq` encoder-decoder, and conditioning `Hypernetwork` weight generator.
+- Bidirectional encoder + pooling + classification/contrastive heads,
+  pair/classification data pipeline in `data/`, lab metrics + playground eval.
+
+## Slice R5 — State-Space / Linear-Time lab (live engine)
+
+- Selective SSM (Mamba) blocks, `Jamba` interleaved patterns, linear-recurrence
+  telemetry; SSM presets & ratio sizing.
+
+## Slice R6 — Vision & Generative Diffusion lab (live engine)
+
+- Image+caption data pipeline, 2D patchifier, DiT/UNet backbones,
+  DDPM/DDIM + rectified-flow objectives, denoising-strip preview.
+
+## Slice R7 — Speech/Audio & RL lab (live engine)
+
+- Audio mel-frame codec, ASR/policy pipelines, reward/RL training loop.
+
+## After the slices
+
+- Headless `archx` CLI + cloud runner consume the GUI-free layers
+  (`pipeline/`, `engine/`, `compute/`) directly; fail-safe auto-resume on
+  preempted cloud sessions reuses `engine::resume`.
