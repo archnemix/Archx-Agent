@@ -56,7 +56,11 @@ impl Stage {
     pub fn upstream(self) -> Option<Stage> {
         let order = Stage::ORDER;
         let idx = order.iter().position(|s| *s == self)?;
-        order.get(idx - 1).copied()
+        if idx == 0 {
+            None
+        } else {
+            Some(order[idx - 1])
+        }
     }
 
     pub fn next(self) -> Option<Stage> {
