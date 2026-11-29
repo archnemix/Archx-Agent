@@ -66,6 +66,41 @@ always-on trait imports). Where R0 keeps a file whole
 single-responsibility split for that file is deferred to the R-slice that
 touches it, so no refactor-only churn lands in the hot engine paths.
 
+**R1 status (Data Studio — complete).** Area ① now runs as the four-step Data
+Studio flow under the pipeline ribbon, with the Model Lab as the session
+context:
+
+- `ui/screen_lab_home.rs` — the Lab home gallery (six lab cards: glyph,
+  name, one-liner, engine-status chip, data kind, *Open lab*) is the first
+  screen inside the Training Studio; `OpenLab` sets the context (applying the
+  lab's tokenizer/preset defaults) and reveals the pipeline.
+- `ui/pipeline_canvas.rs` — the six-stage ribbon (status dots, block reasons,
+  run label + step cursor) is rendered by `root_view`; state is derived
+  evidence-based from `App` (`derive_pipeline_state` / `derive_data_studio`).
+- **Sources** — built-in corpora group ordered by the active lab's
+  `builtin_priority` (live sizes from a one-time `App::measure_builtins()`),
+  external-sources group, add-external card; **Mix & Curate** — split,
+  dedup, length filters, shuffle seed + combined sample + field-mapping
+  disclosure; **Tokenizer / Codec** — the preserved arena screen; **Data
+  ready** — validation card (final tokens/docs/split/seed + bundle sha256)
+  with Prepare / Re-prepare.
+- `PreparedDataset.bundle_sha256` is stamped by `App::with_bundle_hash` at
+  install and feeds the report's data provenance.
+- `pipeline/stages.rs` holds the GUI-free four-step contracts + verdicts;
+  `labs/` holds the per-lab descriptors (corpus priority, defaults, metrics).
+
+**R2 status (Training Studio — in progress).**
+- ✅ **Saveable run report** (user-requested): `engine/report.rs` builds a
+  `RunReport` (meta: preset/architecture/routing/batch/steps/optimizer/LR/
+  seed/data label+sha256+tokens/hardware line/workload; steps: every
+  `StepPoint`) and auto-saves `report.json` + `report.md` (human: config
+  table, data & hardware provenance, outcome, sampled step table) into the
+  run directory on `TrainEvent::Finished`; the completion banner points at
+  the saved report.
+- ⏳ Stage 02 Architecture & Ratio Sizing → stage screen with Live Spec
+  Card inspector; stage 03 Compute & Benchmark polish (one-time calibration
+  + recommended max size + time estimator surfacing).
+
 ```
 src/
 ├── lib.rs                     # crate root: module tree + public boundary
