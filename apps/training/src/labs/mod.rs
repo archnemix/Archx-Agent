@@ -78,6 +78,107 @@ impl LabId {
     }
 }
 
+/// A Model Lab descriptor — the per-lab data the Data Studio and Training
+/// Studio consume (corpus relevance, defaults, metrics). One descriptor per
+/// `LabId`; adding a lab is adding one entry here.
+#[derive(Debug, Clone, Copy)]
+pub struct Lab {
+    pub id: LabId,
+    /// Built-in corpora to list first on the Sources screen (lab relevance).
+    pub builtin_priority: [crate::config::DatasetSource; 4],
+    /// Default tokenizer kind for this lab's data.
+    pub default_tokenizer: crate::config::TokenizerKind,
+    /// Suggested starting preset.
+    pub default_preset: crate::config::Preset,
+    /// Metric labels shown in the lab's Evaluate stage.
+    pub metrics: &'static [&'static str],
+}
+
+impl Lab {
+    pub fn for_id(id: LabId) -> Lab {
+        match id {
+            LabId::LanguageReasoning => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                    crate::config::DatasetSource::BuiltinRustCode,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Nano,
+                metrics: &["train loss", "val loss", "perplexity", "tokens/s"],
+            },
+            LabId::CodeAgentic => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinRustCode,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Nano,
+                metrics: &["train loss", "val loss", "code eval (pass-rate)", "tokens/s"],
+            },
+            LabId::EncoderRepresentation => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinRustCode,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Micro,
+                metrics: &["train loss", "val loss", "embedding cosine sim"],
+            },
+            LabId::SsmLinearTime => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinRustCode,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Nano,
+                metrics: &["train loss", "val loss", "tokens/s"],
+            },
+            LabId::VisionDiffusion => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinRustCode,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Nano,
+                metrics: &["reconstruction loss", "flow-match loss", "FID (eval)"],
+            },
+            LabId::SpeechAudioRl => Lab {
+                id,
+                builtin_priority: [
+                    crate::config::DatasetSource::BuiltinTinyDialogues,
+                    crate::config::DatasetSource::BuiltinLogicQa,
+                    crate::config::DatasetSource::BuiltinClassicVerse,
+                    crate::config::DatasetSource::BuiltinRustCode,
+                ],
+                default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
+                default_preset: crate::config::Preset::Nano,
+                metrics: &["policy reward (RL)", "val loss"],
+            },
+        }
+    }
+
+    /// All six labs, in gallery order.
+    pub fn all() -> [Lab; 6] {
+        LabId::ALL.map(Self::for_id)
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,5 +202,30 @@ mod tests {
         assert!(!LabId::SsmLinearTime.has_live_engine());
         assert!(!LabId::VisionDiffusion.has_live_engine());
         assert!(!LabId::SpeechAudioRl.has_live_engine());
+    }
+
+    #[test]
+    fn every_lab_has_a_full_descriptor() {
+        for lab in Lab::all() {
+            assert_eq!(lab.id, lab.id); // identity
+            assert!(!lab.metrics.is_empty());
+            // builtin priority must be exactly the four built-ins, each once
+            let b = lab.builtin_priority;
+            let builtins: Vec<_> = b.iter().filter(|s| matches!(
+                **s,
+                crate::config::DatasetSource::BuiltinTinyDialogues
+                    | crate::config::DatasetSource::BuiltinRustCode
+                    | crate::config::DatasetSource::BuiltinLogicQa
+                    | crate::config::DatasetSource::BuiltinClassicVerse
+            )).count();
+            assert_eq!(builtins, 4, "lab {:?} priority must be all built-ins", lab.id);
+            assert_eq!(b.len(), b.iter().collect::<std::collections::HashSet<_>>().len());
+        }
+    }
+
+    #[test]
+    fn code_lab_leads_with_code_corpus_language_lab_with_dialogues() {
+        assert_eq!(Lab::for_id(LabId::CodeAgentic).builtin_priority[0], crate::config::DatasetSource::BuiltinRustCode);
+        assert_eq!(Lab::for_id(LabId::LanguageReasoning).builtin_priority[0], crate::config::DatasetSource::BuiltinTinyDialogues);
     }
 }
