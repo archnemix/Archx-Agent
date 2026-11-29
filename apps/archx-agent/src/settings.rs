@@ -842,7 +842,7 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
             let supported = !matches!(item, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal);
             row = row.push(button(text(if !supported { "fixed" } else if keep { "keep" } else { "drop" }).size(10)
                 .color(if keep { style::WHITE } else { style::DIM }))
-                .padding([5, 8]).on_press_maybe(supported.then_some(Message::ToggleRuntime(stage, item)))
+                .width(60).padding([5, 8]).on_press_maybe(supported.then_some(Message::ToggleRuntime(stage, item)))
                 .style(move |theme, status| style::list_row(keep, theme, status)));
         }
         matrix = matrix.push(container(row).padding([6, 8]).width(Fill).style(style::card));
@@ -857,9 +857,15 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
             text(format!("Approximate listed total: {}. These partial counts omit allocations and are not total RAM usage.",
                 archx_shared::memory::bytes_label(resident))).size(11.5).color(style::GREY),
             space().height(10),
+            row![space().width(Fill), space().width(140),
+                text("Launcher").size(9).color(style::GREY).width(60),
+                text("Idle").size(9).color(style::GREY).width(60),
+                text("Streaming").size(9).color(style::GREY).width(60),
+                text("Settings").size(9).color(style::GREY).width(60)
+            ].spacing(8),
             matrix,
             space().height(8),
-            text("Left to right: Launcher · Agent idle · Streaming · Settings. Drop releases supported caches when selected; automatic stage transitions are not yet implemented. Fixed rows cannot safely be released here.")
+            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. Drop releases supported caches when selected; automatic stage transitions are not yet implemented. Fixed rows cannot safely be released here.")
                 .size(10.5).color(style::DIM)
         ].width(Fill)),
         surface(column![

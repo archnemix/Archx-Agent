@@ -324,12 +324,14 @@ fn about(state: &Launcher) -> Element<'static, Message> {
         space().height(31),
         text("More than a chat window.").size(35.0 * scale).font(style::DISPLAY).color(style::WHITE),
         space().height(16),
-        text("Archx AI Lab is the Archnemix launcher for AI tools and experiences.").size(16.0 * scale).color(style::GREY),
+        text("Archx AI Lab is an open-source launcher for AI tools and experiences, made by Archnemix.").size(16.0 * scale).color(style::GREY),
+        space().height(12),
+        text("Source code: github.com/archnemix/Archx-Agent").size(13.0 * scale).color(style::GREY),
         space().height(40),
         container(column![
-            text("THIS IS THE BEGINNING").size(11).color(style::DIM),
+            text("THE LAB").size(11).color(style::DIM),
             space().height(18),
-            text("The Lab hosts every app it finds in apps/. Each folder owns its code, docs and manifest; the launcher only reads the manifest.")
+            text("The launcher discovers app manifests. Only apps registered and hosted in this build can be opened; other apps may be held or in progress.")
                 .size(17.0 * scale).color(style::WHITE),
             space().height(12),
             text(format!("Installed here: {}.", names.join(", "))).size(13.0 * scale).color(style::GREY)
