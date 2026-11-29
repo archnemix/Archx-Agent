@@ -1,0 +1,157 @@
+# Purpose: Compiles, tests, screenshots the Apple-minimalist Training UI, and packages the standalone Windows archx-training.exe.
+name: Training Studio Standalone Build & GUI Review
+
+on:
+  push:
+    branches: ['arena/*', 'app/**']
+    paths:
+      - 'apps/training/src/**'
+      - 'apps/training/Cargo.toml'
+      - 'apps/training/build.rs'
+      - 'apps/training/app.toml'
+      - 'shared/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/training-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test workspace, build standalone binary, and capture Apple-minimalist UI screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libasound2-dev xvfb mesa-vulkan-drivers > /dev/null
+          mkdir -p apps/training/docs/Test_Results/{non_visual,visual}
+          (
+            echo 'COMMAND: cargo test --workspace --locked'
+            cargo test --workspace --locked
+            echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
+            CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
+          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/linux-apple-ui.log
+
+          xvfb-run -a env \
+            ARCHX_SNAPSHOT_SIZE=wide \
+            ARCHX_SNAPSHOT_EMPTY=1 \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
+            ARCHX_TRAINING_SURFACE=pipeline \
+            ARCHX_TRAINING_STAGE=train \
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/apple-01-train-launch.png" \
+            ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+
+          xvfb-run -a env \
+            ARCHX_SNAPSHOT_SIZE=wide \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
+            ARCHX_SNAPSHOT_RESUMABLE=1 \
+            ARCHX_TRAINING_SURFACE=pipeline \
+            ARCHX_TRAINING_STAGE=train \
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/apple-02-train-resume.png" \
+            ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+
+          for spec in \
+            "apple-03-setup-data:pipeline:data:normal" \
+            "apple-04-setup-model:pipeline:architecture:normal" \
+            "apple-05-setup-hardware:pipeline:hardware:normal" \
+            "apple-06-docs-guide:docs:train:normal" \
+            "apple-07-playground:playground:train:normal" \
+            "apple-08-monitor:neural:train:normal"; do
+            IFS=":" read -r slug surf stg mode <<< "$spec"
+            out="apps/training/docs/Test_Results/visual/${slug}.png"
+            xvfb-run -a env \
+              ARCHX_SNAPSHOT_SIZE=wide \
+              ARCHX_SNAPSHOT_MULTI_DATA=1 \
+              ARCHX_UI_MODE="$mode" \
+              ARCHX_TRAINING_SURFACE="$surf" \
+              ARCHX_TRAINING_STAGE="$stg" \
+              ARCHX_SNAPSHOT="$out" \
+              ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+            test -s "$out"
+          done
+      - name: Commit Linux test logs and screenshots
+        if: always()
+        shell: bash
+        run: |
+          git config user.name 'archx-ci[bot]'
+          git config user.email 'archx-ci[bot]@users.noreply.github.com'
+          git add -A apps/training/docs/Test_Results/
+          git diff --cached --quiet || (git commit -m 'Record Training UI screenshots and Linux test log' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")
+
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build standalone Windows archx-training.exe, verify GUI subsystem, and capture screenshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apps/training/docs/Test_Results/{non_visual,visual} apps/training/deliverables/windows
+          (
+            echo 'COMMAND: cargo test -p archx-training --locked'
+            cargo test -p archx-training --locked
+            echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
+            CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
+          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/windows-apple-ui.log
+
+          python -c 'import pathlib,struct; data=pathlib.Path("target/release/archx-training.exe").read_bytes(); pe=struct.unpack_from("<I",data,0x3c)[0]; subsystem=struct.unpack_from("<H",data,pe+92)[0]; assert subsystem==2, f"Expected GUI subsystem 2, found {subsystem}"; print("PASS: Windows GUI subsystem 2 (no console)")' >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          powershell.exe -NoProfile -Command '$info=(Get-Item "target/release/archx-training.exe").VersionInfo; if ($info.CompanyName -ne "Archnemix" -or $info.ProductName -ne "Archx AI Lab - Model Training") { throw "Incorrect PE product metadata: $($info.CompanyName) / $($info.ProductName)" }; Write-Output "PASS: Archnemix Windows product metadata verified"' >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+
+          ARCHX_SNAPSHOT_SIZE=wide \
+            ARCHX_SNAPSHOT_EMPTY=1 \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
+            ARCHX_TRAINING_SURFACE=pipeline \
+            ARCHX_TRAINING_STAGE=train \
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/win-apple-01-train-launch.png" \
+            ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+
+          for spec in \
+            "win-apple-02-setup-data:pipeline:data:normal" \
+            "win-apple-03-setup-model:pipeline:architecture:normal" \
+            "win-apple-04-setup-hardware:pipeline:hardware:normal" \
+            "win-apple-05-docs-guide:docs:train:normal" \
+            "win-apple-06-playground:playground:train:normal"; do
+            IFS=":" read -r slug surf stg mode <<< "$spec"
+            out="apps/training/docs/Test_Results/visual/${slug}.png"
+            ARCHX_SNAPSHOT_SIZE=wide \
+              ARCHX_SNAPSHOT_MULTI_DATA=1 \
+              ARCHX_UI_MODE="$mode" \
+              ARCHX_TRAINING_SURFACE="$surf" \
+              ARCHX_TRAINING_STAGE="$stg" \
+              ARCHX_SNAPSHOT="$out" \
+              ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+            test -s "$out"
+          done
+
+          cp target/release/archx-training.exe apps/training/deliverables/windows/archx-training.exe
+          sha256sum apps/training/deliverables/windows/archx-training.exe > apps/training/deliverables/windows/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archx-training-windows-exe
+          path: |
+            apps/training/deliverables/windows/archx-training.exe
+            apps/training/deliverables/windows/SHA256SUMS.txt
+      - name: Commit Windows executable and visual validation
+        if: always()
+        shell: bash
+        run: |
+          git config user.name 'archx-ci[bot]'
+          git config user.email 'archx-ci[bot]@users.noreply.github.com'
+          git add -A apps/training/docs/Test_Results/ apps/training/deliverables/windows/
+          git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe and visual validation' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")

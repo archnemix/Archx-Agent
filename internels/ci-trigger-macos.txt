@@ -1,0 +1,2 @@
+# Purpose: Deliberate macOS-only GUI recheck when a sequential job is cancelled in queue.
+compact-rail-macos-recheck: 3 (attempts after 15-minute queue cancellations on 2026-11-23)

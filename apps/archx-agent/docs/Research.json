@@ -1,0 +1,353 @@
+{
+  "_description": "Source-backed research index keyed by topic; each entry includes a summary and exact source URL.",
+  "topics": {
+    "iced": {
+      "summary": "The official Iced organization describes Iced as a cross-platform Rust GUI library inspired by Elm. This supports considering it for a desktop UI; no Archx performance benchmark has been run.",
+      "url": "https://github.com/iced-rs"
+    },
+    "cosmic_iced": {
+      "summary": "System76's libcosmic describes itself as a platform toolkit based on Iced for COSMIC applets and applications.",
+      "url": "https://github.com/pop-os/libcosmic"
+    },
+    "tauri_webviews": {
+      "summary": "Tauri's official reference says it uses WebView2 on Windows and WebKit on macOS and Linux; the engine differs by platform. That alone does not establish that Tauri necessarily breaks cross-platform.",
+      "url": "https://v2.tauri.app/reference/webview-versions/"
+    },
+    "egui_repaint": {
+      "summary": "egui's official README describes it as immediate-mode but says it repaints on interaction or animation, not continuously while idle. Performance differences need measurement for the intended workload.",
+      "url": "https://github.com/emilk/egui"
+    },
+    "iced_0_14_api": {
+      "summary": "Official iced 0.14.0 release and tagged examples establish application(new/update/view), .font/.default_font, widget styling closures, subscriptions, and window screenshot tasks. Planned use: src/main.rs app startup; src/app.rs state, navigation and snapshot; src/home.rs layout; src/style.rs widget styles. No other UI framework.",
+      "url": "https://github.com/iced-rs/iced/tree/0.14.0/examples"
+    },
+    "iced_screenshot_api": {
+      "summary": "Tagged screenshot example uses window::latest().and_then(window::screenshot), screenshot rgba buffer, and image::save_buffer to PNG. Planned use: optional screenshot path for OS review only.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/examples/screenshot/src/main.rs"
+    },
+    "image_0_25": {
+      "summary": "Iced 0.14 Cargo manifest uses image 0.25; use its PNG encoding only for opt-in screenshots, not for homepage rendering.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/Cargo.toml"
+    },
+    "manrope_font": {
+      "summary": "Manrope font and unmodified SIL OFL license from the Google Fonts repository; bundled for consistent desktop typography.",
+      "url": "https://github.com/google/fonts/tree/main/ofl/manrope"
+    },
+    "iced_styling": {
+      "summary": "Tagged styling example demonstrates container, button, layout and themes; use simple solid styles instead of expensive blur.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/examples/styling/src/main.rs"
+    },
+    "github_actions_workflows": {
+      "summary": "GitHub Actions workflow syntax and OS runner labels for cross-platform build/test automation; only build outputs required for review should be checked in under a dedicated location.",
+      "url": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+    },
+    "windows_gui_subsystem": {
+      "summary": "Rust Reference: the default Windows console subsystem creates/attaches a console; crate-level windows_subsystem=\"windows\" runs a GUI process without a console. Use for Windows release builds in src/main.rs; verify PE subsystem in CI.",
+      "url": "https://doc.rust-lang.org/reference/runtime.html"
+    },
+    "iced_embedded_image": {
+      "summary": "Iced 0.14 image widget with ContentFit::Cover, using a stable cached Handle for bundled PNG art; enable iced image feature. The official gallery example demonstrates image() and ContentFit.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/examples/gallery/src/main.rs"
+    },
+    "epic_launcher_structure": {
+      "summary": "Epic support describes launcher navigation via Store and Library tabs/sidebars. Use only the broad launcher pattern: editorial feature and an app library, not Epic branding/assets or a copied UI.",
+      "url": "https://www.epicgames.com/help/c-32735058/c-36403860/how-do-i-know-if-i-m-using-the-epic-games-launcher-preview-or-the-legacy-epic-games-launcher-a16795756?lang=en-US"
+    },
+    "iced_0_14_gradient_and_shadow": {
+      "summary": "Iced 0.14 core provides gradient::Linear with ordered stops, button::Style background/border/shadow, and Radians orientation. Used for a restrained native grey-glass selection pill; no blur shader or animation.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/core/src/gradient.rs"
+    },
+    "iced_0_14_image_cover": {
+      "summary": "Iced 0.14 gallery example uses image handles, ContentFit and border radius. Used to render bundled JPEG app cover art without runtime network requests.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/examples/gallery/src/main.rs"
+    },
+    "pillow_tile_crop": {
+      "summary": "Pillow ImageOps.fit center-crops and resizes images to an exact aspect ratio. Used only as a local asset-preparation tool to normalize four app covers to 800×480; it is not a runtime dependency.",
+      "url": "https://pillow.readthedocs.io/en/stable/reference/ImageOps.html"
+    },
+    "iced_0_14_window_icon": {
+      "summary": "Iced 0.14 application.window accepts window::Settings with icon. window::icon::from_file_data decodes embedded PNG into a native titlebar/taskbar icon on supported platforms. Window icon is separate from Windows executable icon resource.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/src/window/icon.rs"
+    },
+    "iced_0_14_window_settings": {
+      "summary": "Window settings contain size and optional icon, passed through Application::window; tested on each native runner.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/core/src/window/settings.rs"
+    },
+    "tauri_winres_0_3_7": {
+      "summary": "tauri-winres 0.3.7 WindowsResource::set_icon embeds ICO in PE, and set(\"CompanyName\", ...) adds truthful version metadata. These do not provide Authenticode signing; target-specific build dependency only on Windows.",
+      "url": "https://github.com/tauri-apps/winres/blob/main/src/lib.rs"
+    },
+    "microsoft_signtool": {
+      "summary": "Microsoft SignTool signs, timestamps and verifies files with a trusted signing certificate. A company metadata field or image icon cannot replace a certificate. Do not claim the executable is signed pending verified Archnemix certificate and a secure signing method.",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool"
+    },
+    "microsoft_artifact_signing_eligibility": {
+      "summary": "Official 2026 quickstart lists restricted country eligibility for Public Trust organization validation; Pakistan is not listed. This is only one possible provider. Need to confirm Archnemix legal entity location and obtain an appropriate identity-validated certificate/service before signing; do not assume eligibility or create fake self-signed publisher.",
+      "url": "https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart"
+    },
+    "iced_0_14_hover_and_subscription": {
+      "summary": "Iced 0.14 mouse_area exposes on_enter/on_exit messages for a hovered text-only card, and Subscription::batch combines the existing snapshot timer with a hover-only animation tick. This does not imply click/navigation. Hover timer should stop on mouse exit or About.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/mouse_area.rs"
+    },
+    "iced_0_14_subscription_batch": {
+      "summary": "Iced 0.14 Subscription::batch combines independent subscriptions, allowing snapshot and hover animation timers to coexist.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/futures/src/subscription.rs"
+    },
+    "iced_0_14_container_gradient": {
+      "summary": "Iced 0.14 container::Style::background accepts a native gradient Background; use for restrained Agent kinetic typography panel, not a shader or prerecorded image.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/container.rs"
+    },
+    "pillow_alpha_sidebar_crop": {
+      "summary": "Pillow Image.getchannel(A).getbbox finds nonzero alpha bounds and Image.crop preserves the transparent background. Used to derive a smaller faithful sidebar mark from the supplied source without black backing.",
+      "url": "https://pillow.readthedocs.io/en/stable/reference/Image.html"
+    },
+    "space_grotesk_font": {
+      "summary": "Google Fonts ofl/spacegrotesk provides 300–700 variable weight Space Grotesk by Florian Karsten with SIL OFL. Bundle for selective editorial headings and kinetic model-workspace words, while keeping Manrope for body/navigation and unchanged Agent wordmark.",
+      "url": "https://github.com/google/fonts/tree/main/ofl/spacegrotesk"
+    },
+    "iced_0_14_font_weight": {
+      "summary": "Iced 0.14 Font has Family::Name and Weight::Medium/Semibold; text::font selects a registered family for chosen roles. Register Space Grotesk bytes alongside Manrope, do not change default body family.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/core/src/font.rs"
+    },
+    "carbon_typographic_hierarchy": {
+      "summary": "Carbon productive headings use a restrained range of weights/sizes and distinguish headings from body; informs one emphasized display word per model card and lighter page/section headings rather than bold everywhere.",
+      "url": "https://v10.carbondesignsystem.com/guidelines/typography/productive/"
+    },
+    "material_expressive_hierarchy": {
+      "summary": "Material 3 expressive guidance uses type weight/size and space to make key information editorial without adding decorative clutter; informs our two-family hierarchy and model card emphasis, not copied visual elements.",
+      "url": "https://m3.material.io/blog/building-with-m3-expressive"
+    },
+    "material_accessibility_contrast": {
+      "summary": "Material accessibility quotes W3C 4.5:1 small-text and 3:1 large-text contrast guidance; DIM was raised to #919191, measured 5.17:1 even against #202020 surface; other text roles remain brighter.",
+      "url": "https://m1.material.io/usability/accessibility.html"
+    },
+    "iced_0_14_numeric_token_types": {
+      "summary": "Iced 0.14 Pixels and Length implement From<f32> (and u32), while Padding implements From<f32> (and u16). Shared typography/spacing tokens must be f32 to work across Text::size, Space::height and Container::padding. Run 43227366516 showed u16 fails for size/height; corrected shared constants to f32.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/core/src/pixels.rs"
+    },
+    "iced_0_14_ui_skeleton": {
+      "summary": "Iced 0.14 widget APIs: button::on_press for native navigation, TextInput::new(placeholder,value) without on_input is disabled, and container/scrollable/row/column are native layout widgets. A disabled composer is preferable to simulating AI chat when no model/backend exists.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_input.rs"
+    },
+    "iced_0_14_button_navigation": {
+      "summary": "Iced button on_press(message) sends a message on activation; selected navigation reuses existing native button styling. No new chat persistence or model runtime is implied by UI state.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/button.rs"
+    },
+    "iced_0_14_disabled_text_input_style": {
+      "summary": "Iced TextInput::Style has background, border, icon, placeholder, value and selection; the default Disabled status uses a brighter weak surface and dark placeholder. A custom disabled class can retain no on_input while styling the faux composer to the Lab charcoal surface and legible muted placeholder.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_input.rs"
+    },
+    "iced_0_14_editable_unsent_draft": {
+      "summary": "Iced 0.14 TextInput::new copies placeholder/current value; .on_input emits String updates but .on_submit is independent and can be omitted to prevent submission. Button::on_press_maybe(None) disables an unavailable action. TextInput::Style status includes Focused { is_hovered }, so a focused silver border can aid input navigation while keeping a dark surface. Dependencies: iced 0.14 already in Cargo.toml; no storage/backend crate.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_input.rs"
+    },
+    "iced_0_14_optional_button_event": {
+      "summary": "Button::on_press_maybe accepts Option<Message>; None means no action. Use for Clear when no text, and keep Send unbound until a model/backend is intentionally designed.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/button.rs"
+    },
+    "iced_0_14_collapsible_lab_rail": {
+      "summary": "Iced button.on_press emits a toggle message; widget image.width/height/content_fit shrink the transparent brand mark; row.align_y and Length keep compact/full rails in one native layout. No new library needed.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/button.rs"
+    },
+    "openrouter_free_variants": {
+      "summary": "OpenRouter models API exposes IDs/pricing, and :free is a separate catalog variant with its own rate limits. Paid fallbacks can be billed, so never silently fall back to paid from :free.",
+      "url": "https://openrouter.ai/docs/guides/routing/model-variants/free"
+    },
+    "xai_chat_completions": {
+      "summary": "xAI documents https://api.x.ai/v1/chat/completions with Bearer auth and a model ID; exact model support must be discovered from provider rather than hardcoded stale Grok IDs.",
+      "url": "https://docs.x.ai/developers/model-capabilities/legacy/chat-completions"
+    },
+    "gemini_interactions_catalog": {
+      "summary": "Gemini lists distinct model IDs/capabilities; user-typed model IDs should remain possible because provider catalogs and availability change. Must verify current REST list endpoint and auth before implementation.",
+      "url": "https://ai.google.dev/gemini-api/docs/interactions-overview"
+    },
+    "rust_keyring_storage_caveats": {
+      "summary": "The keyring crate documentation describes platform credential stores; newer core/store backends may be needed for deliberate Windows/macOS/Linux semantics. OS credential storage protects at rest, but a key must briefly be plaintext in process memory for an HTTP request; scattered-memory security cannot be guaranteed. Verify backend availability and fail closed before implementing.",
+      "url": "https://docs.rs/keyring/latest/keyring/"
+    },
+    "owasp_secrets_lifecycle": {
+      "summary": "OWASP recommends least-privilege access, lifecycle rotation/revocation, and never logging secrets. App will use OS credential stores, short-lived reads, explicit deletion, redacted errors, no plaintext config/log files; OS user-session compromise remains a caveat.",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+    },
+    "microsoft_credential_manager": {
+      "summary": "Microsoft recommends CredWrite/CredRead in Windows Credential Manager for app credentials, collecting late and discarding early, avoiding hardcoded/plaintext/logged secrets. Windows same-user process access remains a caveat; no verified publisher is implied.",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/secbp/handling-passwords"
+    },
+    "apple_keychain_generic": {
+      "summary": "Apple Keychain Services supports generic-password items and SecItemAdd/SecItemCopyMatching; native keyring implementation uses Keychain service/account entries. Unsigned developer builds may prompt for access; do not promise Secure Enclave for retrievable API keys.",
+      "url": "https://developer.apple.com/documentation/security/1401659-secitemadd"
+    },
+    "freedesktop_secret_service": {
+      "summary": "Secret Service stores secrets in a user login service, uses sessions for transfer, and may require unlock prompts. Linux GUI may have no Secret Service; fail closed rather than falling back to plaintext or unprotected keyutils.",
+      "url": "https://specifications.freedesktop.org/secret-service-spec/latest/description.html"
+    },
+    "keyring_v4_2_platform_impl": {
+      "summary": "keyring 4.2 v1 Entry::new/set_password/get_password/delete_credential defaults to Apple Keychain, Windows Credential store and zbus Secret Service on Linux. It does not use a plaintext fallback. Verify real storage on user desktop; three-OS CI can only prove compilation and fake-store tests.",
+      "url": "https://github.com/open-source-cooperative/keyring-rs/blob/main/src/v1.rs"
+    },
+    "fluent2_navigation_toggle": {
+      "summary": "Fluent 2 Nav advises a predictable collapse/expand affordance and explicit Expand navigation/Collapse navigation labels; use a stable bottom-aligned labelled button in both states, not a cramped button alongside the logo.",
+      "url": "https://fluent2.microsoft.design/components/web/react/core/nav/usage"
+    },
+    "atlassian_nav_space": {
+      "summary": "Atlassian layout guidance reserves distinct compact and expanded side-nav widths; avoid placing full text controls in compact width.",
+      "url": "https://atlassian.design/foundations/grid-beta"
+    },
+    "iced_rail_buttons": {
+      "summary": "Iced 0.14 button on_press emits rail toggle; column height(Fill) and space height(Fill) anchor toggle at bottom while preserving native button focus.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/button.rs"
+    },
+    "openrouter_chat_rest": {
+      "summary": "OpenRouter POST https://openrouter.ai/api/v1/chat/completions with Bearer and JSON model/messages/max_tokens; :free is a distinct variant, not a generic free flag. No unrequested fallbacks.",
+      "url": "https://openrouter.ai/docs/api-reference/chat-completion"
+    },
+    "xai_chat_rest": {
+      "summary": "xAI documents POST https://api.x.ai/v1/chat/completions with Bearer and JSON model/messages; avoid assuming a particular model is always offered.",
+      "url": "https://docs.x.ai/developers/model-capabilities/legacy/chat-completions"
+    },
+    "gemini_generate_rest": {
+      "summary": "Gemini REST models/{model}:generateContent accepts contents text parts and generationConfig maxOutputTokens; authentication via x-goog-api-key as documented in Gemini text generation.",
+      "url": "https://ai.google.dev/api/generate-content"
+    },
+    "gemini_rest_auth": {
+      "summary": "Gemini text generation REST uses an x-goog-api-key header for a direct HTTPS call; no key in URL or logs.",
+      "url": "https://ai.google.dev/gemini-api/docs/text-generation"
+    },
+    "reqwest_0_12_client": {
+      "summary": "reqwest 0.12 ClientBuilder supports timeout, https_only, redirect policy and no_proxy; use fixed HTTPS origins, reject redirects and sanitize network errors. Verified tagged source in GitHub.",
+      "url": "https://github.com/seanmonstar/reqwest/blob/v0.12.28/src/async_impl/client.rs"
+    },
+    "iced_0_14_secret_input": {
+      "summary": "Iced 0.14 TextInput::secure(true) masks rendered text. Entered key is still transiently in widget/event/app memory and is not protected from same-process inspection.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_input.rs"
+    },
+    "lucide_rail_icons": {
+      "summary": "Lucide provides consistent 24px outlined SVG icons. Pin only six local files (house, message-circle, info, settings-2, panel-left-open/close) to commit 55782beff3a0133df79c417eb68f96e8f19e2404; bundle the upstream LICENSE rather than loading assets at runtime.",
+      "url": "https://github.com/lucide-icons/lucide/tree/55782beff3a0133df79c417eb68f96e8f19e2404/icons"
+    },
+    "iced_0_14_svg_icon": {
+      "summary": "Iced 0.14 SVG widget accepts in-memory Handle and sized vector content; svg::Style color filter recolors symbolic icons according to selected/idle palette. Enable iced svg feature.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/svg.rs"
+    },
+    "iced_0_14_tooltip": {
+      "summary": "Iced 0.14 Tooltip::new wraps a control with hover hint; Position::Right and gap keep icon-only rail labels available without squeezing text into 92px. Tooltip does not substitute for verified screen-reader semantics.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/tooltip.rs"
+    },
+    "fluent2_nav_labels": {
+      "summary": "Fluent 2 suggests predictable expand/collapse affordance, recognisable icons, brief labels and tooltip on the right of truncated nav. Its web Nav explicitly does not itself support icon-only; our purpose-built native Iced rail must retain tooltips and keyboard-focus testing rather than treating this as a direct component copy.",
+      "url": "https://fluent2.microsoft.design/components/web/react/core/nav/usage"
+    },
+    "openrouter_catalog_2026": {
+      "summary": "Official Models API GET /api/v1/models supports text/chat endpoint filtering, pagination and catalog variants :free; ID openrouter/free is a routing choice, not a fixed model. Pricing -1 is a dynamic-router sentinel; 0 is current zero-token price and can change. UI must separate router from specific free variants and never auto-add/auto-route. GET /models accepts limit<=1000 and offset pagination, and endpoints=/api/v1/chat/completions filters for that request path.",
+      "url": "https://openrouter.ai/docs/api_reference/models"
+    },
+    "xai_language_catalog": {
+      "summary": "Official xAI GET /v1/language-models returns models[] of chat/vision language models, text output modalities, pricing and optional capabilities.reasoning_effort. Authenticate with Bearer; do not infer reasoning from model name or call every /models item chat-capable.",
+      "url": "https://docs.x.ai/developers/rest-api-reference/inference/models"
+    },
+    "gemini_models_catalog": {
+      "summary": "Gemini GET /v1beta/models returns models[] with name models/{id}, displayName, supportedGenerationMethods and thinking boolean. Filter to generateContent; use x-goog-api-key and handle pagination. No free-status field: do not infer that all catalog items are free.",
+      "url": "https://ai.google.dev/api/models"
+    },
+    "groq_models_catalog_future": {
+      "summary": "Groq (distinct from xAI Grok) documents GET https://api.groq.com/openai/v1/models with Bearer. Adapter is later slice after current catalog UI and policy gates.",
+      "url": "https://console.groq.com/docs/api-reference"
+    },
+    "ollama_models_future": {
+      "summary": "Ollama documents GET http://localhost:11434/api/tags for installed local models; local loopback needs a deliberately separate security boundary from arbitrary HTTPS custom endpoints.",
+      "url": "https://docs.ollama.com/api/tags"
+    },
+    "openai_models_future": {
+      "summary": "OpenAI API lists available developer API models at GET https://api.openai.com/v1/models using a Bearer API key; ChatGPT web subscription is not used as an API credential.",
+      "url": "https://platform.openai.com/docs/api-reference/models/list"
+    },
+    "anthropic_models_future": {
+      "summary": "Anthropic API GET /v1/models lists available models; official API uses version/auth headers. Compatible endpoints require a separate explicit protocol policy; no arbitrary headers are sent to destinations yet.",
+      "url": "https://docs.anthropic.com/en/api/models-list"
+    },
+    "catalog_transport_reqwest": {
+      "summary": "Tagged reqwest 0.12 ClientBuilder supports https_only, no_proxy, redirect policy none and timeout. Use existing disabled redirects and bounded response streaming for catalog calls. Existing Iced 0.14 Task::perform / button / scrollable APIs support explicit async fetch and results view.",
+      "url": "https://github.com/seanmonstar/reqwest/blob/v0.12.28/src/async_impl/client.rs"
+    },
+    "gemini_catalog_pagination": {
+      "summary": "ListModels GET /v1beta/models has pageSize maximum 1000 and nextPageToken/pageToken; supportedGenerationMethods includes generateContent. Cap number of pages and fail rather than show an incomplete catalog as complete.",
+      "url": "https://aistudio.google.com/api-reference/models/list-models.md"
+    },
+    "openrouter_free_router_chat": {
+      "summary": "Official OpenRouter free-router playground documents openrouter/free for POST /api/v1/chat/completions; it randomly selects a currently available free model, not a pinned checkpoint. Present as a router even if not in the filtered public model catalog, only after successful fetch.",
+      "url": "https://openrouter.ai/docs/projects/docs/cookbook/get-started/free-models-router-playground"
+    },
+    "iced_markdown_014": {
+      "summary": "Iced 0.14 markdown feature exposes markdown::Content::parse, items and markdown::view for native CommonMark rendering; only emit inert text and do not wire link click or image download to networking. The upstream example streams via Content::push_str but rebuilding bounded content is acceptable for limited replies.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/markdown.rs"
+    },
+    "iced_text_editor_014": {
+      "summary": "Iced 0.14 text_editor Content::perform(Action), text(), and key_binding with Binding::Custom(Message) let Enter submit and Shift+Enter remain a line break when editor is focused.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_editor.rs"
+    },
+    "iced_task_sipper_014": {
+      "summary": "Iced tagged download_progress example uses task::sipper with Task::sip to deliver async network progress and a final result to GUI, without blocking update or requiring a polling timer.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/examples/download_progress/src/download.rs"
+    },
+    "openrouter_streaming_sse": {
+      "summary": "OpenRouter stream=true emits SSE; comment keep-alives are not JSON, data:[DONE] marks termination and errors can occur mid-stream. Never surface provider error body; bounded parser checks error events.",
+      "url": "https://openrouter.ai/docs/api_reference/streaming"
+    },
+    "gemini_streaming_api": {
+      "summary": "Gemini POST /v1beta/models/{model}:streamGenerateContent supports SSE with alt=sse; candidate parts may carry thought=true for returned reasoning and finishReason indicates completion.",
+      "url": "https://ai.google.dev/api/generate-content#method:-models.streamgeneratecontent"
+    },
+    "xai_chat_reference": {
+      "summary": "xAI docs recommend Responses API but it may store responses server-side by default. Existing stateless Chat Completions endpoint retained in this slice; do not change to stateful Responses API without explicit privacy review.",
+      "url": "https://docs.x.ai/developers/model-capabilities/text/generate-text"
+    },
+    "sipper_sender_01": {
+      "summary": "sipper 0.1 Sender<T> is the progress sender used by Iced Task::sip. Its send(&mut self,T) is async and intentionally returns (), discarding channel-send errors; it does not implement futures Sink. Use it to pass bounded partial replies from provider adapter to native Iced task.",
+      "url": "https://github.com/hecrj/sipper/blob/master/src/sender.rs"
+    },
+    "frontend_design_skill_2026": {
+      "summary": "Anthropic frontend-design skill, requested by user. Plan palette/type/layout first; avoid generic dashboard labels and repetitive cards; critique screenshots against brief. User-provided website layout takes precedence over generic recommendations. Archived with Apache 2.0 license in internels/skills.",
+      "url": "https://github.com/anthropics/skills/tree/main/skills/frontend-design"
+    },
+    "iced_stack_014": {
+      "summary": "Iced 0.14 stack widget layers elements, first child controls intrinsic size and subsequent layers draw on top; no popover widget exists at the checked path. A bounded menu overlay can be implemented with stack, keeping normal chat beneath.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/stack.rs"
+    },
+    "iced_text_input_014": {
+      "summary": "Iced 0.14 text_input supports placeholder, on_input and on_submit; use it only for local model-picker search, never for API key display or networking. Existing text_editor handles multiline Chat.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/widget/src/text_input.rs"
+    },
+    "ollama_auth": {
+      "summary": "Ollama local API uses no key at localhost:11434; direct cloud at https://ollama.com/api or /v1 requires Bearer key. Native app only uses fixed loopback and fixed HTTPS endpoints; do not copy Python SDK.",
+      "url": "https://docs.ollama.com/api/authentication"
+    },
+    "ollama_tags": {
+      "summary": "Ollama GET /api/tags returns installed model IDs and quantization metadata. Catalog existence is not proof of generation success.",
+      "url": "https://docs.ollama.com/api/tags"
+    },
+    "ollama_sdk": {
+      "summary": "Official Python SDK chat accepts model/messages and optionally stream=True. Implement HTTP contract in Rust; no Python runtime or SDK embedded.",
+      "url": "https://github.com/ollama/ollama-python"
+    },
+    "zai_sdk": {
+      "summary": "Official Z.ai Python SDK ZaiClient uses overseas base https://api.z.ai/api/paas/v4/ and bearer auth, chat completions support stream delta content/reasoning. Do not reproduce SDK retry/JWT defaults without review.",
+      "url": "https://github.com/zai-org/z-ai-sdk-python"
+    },
+    "groq_api": {
+      "summary": "Official Groq lists POST /openai/v1/chat/completions and GET /openai/v1/models with Bearer token; Groq and xAI Grok are separate vendors.",
+      "url": "https://console.groq.com/docs/api-reference"
+    },
+    "anthropic_messages": {
+      "summary": "Anthropic Messages API POST /v1/messages with max_tokens and version/auth header, response content blocks; thinking blocks displayed only if returned.",
+      "url": "https://docs.anthropic.com/claude/reference/messages_post"
+    },
+    "anthropic_models": {
+      "summary": "Anthropic GET /v1/models returns data array of IDs.",
+      "url": "https://docs.anthropic.com/en/api/models-list"
+    },
+    "iced_abortable_task": {
+      "summary": "Iced 0.14 Task::abortable() returns handle whose abort cancels the future stream, enabling user-initiated Stop without replaying requests.",
+      "url": "https://github.com/iced-rs/iced/blob/0.14.0/runtime/src/task.rs"
+    }
+  }
+}

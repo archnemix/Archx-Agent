@@ -1,0 +1,1494 @@
+{
+  "_description": "File inventory with responsibilities, inputs, and outputs; update when files change.",
+  "files": {
+    "README.md": {
+      "purpose": "Introduce native launcher, current Chat capabilities, unsigned Windows download and validation limits.",
+      "inputs": [
+        "Project status",
+        "Documentation links"
+      ],
+      "outputs": [
+        "Contributor entry point"
+      ],
+      "handles": "Repository orientation"
+    },
+    "Docs/README.md": {
+      "purpose": "Index documentation, including security design and local provider trial.",
+      "inputs": [
+        "Documentation layout"
+      ],
+      "outputs": [
+        "Documentation index"
+      ],
+      "handles": "Documentation navigation"
+    },
+    "Docs/Rules.md": {
+      "purpose": "Define working, structure, code, documentation, and testing rules.",
+      "inputs": [
+        "User working instructions"
+      ],
+      "outputs": [
+        "Rules to follow before changes"
+      ],
+      "handles": "Project conventions"
+    },
+    "Docs/Plan/README.md": {
+      "purpose": "Explain the product-plan directory.",
+      "inputs": [
+        "Plan directory contents"
+      ],
+      "outputs": [
+        "Plan navigation"
+      ],
+      "handles": "Plan directory orientation"
+    },
+    "Docs/Plan/Architecture.md": {
+      "purpose": "Record agreed product scope and architectural decisions.",
+      "inputs": [
+        "Product discussion and decisions"
+      ],
+      "outputs": [
+        "Approved scope and architecture"
+      ],
+      "handles": "Product planning"
+    },
+    "Docs/Roadmap.md": {
+      "purpose": "Track staged scope and updated icon-rail three-OS evidence without treating provider compilation as live validation.",
+      "inputs": [
+        "Agreed plan",
+        "Approved scope changes"
+      ],
+      "outputs": [
+        "Implementation sequence and status"
+      ],
+      "handles": "Milestone planning"
+    },
+    "Docs/Thinking.md": {
+      "purpose": "Record work-round decisions and problem resolutions.",
+      "inputs": [
+        "Work completed",
+        "Problems and decisions"
+      ],
+      "outputs": [
+        "Concise decision and work log"
+      ],
+      "handles": "Decision history"
+    },
+    "Docs/Change.md": {
+      "purpose": "Track new user-requested scope changes and roadmap effects.",
+      "inputs": [
+        "User requests",
+        "Scope decisions"
+      ],
+      "outputs": [
+        "Change requests and roadmap implications"
+      ],
+      "handles": "Scope-change tracking"
+    },
+    "Docs/Changelog.md": {
+      "purpose": "Summarize changes in actual releases.",
+      "inputs": [
+        "Released features and modifications"
+      ],
+      "outputs": [
+        "Version-by-version release history"
+      ],
+      "handles": "Release notes"
+    },
+    "Docs/Technical.md": {
+      "purpose": "Explain the stack, component roles, and interfaces.",
+      "inputs": [
+        "Implemented components",
+        "File inventory"
+      ],
+      "outputs": [
+        "Technical overview"
+      ],
+      "handles": "Technical reference"
+    },
+    "Docs/Files_Info.json": {
+      "purpose": "Index files by purpose, inputs, outputs, and responsibility.",
+      "inputs": [
+        "Repository file changes"
+      ],
+      "outputs": [
+        "Machine-readable file inventory"
+      ],
+      "handles": "File navigation"
+    },
+    "Docs/Logic.md": {
+      "purpose": "Trace implemented user actions through files and functions.",
+      "inputs": [
+        "Implemented call paths",
+        "Permission and state transitions",
+        "Integration test locations"
+      ],
+      "outputs": [
+        "Debuggable call-flow map"
+      ],
+      "handles": "Program flow navigation"
+    },
+    "Docs/Workaround.md": {
+      "purpose": "Document access and tooling workarounds.",
+      "inputs": [
+        "Concrete tooling constraints and solutions"
+      ],
+      "outputs": [
+        "Reproducible workaround instructions"
+      ],
+      "handles": "Environment workarounds"
+    },
+    "Docs/Secrets.md": {
+      "purpose": "List GitHub secret names and purposes without values.",
+      "inputs": [
+        "User-configured secret names and uses"
+      ],
+      "outputs": [
+        "Non-sensitive secret catalog"
+      ],
+      "handles": "Secret-name documentation"
+    },
+    "Docs/Research.json": {
+      "purpose": "Index official provider, Iced widgets and user-requested skill research.",
+      "inputs": [
+        "Verified online sources"
+      ],
+      "outputs": [
+        "Machine-readable research index"
+      ],
+      "handles": "Research reuse"
+    },
+    "Docs/Test_Results/README.md": {
+      "purpose": "Explain the versioned test-evidence directory.",
+      "inputs": [
+        "Test retention policy"
+      ],
+      "outputs": [
+        "Test-evidence navigation"
+      ],
+      "handles": "Test-results organization"
+    },
+    "Docs/Test_Results/Unreleased/README.md": {
+      "purpose": "Explain where pre-release test evidence is kept.",
+      "inputs": [
+        "Pre-release test records"
+      ],
+      "outputs": [
+        "Pre-release results navigation"
+      ],
+      "handles": "Pre-release test organization"
+    },
+    "Docs/Test_Results/Unreleased/Documentation_Validation.md": {
+      "purpose": "Record inventory, Markdown-purpose and research JSON validation for current docs and historical versions.",
+      "inputs": [
+        "Documentation files",
+        "Validation command"
+      ],
+      "outputs": [
+        "Observed validation result"
+      ],
+      "handles": "Documentation validation evidence"
+    },
+    "internels/README.md": {
+      "purpose": "Explain the internal-helper directory and optional skills.",
+      "inputs": [
+        "Internal-helper layout"
+      ],
+      "outputs": [
+        "Internal-helper orientation"
+      ],
+      "handles": "Internal support navigation"
+    },
+    ".gitignore": {
+      "purpose": "Exclude local Rust build cache",
+      "inputs": [
+        "Local Cargo builds"
+      ],
+      "outputs": [
+        "Tracked source only"
+      ],
+      "handles": "Build hygiene"
+    },
+    ".github/README.md": {
+      "purpose": "Explain automation directory",
+      "inputs": [
+        "Workflow layout"
+      ],
+      "outputs": [
+        "Automation navigation"
+      ],
+      "handles": "CI organization"
+    },
+    ".github/workflows/README.md": {
+      "purpose": "Explain workflow responsibilities",
+      "inputs": [
+        "Workflow configuration"
+      ],
+      "outputs": [
+        "Workflow navigation"
+      ],
+      "handles": "CI organization"
+    },
+    ".github/workflows/gui.yml": {
+      "purpose": "Build/test/screenshot on Linux, Windows and macOS, including reply and import review fixtures.",
+      "inputs": [
+        "Source changes and intentional trigger"
+      ],
+      "outputs": [
+        "Build logs, screenshots, Windows executable"
+      ],
+      "handles": "Cross-platform CI"
+    },
+    "Cargo.toml": {
+      "purpose": "Declare native GUI, vault, networking and Markdown features.",
+      "inputs": [
+        "Selected framework and screenshot libraries"
+      ],
+      "outputs": [
+        "Cargo dependency graph"
+      ],
+      "handles": "Rust build configuration"
+    },
+    "Docs/design.md": {
+      "purpose": "Define current native visual tokens, launcher artwork and binding reference-first Chat redesign criteria.",
+      "inputs": [
+        "User visual direction"
+      ],
+      "outputs": [
+        "Design specification"
+      ],
+      "handles": "UI visual consistency"
+    },
+    "assets/README.md": {
+      "purpose": "Index brand, licensed fonts and locally bundled licensed navigation icons.",
+      "inputs": [
+        "Asset layout"
+      ],
+      "outputs": [
+        "Asset navigation"
+      ],
+      "handles": "Assets"
+    },
+    "assets/fonts/README.md": {
+      "purpose": "Document Manrope body and Space Grotesk heading roles and source licenses.",
+      "inputs": [
+        "Font provenance"
+      ],
+      "outputs": [
+        "Font usage note"
+      ],
+      "handles": "Typography assets"
+    },
+    "assets/fonts/Manrope.ttf": {
+      "purpose": "Bundle cross-platform Manrope typeface",
+      "inputs": [
+        "Font bytes from Google Fonts"
+      ],
+      "outputs": [
+        "Glyph outlines rendered by Iced"
+      ],
+      "handles": "Typography asset"
+    },
+    "assets/fonts/OFL.txt": {
+      "purpose": "Preserve original font license",
+      "inputs": [
+        "Google Fonts OFL license"
+      ],
+      "outputs": [
+        "License terms"
+      ],
+      "handles": "Font licensing"
+    },
+    "src/README.md": {
+      "purpose": "Explain Rust UI source directory",
+      "inputs": [
+        "Module layout"
+      ],
+      "outputs": [
+        "Source navigation"
+      ],
+      "handles": "Rust source organization"
+    },
+    "src/main.rs": {
+      "purpose": "Start native GUI and register bundled fonts; allow 1568x856 only for scripted screenshot review.",
+      "inputs": [
+        "Application UI and brand PNG"
+      ],
+      "outputs": [
+        "Desktop process and native icon"
+      ],
+      "handles": "Application entry point"
+    },
+    "src/app.rs": {
+      "purpose": "Manage native Chat, opt-in model probes, cancellation and session state.",
+      "inputs": [
+        "User navigation and snapshot trigger"
+      ],
+      "outputs": [
+        "UI state and screenshots"
+      ],
+      "handles": "Shell state"
+    },
+    "src/home.rs": {
+      "purpose": "Render launcher home/about and route borrowed Agent views.",
+      "inputs": [
+        "Current page"
+      ],
+      "outputs": [
+        "Desktop widgets"
+      ],
+      "handles": "Home presentation"
+    },
+    "src/style.rs": {
+      "purpose": "Define native black-and-silver UI styles including bottom-lit selection.",
+      "inputs": [
+        "Selected and hover state"
+      ],
+      "outputs": [
+        "Iced style values"
+      ],
+      "handles": "Visual styling"
+    },
+    "internels/ci-trigger.txt": {
+      "purpose": "Allow deliberate tracked CI trigger",
+      "inputs": [
+        "Intentional edit"
+      ],
+      "outputs": [
+        "GUI workflow run"
+      ],
+      "handles": "Manual CI workaround"
+    },
+    "Docs/Test_Results/Unreleased/visual/README.md": {
+      "purpose": "Explain OS screenshots",
+      "inputs": [
+        "Running app captures"
+      ],
+      "outputs": [
+        "Visual review guide"
+      ],
+      "handles": "UI evidence"
+    },
+    "deliverables/README.md": {
+      "purpose": "Explain downloadable builds and retention",
+      "inputs": [
+        "GUI milestones"
+      ],
+      "outputs": [
+        "Build navigation"
+      ],
+      "handles": "Downloads"
+    },
+    "deliverables/Unreleased/README.md": {
+      "purpose": "Explain pre-release downloads",
+      "inputs": [
+        "CI output"
+      ],
+      "outputs": [
+        "Pre-release build navigation"
+      ],
+      "handles": "Downloads"
+    },
+    "deliverables/Unreleased/windows/README.md": {
+      "purpose": "Explain portable Windows executable",
+      "inputs": [
+        "Windows CI build"
+      ],
+      "outputs": [
+        "User download note"
+      ],
+      "handles": "Windows delivery"
+    },
+    "Cargo.lock": {
+      "purpose": "Pin exact resolved Rust dependencies for reproducible three-OS builds.",
+      "inputs": [
+        "Cargo dependency graph"
+      ],
+      "outputs": [
+        "Locked dependency versions"
+      ],
+      "handles": "Build reproducibility"
+    },
+    "Docs/Test_Results/Unreleased/Gui_Validation.md": {
+      "purpose": "Record current three-OS tests, native visual review, limits and unsigned Windows hash.",
+      "inputs": [
+        "CI runner results"
+      ],
+      "outputs": [
+        "Validation record"
+      ],
+      "handles": "GUI test evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux.png": {
+      "purpose": "Show Linux home screen from running Iced app",
+      "inputs": [
+        "Linux snapshot mode"
+      ],
+      "outputs": [
+        "Linux PNG"
+      ],
+      "handles": "Visual review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows.png": {
+      "purpose": "Show Windows home screen from running Iced app",
+      "inputs": [
+        "Windows snapshot mode"
+      ],
+      "outputs": [
+        "Windows PNG"
+      ],
+      "handles": "Visual review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos.png": {
+      "purpose": "Show macOS home screen from running Iced app",
+      "inputs": [
+        "macOS snapshot mode"
+      ],
+      "outputs": [
+        "macOS PNG"
+      ],
+      "handles": "Visual review"
+    },
+    "deliverables/Unreleased/windows/archx-ai-lab.exe": {
+      "purpose": "Provide a portable unsigned Windows home-shell build",
+      "inputs": [
+        "Windows release build"
+      ],
+      "outputs": [
+        "Windows executable"
+      ],
+      "handles": "User testing"
+    },
+    "src/app_tile.rs": {
+      "purpose": "Render distinct hover-animated Model Forge/Refinement Studio type panels and the Agent panel.",
+      "inputs": [
+        "App metadata and status"
+      ],
+      "outputs": [
+        "Monochrome app tiles"
+      ],
+      "handles": "App-shelf presentation"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-about.png": {
+      "purpose": "Show the selected About navigation on linux.",
+      "inputs": [
+        "linux CI snapshot mode"
+      ],
+      "outputs": [
+        "linux About PNG"
+      ],
+      "handles": "Selected-state visual evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-about.png": {
+      "purpose": "Show the selected About navigation on windows.",
+      "inputs": [
+        "windows CI snapshot mode"
+      ],
+      "outputs": [
+        "windows About PNG"
+      ],
+      "handles": "Selected-state visual evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-about.png": {
+      "purpose": "Show the selected About navigation on macos.",
+      "inputs": [
+        "macos CI snapshot mode"
+      ],
+      "outputs": [
+        "macos About PNG"
+      ],
+      "handles": "Selected-state visual evidence"
+    },
+    "build.rs": {
+      "purpose": "Embed Windows icon and descriptive Archnemix company metadata without claiming digital signing.",
+      "inputs": [
+        "Windows ICO resource"
+      ],
+      "outputs": [
+        "Windows PE icon and version resource"
+      ],
+      "handles": "Windows-only build resource"
+    },
+    "assets/brand/README.md": {
+      "purpose": "Document the supplied Archnemix logo and derived assets.",
+      "inputs": [
+        "Brand assets"
+      ],
+      "outputs": [
+        "Provenance notes"
+      ],
+      "handles": "Brand directory guide"
+    },
+    "assets/brand/archnemix-source.png": {
+      "purpose": "Original transparent Archnemix logo provided by the user.",
+      "inputs": [
+        "User-supplied logo"
+      ],
+      "outputs": [
+        "Bundled brand imagery"
+      ],
+      "handles": "Visual identity"
+    },
+    "assets/brand/archnemix-icon.png": {
+      "purpose": "Black-backed 256px native window and taskbar icon.",
+      "inputs": [
+        "assets/brand/archnemix-source.png"
+      ],
+      "outputs": [
+        "Bundled brand imagery"
+      ],
+      "handles": "Visual identity"
+    },
+    "assets/brand/archnemix.ico": {
+      "purpose": "Multiresolution Windows executable icon resource.",
+      "inputs": [
+        "assets/brand/archnemix-source.png"
+      ],
+      "outputs": [
+        "Bundled brand imagery"
+      ],
+      "handles": "Visual identity"
+    },
+    "Docs/Rough_Ideas.md": {
+      "purpose": "Park unapproved product ideas for future discussion without altering scope.",
+      "inputs": [
+        "User brainstorming and unresolved questions"
+      ],
+      "outputs": [
+        "Dated rough-idea reminders"
+      ],
+      "handles": "Idea parking lot"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-training-hover-1.png": {
+      "purpose": "Show training-hover-1 typographic card state on linux.",
+      "inputs": [
+        "linux CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "linux PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-training-hover-2.png": {
+      "purpose": "Show training-hover-2 typographic card state on linux.",
+      "inputs": [
+        "linux CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "linux PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-tuning-hover-1.png": {
+      "purpose": "Show tuning-hover-1 typographic card state on linux.",
+      "inputs": [
+        "linux CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "linux PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-training-hover-1.png": {
+      "purpose": "Show training-hover-1 typographic card state on windows.",
+      "inputs": [
+        "windows CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "windows PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-training-hover-2.png": {
+      "purpose": "Show training-hover-2 typographic card state on windows.",
+      "inputs": [
+        "windows CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "windows PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-tuning-hover-1.png": {
+      "purpose": "Show tuning-hover-1 typographic card state on windows.",
+      "inputs": [
+        "windows CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "windows PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-training-hover-1.png": {
+      "purpose": "Show training-hover-1 typographic card state on macos.",
+      "inputs": [
+        "macos CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "macos PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-training-hover-2.png": {
+      "purpose": "Show training-hover-2 typographic card state on macos.",
+      "inputs": [
+        "macos CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "macos PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-tuning-hover-1.png": {
+      "purpose": "Show tuning-hover-1 typographic card state on macos.",
+      "inputs": [
+        "macos CI screenshot preview-only hover/phase inputs"
+      ],
+      "outputs": [
+        "macos PNG review evidence"
+      ],
+      "handles": "Cross-OS hover typography review"
+    },
+    "assets/brand/archnemix-sidebar.png": {
+      "purpose": "Small transparent crop of the user-supplied Archnemix mark for the rail.",
+      "inputs": [
+        "assets/brand/archnemix-source.png"
+      ],
+      "outputs": [
+        "Sidebar brand image with alpha"
+      ],
+      "handles": "Desktop rail identity"
+    },
+    "src/agent_visual.rs": {
+      "purpose": "Render animated six-mode Agent typography in hero and app shelf.",
+      "inputs": [
+        "Agent phase from App"
+      ],
+      "outputs": [
+        "Native typographic panels"
+      ],
+      "handles": "Agent kinetic visual"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent-phase-1.png": {
+      "purpose": "Show Agent kinetic typography phase 1 on linux.",
+      "inputs": [
+        "linux CI frozen Agent phase"
+      ],
+      "outputs": [
+        "linux PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent-phase-3.png": {
+      "purpose": "Show Agent kinetic typography phase 3 on linux.",
+      "inputs": [
+        "linux CI frozen Agent phase"
+      ],
+      "outputs": [
+        "linux PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent-phase-1.png": {
+      "purpose": "Show Agent kinetic typography phase 1 on windows.",
+      "inputs": [
+        "windows CI frozen Agent phase"
+      ],
+      "outputs": [
+        "windows PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent-phase-3.png": {
+      "purpose": "Show Agent kinetic typography phase 3 on windows.",
+      "inputs": [
+        "windows CI frozen Agent phase"
+      ],
+      "outputs": [
+        "windows PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent-phase-1.png": {
+      "purpose": "Show Agent kinetic typography phase 1 on macos.",
+      "inputs": [
+        "macos CI frozen Agent phase"
+      ],
+      "outputs": [
+        "macos PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent-phase-3.png": {
+      "purpose": "Show Agent kinetic typography phase 3 on macos.",
+      "inputs": [
+        "macos CI frozen Agent phase"
+      ],
+      "outputs": [
+        "macos PNG evidence"
+      ],
+      "handles": "Agent visual phase review"
+    },
+    "Docs/Test_Results/Unreleased/non_visual/README.md": {
+      "purpose": "Explain build, test and PE-check evidence kept apart from screenshots.",
+      "inputs": [
+        "Build job commands and output"
+      ],
+      "outputs": [
+        "Test evidence navigation"
+      ],
+      "handles": "CI results"
+    },
+    "Docs/Test_Results/Unreleased/non_visual/linux.log": {
+      "purpose": "Record Linux CI compilation/test output, including current failure diagnostics.",
+      "inputs": [
+        "Linux cargo test and release build"
+      ],
+      "outputs": [
+        "Observed Linux build result"
+      ],
+      "handles": "Linux CI evidence"
+    },
+    "Docs/Test_Results/Unreleased/non_visual/windows.log": {
+      "purpose": "Preserve Windows cargo test/build and app screenshot output",
+      "inputs": [
+        "Windows CI job"
+      ],
+      "outputs": [
+        "Observed Windows log"
+      ],
+      "handles": "Windows test evidence"
+    },
+    "Docs/Test_Results/Unreleased/non_visual/macos.log": {
+      "purpose": "Preserve macOS cargo test/build and app screenshot output",
+      "inputs": [
+        "macOS CI job"
+      ],
+      "outputs": [
+        "Observed macOS log"
+      ],
+      "handles": "macOS test evidence"
+    },
+    "assets/fonts/SpaceGrotesk.ttf": {
+      "purpose": "Preserve original variable Space Grotesk font source for reproducible licensed static instances; not registered at runtime.",
+      "inputs": [
+        "Google Fonts ofl/spacegrotesk"
+      ],
+      "outputs": [
+        "Native heading glyphs"
+      ],
+      "handles": "Selective visual typography"
+    },
+    "assets/fonts/SpaceGrotesk-OFL.txt": {
+      "purpose": "Preserve verbatim SIL OFL license for Space Grotesk.",
+      "inputs": [
+        "Google Fonts license text"
+      ],
+      "outputs": [
+        "Font licensing evidence"
+      ],
+      "handles": "Font license"
+    },
+    "assets/fonts/SpaceGrotesk-Medium.ttf": {
+      "purpose": "Static 500-weight OFL Space Grotesk instance for cross-platform display typography.",
+      "inputs": [
+        "assets/fonts/SpaceGrotesk.ttf",
+        "FontTools varLib.instancer"
+      ],
+      "outputs": [
+        "Native Iced glyphs"
+      ],
+      "handles": "Display font instance"
+    },
+    "assets/fonts/SpaceGrotesk-SemiBold.ttf": {
+      "purpose": "Static 600-weight OFL Space Grotesk instance for cross-platform display typography.",
+      "inputs": [
+        "assets/fonts/SpaceGrotesk.ttf",
+        "FontTools varLib.instancer"
+      ],
+      "outputs": [
+        "Native Iced glyphs"
+      ],
+      "handles": "Display font instance"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-tuning-hover-2.png": {
+      "purpose": "Capture linux refinement-lab third typographic phase for visual review.",
+      "inputs": [
+        "linux snapshot mode tuning phase 2"
+      ],
+      "outputs": [
+        "Visual screenshot evidence"
+      ],
+      "handles": "linux tuning motion state"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-tuning-hover-2.png": {
+      "purpose": "Capture windows refinement-lab third typographic phase for visual review.",
+      "inputs": [
+        "windows snapshot mode tuning phase 2"
+      ],
+      "outputs": [
+        "Visual screenshot evidence"
+      ],
+      "handles": "windows tuning motion state"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-tuning-hover-2.png": {
+      "purpose": "Capture macos refinement-lab third typographic phase for visual review.",
+      "inputs": [
+        "macos snapshot mode tuning phase 2"
+      ],
+      "outputs": [
+        "Visual screenshot evidence"
+      ],
+      "handles": "macos tuning motion state"
+    },
+    "src/agent.rs": {
+      "purpose": "Render a single-rail native Chat, messages/reasoning, model picker and stoppable composer.",
+      "inputs": [
+        "Transient App UI state"
+      ],
+      "outputs": [
+        "Native Iced view and navigation messages"
+      ],
+      "handles": "UI-only destination"
+    },
+    "src/settings.rs": {
+      "purpose": "Render OS-vault provider settings, unchecked catalog import, opt-in tests and sent/received evidence.",
+      "inputs": [
+        "Transient App UI state"
+      ],
+      "outputs": [
+        "Native Iced view and navigation messages"
+      ],
+      "handles": "UI-only destination"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent.png": {
+      "purpose": "Native linux agent UI-only page capture.",
+      "inputs": [
+        "linux screenshot runner, page agent"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-settings.png": {
+      "purpose": "Native linux settings UI-only page capture.",
+      "inputs": [
+        "linux screenshot runner, page settings"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent.png": {
+      "purpose": "Native windows agent UI-only page capture.",
+      "inputs": [
+        "windows screenshot runner, page agent"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-settings.png": {
+      "purpose": "Native windows settings UI-only page capture.",
+      "inputs": [
+        "windows screenshot runner, page settings"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent.png": {
+      "purpose": "Native macos agent UI-only page capture.",
+      "inputs": [
+        "macos screenshot runner, page agent"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-settings.png": {
+      "purpose": "Native macos settings UI-only page capture.",
+      "inputs": [
+        "macos screenshot runner, page settings"
+      ],
+      "outputs": [
+        "Review screenshot"
+      ],
+      "handles": "Visual UI evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-coding.png": {
+      "purpose": "Capture linux alternate coding preview state.",
+      "inputs": [
+        "linux native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-custom.png": {
+      "purpose": "Capture linux alternate custom preview state.",
+      "inputs": [
+        "linux native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-coding.png": {
+      "purpose": "Capture windows alternate coding preview state.",
+      "inputs": [
+        "windows native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-custom.png": {
+      "purpose": "Capture windows alternate custom preview state.",
+      "inputs": [
+        "windows native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-coding.png": {
+      "purpose": "Capture macos alternate coding preview state.",
+      "inputs": [
+        "macos native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-custom.png": {
+      "purpose": "Capture macos alternate custom preview state.",
+      "inputs": [
+        "macos native GUI screenshot flag"
+      ],
+      "outputs": [
+        "Visual UI state evidence"
+      ],
+      "handles": "UI preview variant"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent-draft.png": {
+      "purpose": "Capture linux unsent Agent draft composer state.",
+      "inputs": [
+        "linux native UI screenshot with fixed nonpersonal unsent text"
+      ],
+      "outputs": [
+        "Visual draft editor evidence"
+      ],
+      "handles": "Agent composer preview"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent-draft.png": {
+      "purpose": "Capture windows unsent Agent draft composer state.",
+      "inputs": [
+        "windows native UI screenshot with fixed nonpersonal unsent text"
+      ],
+      "outputs": [
+        "Visual draft editor evidence"
+      ],
+      "handles": "Agent composer preview"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent-draft.png": {
+      "purpose": "Capture macos unsent Agent draft composer state.",
+      "inputs": [
+        "macos native UI screenshot with fixed nonpersonal unsent text"
+      ],
+      "outputs": [
+        "Visual draft editor evidence"
+      ],
+      "handles": "Agent composer preview"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-collapsed.png": {
+      "purpose": "Native linux screenshot of compact shared Lab rail on collapsed page.",
+      "inputs": [
+        "linux CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent-collapsed.png": {
+      "purpose": "Native linux screenshot of compact shared Lab rail on agent-collapsed page.",
+      "inputs": [
+        "linux CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-settings-collapsed.png": {
+      "purpose": "Native linux screenshot of compact shared Lab rail on settings-collapsed page.",
+      "inputs": [
+        "linux CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-collapsed.png": {
+      "purpose": "Native windows screenshot of compact shared Lab rail on collapsed page.",
+      "inputs": [
+        "windows CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent-collapsed.png": {
+      "purpose": "Native windows screenshot of compact shared Lab rail on agent-collapsed page.",
+      "inputs": [
+        "windows CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-settings-collapsed.png": {
+      "purpose": "Native windows screenshot of compact shared Lab rail on settings-collapsed page.",
+      "inputs": [
+        "windows CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-collapsed.png": {
+      "purpose": "Native macos screenshot of compact shared Lab rail on collapsed page.",
+      "inputs": [
+        "macos CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent-collapsed.png": {
+      "purpose": "Native macos screenshot of compact shared Lab rail on agent-collapsed page.",
+      "inputs": [
+        "macos CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-settings-collapsed.png": {
+      "purpose": "Native macos screenshot of compact shared Lab rail on settings-collapsed page.",
+      "inputs": [
+        "macos CI snapshot with collapsed rail"
+      ],
+      "outputs": [
+        "Visual compact navigation evidence"
+      ],
+      "handles": "Global sidebar review"
+    },
+    ".github/workflows/macos-recheck.yml": {
+      "purpose": "Run focused macOS tests/build and compact rail screenshots when a queued sequential macOS job is cancelled.",
+      "inputs": [
+        "internels/ci-trigger-macos.txt",
+        "Tracked Rust source"
+      ],
+      "outputs": [
+        "macOS non-visual log and compact visual captures"
+      ],
+      "handles": "Independent macOS CI recovery"
+    },
+    "internels/ci-trigger-macos.txt": {
+      "purpose": "Deliberately trigger a focused macOS UI validation without retriggering the three-OS workflow.",
+      "inputs": [
+        "Explicit change by development agent"
+      ],
+      "outputs": [
+        "macOS-only CI run"
+      ],
+      "handles": "CI trigger"
+    },
+    "src/credentials.rs": {
+      "purpose": "Provide platform-native credential vault foundation and synthetic provider-key lifecycle tests.",
+      "inputs": [
+        "OS credential stores through keyring 4.2",
+        "Sensitive key material only after future explicit UI action"
+      ],
+      "outputs": [
+        "Provider-scoped key IDs or redacted vault errors"
+      ],
+      "handles": "Credential isolation and short-lived access"
+    },
+    "Docs/Security_Design.md": {
+      "purpose": "Describe OS-specific provider secret controls, limits and staged security gates.",
+      "inputs": [
+        "Official OS, OWASP and keyring documentation"
+      ],
+      "outputs": [
+        "Auditable threat model and implementation boundary"
+      ],
+      "handles": "Security architecture"
+    },
+    "src/provider_api.rs": {
+      "purpose": "Fixed-provider bounded text generation transport and safe returned reasoning parsing.",
+      "inputs": [
+        "Manually selected provider/model, short session turns and one transient OS-vault key"
+      ],
+      "outputs": [
+        "Plain reply or sanitized error"
+      ],
+      "handles": "Explicit network egress only; no tools, redirects or body logging"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-models.png": {
+      "purpose": "Capture the linux manual model Settings page without real credentials.",
+      "inputs": [
+        "CI snapshot mode without keys"
+      ],
+      "outputs": [
+        "Native GUI PNG"
+      ],
+      "handles": "Visual evidence only, not live connectivity"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-models.png": {
+      "purpose": "Capture the windows manual model Settings page without real credentials.",
+      "inputs": [
+        "CI snapshot mode without keys"
+      ],
+      "outputs": [
+        "Native GUI PNG"
+      ],
+      "handles": "Visual evidence only, not live connectivity"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-models.png": {
+      "purpose": "Capture the macos manual model Settings page without real credentials.",
+      "inputs": [
+        "CI snapshot mode without keys"
+      ],
+      "outputs": [
+        "Native GUI PNG"
+      ],
+      "handles": "Visual evidence only, not live connectivity"
+    },
+    "Docs/Provider_Trial.md": {
+      "purpose": "Give local provider-test steps, cost warnings, privacy limits and safe redacted reporting without soliciting secrets.",
+      "inputs": [
+        "Implemented Settings/Chat flow and CI evidence"
+      ],
+      "outputs": [
+        "User-run validation guide"
+      ],
+      "handles": "Opt-in real provider trial and threat disclosure"
+    },
+    "src/navigation.rs": {
+      "purpose": "Render distinct expanded icon+label Lab navigation and compact icon-only rail with right-side hover hints.",
+      "inputs": [
+        "Current Lab page and session sidebar-expanded state",
+        "Bundled Archnemix brand and local SVG glyphs"
+      ],
+      "outputs": [
+        "Native Iced navigation controls and tooltip affordances"
+      ],
+      "handles": "Launcher route/navigation layout"
+    },
+    "assets/icons/README.md": {
+      "purpose": "Explain pinned, local Lucide navigation glyphs and upstream license.",
+      "inputs": [
+        "Pinned Lucide commit and icon file names"
+      ],
+      "outputs": [
+        "Asset origin and usage instructions"
+      ],
+      "handles": "Icon asset provenance"
+    },
+    "assets/icons/LICENSE": {
+      "purpose": "Preserve verbatim Lucide ISC/MIT license text for bundled navigation glyphs.",
+      "inputs": [
+        "Upstream pinned Lucide LICENSE"
+      ],
+      "outputs": [
+        "License notice"
+      ],
+      "handles": "Third-party asset attribution"
+    },
+    "assets/icons/house.svg": {
+      "purpose": "Provide a bundled Lucide house navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "assets/icons/message-circle.svg": {
+      "purpose": "Provide a bundled Lucide message-circle navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "assets/icons/info.svg": {
+      "purpose": "Provide a bundled Lucide info navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "assets/icons/settings-2.svg": {
+      "purpose": "Provide a bundled Lucide settings-2 navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "assets/icons/panel-left-open.svg": {
+      "purpose": "Provide a bundled Lucide panel-left-open navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "assets/icons/panel-left-close.svg": {
+      "purpose": "Provide a bundled Lucide panel-left-close navigation glyph, with purpose comment.",
+      "inputs": [
+        "Pinned upstream Lucide geometry"
+      ],
+      "outputs": [
+        "24px outlined vector icon"
+      ],
+      "handles": "Native compact/expanded rail icon rendering"
+    },
+    "src/model_catalog.rs": {
+      "purpose": "Fetch read-only bounded model IDs from fixed hosted/local catalog endpoints.",
+      "inputs": [
+        "Explicit provider selection",
+        "Optional OS-vault key",
+        "Provider JSON metadata"
+      ],
+      "outputs": [
+        "Session catalog entries",
+        "Sanitized failure"
+      ],
+      "handles": "Catalog transport, pagination, free/router/reasoning metadata"
+    },
+    "internels/reference/README.md": {
+      "purpose": "Store user-provided UI reference or directory guidance; never execute reference scripts.",
+      "inputs": [
+        "User-supplied web UI example"
+      ],
+      "outputs": [
+        "Visual and interaction reference for native Rust implementation"
+      ],
+      "handles": "Internal reference, publicly visible when committed"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-agent-markdown.png": {
+      "purpose": "Capture synthetic native Markdown and returned-reasoning chat view on linux.",
+      "inputs": [
+        "ARCHX_SNAPSHOT_CHAT=reasoning synthetic fixture"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static visual review, not live provider evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-agent-markdown.png": {
+      "purpose": "Capture synthetic native Markdown and returned-reasoning chat view on windows.",
+      "inputs": [
+        "ARCHX_SNAPSHOT_CHAT=reasoning synthetic fixture"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static visual review, not live provider evidence"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-agent-markdown.png": {
+      "purpose": "Capture synthetic native Markdown and returned-reasoning chat view on macos.",
+      "inputs": [
+        "ARCHX_SNAPSHOT_CHAT=reasoning synthetic fixture"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static visual review, not live provider evidence"
+    },
+    "internels/skills/README.md": {
+      "purpose": "Archive and index user-requested Apache-2.0 frontend design guidance, license and provenance.",
+      "inputs": [
+        "Anthropic public skill",
+        "User-selected reference"
+      ],
+      "outputs": [
+        "Design guidance, not runtime assets"
+      ],
+      "handles": "Internal planning/reference"
+    },
+    "internels/skills/frontend-design.md": {
+      "purpose": "Archive and index user-requested Apache-2.0 frontend design guidance, license and provenance.",
+      "inputs": [
+        "Anthropic public skill",
+        "User-selected reference"
+      ],
+      "outputs": [
+        "Design guidance, not runtime assets"
+      ],
+      "handles": "Internal planning/reference"
+    },
+    "internels/skills/LICENSE-frontend-design.txt": {
+      "purpose": "Archive and index user-requested Apache-2.0 frontend design guidance, license and provenance.",
+      "inputs": [
+        "Anthropic public skill",
+        "User-selected reference"
+      ],
+      "outputs": [
+        "Design guidance, not runtime assets"
+      ],
+      "handles": "Internal planning/reference"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-chat-wide.png": {
+      "purpose": "Reference-led message flow at 1568x856, synthetic Markdown and collapsed thinking on linux.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-model-menu.png": {
+      "purpose": "Compact header model-picker open at 1568x856, synthetic model list on linux.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-chat-wide.png": {
+      "purpose": "Reference-led message flow at 1568x856, synthetic Markdown and collapsed thinking on windows.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-model-menu.png": {
+      "purpose": "Compact header model-picker open at 1568x856, synthetic model list on windows.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-chat-wide.png": {
+      "purpose": "Reference-led message flow at 1568x856, synthetic Markdown and collapsed thinking on macos.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-model-menu.png": {
+      "purpose": "Compact header model-picker open at 1568x856, synthetic model list on macos.",
+      "inputs": [
+        "Synthetic screenshot state, no network call"
+      ],
+      "outputs": [
+        "Native GUI visual evidence"
+      ],
+      "handles": "Static layout only, not verified clicks or provider output"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-chat-review.png": {
+      "purpose": "Synthetic chat-review native GUI capture for linux; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    },
+    "Docs/Test_Results/Unreleased/visual/linux-import-review.png": {
+      "purpose": "Synthetic import-review native GUI capture for linux; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-chat-review.png": {
+      "purpose": "Synthetic chat-review native GUI capture for windows; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    },
+    "Docs/Test_Results/Unreleased/visual/windows-import-review.png": {
+      "purpose": "Synthetic import-review native GUI capture for windows; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-chat-review.png": {
+      "purpose": "Synthetic chat-review native GUI capture for macos; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    },
+    "Docs/Test_Results/Unreleased/visual/macos-import-review.png": {
+      "purpose": "Synthetic import-review native GUI capture for macos; not live provider evidence.",
+      "inputs": [
+        "CI screenshot fixture"
+      ],
+      "outputs": [
+        "Visual regression evidence"
+      ],
+      "handles": "No keys or real requests"
+    }
+  }
+}
