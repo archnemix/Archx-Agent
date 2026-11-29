@@ -3,12 +3,13 @@ name: Training Studio Standalone Build & GUI Review
 
 on:
   push:
-    branches: [arena/0cc2c3bf-archx-agent]
+    branches: ['arena/*', 'app/**']
     paths:
       - 'apps/training/src/**'
       - 'apps/training/Cargo.toml'
       - 'apps/training/build.rs'
       - 'apps/training/app.toml'
+      - 'shared/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - '.github/workflows/training-preview.yml'
@@ -23,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: arena/0cc2c3bf-archx-agent
+          ref: ${{ github.ref_name }}
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -85,7 +86,7 @@ jobs:
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/
-          git diff --cached --quiet || (git commit -m 'Record Apple-minimalist Training UI screenshots (Linux)' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
+          git diff --cached --quiet || (git commit -m 'Record Training UI screenshots and Linux test log' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")
 
   windows:
     needs: linux
@@ -93,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: arena/0cc2c3bf-archx-agent
+          ref: ${{ github.ref_name }}
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -147,9 +148,10 @@ jobs:
             apps/training/deliverables/windows/archx-training.exe
             apps/training/deliverables/windows/SHA256SUMS.txt
       - name: Commit Windows executable and visual validation
+        if: always()
         shell: bash
         run: |
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/ apps/training/deliverables/windows/
-          git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe with Apple-minimalist UI' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
+          git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe and visual validation' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")
