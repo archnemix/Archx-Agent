@@ -805,7 +805,7 @@ fn builtin_rust_code() -> Vec<String> {
     }
     for &(ty, zero) in &types {
         for &(fn_stem, desc, body) in &ops {
-            for tile in [4usize, 8, 16, 32, 64] {
+            for tile in [2usize, 4, 8, 12, 16, 24, 32, 48, 64, 128, 256] {
                 out.push(format!(
                     "<user> Write a clean Rust helper `{fn_stem}_{ty}_{tile}` that {desc} for `{ty}` slices (tile={tile}). <assistant> pub fn {fn_stem}_{ty}_{tile}(xs: &[{ty}], limit: {ty}) -> usize {{ let (win, tile, zero) = ({tile}usize, {tile}usize, {zero}); let _ = (win, tile, zero, limit); let _res = {{ {body} }}; xs.len() }}"
                 ));
@@ -824,8 +824,8 @@ fn builtin_logic_qa() -> Vec<String> {
         "<user> If A implies B and B is false, what do we know about A? <assistant> By modus tollens, A must also be false.".to_owned(),
     ];
 
-    for speed in (40..=120).step_by(10) {
-        for hours in [2usize, 3, 4, 5, 6] {
+    for speed in (30..=150).step_by(5) {
+        for hours in [2usize, 3, 4, 5, 6, 7, 8] {
             let dist = speed * hours;
             out.push(format!(
                 "<user> A train travels {dist} kilometers in {hours} hours at constant pace. What is its speed and how far will it go in {} hours? <assistant> Step 1: Divide {dist} km by {hours} hours to get {speed} km/h. Step 2: Multiply {speed} km/h by {} hours to get {} km.",
