@@ -850,6 +850,64 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
 
 // ── 3. MODEL (CATEGORY -> SUBCATEGORY + ACTIVE RATIO RESIZING + USER STEPS) ─
 
+fn live_spec_card(app: &App) -> Element<'_, Message> {
+    let m = &app.cfg.model;
+    let sz = app.cfg.predict_sizes();
+    let head_dim = m.head_dim();
+    let spec_line = format!(
+        "{}L \u{00d7} {}d \u{00d7} {}H ({}d) \u{00b7} seq {} \u{00b7} {} \u{00b7} {} \u{00b7} {} {} \u{00b7} FFN {} \u{00b7} causal{}",
+        m.n_layers,
+        m.d_model,
+        m.n_heads,
+        head_dim,
+        m.seq_len,
+        m.activation.label(),
+        m.pos_encoding.label(),
+        m.norm.label(),
+        m.norm_placement.label(),
+        m.d_ff,
+        if m.tie_embeddings { ", tied embeddings" } else { "" }
+    );
+    let routing_line = if m.routing == Routing::MoE {
+        format!(
+            "MoE \u{00b7} {} experts \u{00b7} top-{} \u{00b7} {} shared",
+            m.moe.n_experts, m.moe.top_k, m.moe.n_shared_experts
+        )
+    } else {
+        "Dense FFN".to_owned()
+    };
+    let context_line = if m.sliding_window > 0 {
+        format!("sliding \u{00d7} {}", format_count(m.sliding_window))
+    } else {
+        format!("full \u{00d7} {}", format_count(m.seq_len))
+    };
+
+    surface_card(column![
+        row![
+            text("Live Spec").size(13).font(style::LABEL).color(style::GREY).width(Fill),
+            text(app.cfg.model_subcategory.label().to_owned())
+                .size(11)
+                .color(style::MUTED_2),
+        ],
+        space().height(8),
+        text(spec_line).size(12.5).color(style::WHITE),
+        space().height(10),
+        stat_row("Routing", routing_line),
+        stat_row("Context", context_line),
+        stat_row("KV heads", m.n_kv_heads.to_string()),
+        stat_row(
+            "Parameters",
+            format_count(sz.total_params),
+        ),
+        stat_row(
+            "Per layer",
+            format_count(sz.total_params / m.n_layers.max(1)),
+        ),
+        stat_row("Safetensors", format_size_mb(sz.fp32_safetensors_mb)),
+    ]
+    .spacing(6))
+}
+
 fn model_tab(app: &App) -> Element<'_, Message> {
     let m = &app.cfg.model;
     let h = &app.cfg.hyper;
@@ -1193,6 +1251,7 @@ fn model_tab(app: &App) -> Element<'_, Message> {
             ("Train Tokens", format_count(corpus_tokens)),
             ("Peak RAM", format_size_mb(sz.peak_train_ram_mb)),
         ]),
+        live_spec_card(app),
         column![
             group_title("Model Family"),
             grouped_card(vec![
@@ -1296,6 +1355,47 @@ fn model_tab(app: &App) -> Element<'_, Message> {
 }
 
 // ── 4. HARDWARE (REAL GPU ONLY + BENCHMARK -> 3 WORKLOAD MODES) ──────────────
+
+fn capacity_card(app: &App) -> Element<'_, Message> {
+    let hw = &app.live_hardware;
+    let est = app.cfg.estimate_specs();
+    let tiers = compute_workload_tiers(hw, &app.cfg, app.compute_benchmark.as_ref());
+    let active = tiers
+        .iter()
+        .find(|t| t.mode == app.cfg.hardware_exec.workload_mode)
+        .unwrap_or(&tiers[1]);
+
+    // Training working set \u{2248} 16 B per parameter (fp32 weights + grads + Adam state);
+    // only 60% of available RAM is treated as usable headroom.
+    let usable_mb = hw.memory.available_ram_mb as f64 * 0.6;
+    let max_train_params = (usable_mb * 1024.0 * 1024.0 / 16.0) as usize;
+    let current = est.total_params.max(1);
+    let headroom = max_train_params as f64 / current as f64;
+
+    let headroom_line = if headroom >= 1.0 {
+        format!("{headroom:.1}\u{00d7} of limit \u{00b7} fits with room to grow")
+    } else {
+        format!("{:.0}% of limit \u{00b7} consider a smaller model", headroom * 100.0)
+    };
+
+    let planned_tokens = (active.est_duration_secs.max(1.0) * active.est_tokens_per_sec) as usize;
+    let eta_line = format!(
+        "{} \u{00b7} {} tokens @ ~{}/s",
+        format_eta(active.est_duration_secs),
+        format_count(planned_tokens),
+        format_count(active.est_tokens_per_sec.round() as usize),
+    );
+
+    surface_card(column![
+        text("Capacity & Time Estimator").size(13).font(style::LABEL).color(style::GREY),
+        space().height(8),
+        stat_row("Trainable max (this host)", format_count(max_train_params)),
+        stat_row("Current model", format_count(current)),
+        stat_row("Headroom", headroom_line),
+        stat_row("Active setup ETA", eta_line),
+    ]
+    .spacing(6))
+}
 
 fn hardware_tab(app: &App) -> Element<'_, Message> {
     let hw = &app.live_hardware;
@@ -1526,6 +1626,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
             }),
         ]
         .spacing(6),
+        capacity_card(app),
         column![group_title("Execution Tuning"), grouped_card(compute_rows)].spacing(6),
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
