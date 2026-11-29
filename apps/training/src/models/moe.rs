@@ -1,7 +1,7 @@
 //! Purpose: Top-k SparseMoE: router (jitter, aux/z-loss), expert dispatch, shared experts, load statistics.
 
 use candle_core::{DType, Result as CandleResult, Tensor, D};
-use candle_nn::{Linear, ops};
+use candle_nn::{Linear, Module, ops};
 use crate::config::{TransformerConfig};
 use crate::engine::rng::{Rng};
 use crate::models::{FeedForward, SeededBuilder};

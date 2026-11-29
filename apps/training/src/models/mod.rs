@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use candle_core::{Device, DType, Tensor, Result as CandleResult};
-use candle_nn::{Embedding, LayerNorm, Linear, VarMap};
+use candle_nn::{Embedding, LayerNorm, Linear, Module, VarMap};
 
 use crate::config::{EmbedScaleMode, NormPlacement, PosEncoding, ResidualScaleMode, RopeScalingMode, Routing, TransformerConfig};
 use crate::engine::rng::Rng;

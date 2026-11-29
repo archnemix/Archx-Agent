@@ -1,7 +1,7 @@
 //! Purpose: Transformer block graph: seeded tensor builder, FeedForward (SwiGLU/GeGLU/GELU/SiLU/ReLU-squared), BlockFfn dense/MoE switch, TransformerBlock (norm/attention/ffn/residual) and the cross-entropy helpers.
 
 use candle_core::{DType, Device, Result as CandleResult, Tensor, Var, D};
-use candle_nn::{LayerNorm, Linear, VarMap, ops};
+use candle_nn::{LayerNorm, Linear, Module, VarMap, ops};
 use crate::config::{ActivationKind, InitDist, NormKind, NormPlacement, TransformerConfig};
 use crate::engine::rng::{Rng};
 use crate::tokenization::{PAD_ID};

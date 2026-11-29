@@ -2919,6 +2919,7 @@ impl App {
 mod tests {
     use super::*;
     use crate::config::Routing;
+    use crate::rng::PrngAlgorithm;
 
     #[test]
     fn persisted_documents_pass_credential_guard_and_never_touch_agent_files() {

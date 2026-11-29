@@ -1,7 +1,7 @@
 //! Purpose: Causal self-attention: MHA/GQA/MQA projections, QK-norm, RoPE application, causal + sliding-window masks, softcaps, KV repetition.
 
 use candle_core::{Device, Result as CandleResult, Tensor, D};
-use candle_nn::{LayerNorm, Linear, ops};
+use candle_nn::{LayerNorm, Linear, Module, ops};
 use crate::config::{TransformerConfig};
 use crate::models::{RotaryCache, SeededBuilder};
 

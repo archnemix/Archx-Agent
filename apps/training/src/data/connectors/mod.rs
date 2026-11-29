@@ -15,7 +15,7 @@ use std::collections::{HashMap};
 use std::time::{Duration};
 use zeroize::{Zeroizing};
 use crate::config::{DatasetConfig, DatasetEntry, DatasetSource};
-use crate::data::{PreparedDataset, finalize_dataset, load_entry_raw_docs, load_local_or_builtin};
+use crate::data::{PreparedDataset, finalize_dataset, load_entry_raw_docs};
 
 /// Fetches remote rows for a single `DatasetEntry` (`HuggingFaceHub`, `KaggleDataset`, or `CustomUrl`).
 pub async fn fetch_entry_remote_docs(
