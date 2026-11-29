@@ -42,6 +42,18 @@ GUI-free by construction: `labs/`, `pipeline/`, `config/`, `data/`,
 `iced` — they will power the GUI today and the headless `archx` CLI / cloud
 runner tomorrow.
 
+**R0 status.** The map is the end state of the zero-behavior-change refactor,
+landed in three green pushes: (1) `config/`, `data/` (+`connectors/`),
+`tokenization/`, `compute/`, `telemetry/`, `engine/{rng,optim,repro}` and
+`ui/charts` are in place, with `lib.rs` compatibility aliases
+(`dataset`→`data`, `hardware`→`compute`, `tokenizer`→`tokenization`,
+`rng/optim/repro`→`engine::…`, `charts`→`ui::charts`) keeping every pre-refactor
+path compiling; (2) `models/` (transformer split) + `engine/` trainer/
+checkpoint/inference split; (3) `ui/` screens, `labs/` and `pipeline/`.
+Where R0 keeps a file whole (e.g. `engine/optim.rs`, `tokenization/engine.rs`),
+the single-responsibility split for that file is deferred to the R-slice that
+touches it, so no refactor-only churn lands in the hot engine paths.
+
 ```
 src/
 ├── lib.rs                     # crate root: module tree + public boundary
@@ -66,10 +78,14 @@ src/
 │   └── runner.rs              # headless stage runner (drives data→export without UI)
 ├── config/
 │   ├── mod.rs                 # RunConfig (composition root) + re-exports
-│   ├── model_spec.rs          # ModelAxes (modality/mechanism/backbone/routing), ModelSpecEstimate
-│   ├── ratio_sizer.rs         # tokens-per-parameter auto-sizing math
-│   ├── hyperparams.rs         # optimizer/LR/batch/accum/steps/warmup/eval/checkpoint
-│   └── presets.rs             # Nano…Base presets + lab-tuned presets
+│   ├── taxonomy.rs            # category/subcategory + modality/mechanism/backbone/routing axes
+│   ├── presets.rs             # Nano…Base presets + lab-tuned presets
+│   ├── dataset.rs             # DatasetSource/DatasetEntry/DatasetConfig (mix model)
+│   ├── tokenizer.rs           # tokenizer kind/pretokenize/digit/unicode + TokenizerConfig
+│   ├── architecture.rs        # norm/activation/position/init kinds, MoEConfig, TransformerConfig
+│   ├── hardware.rs            # ComputeTarget/PrecisionMode/WorkloadMode/HardwareExecConfig
+│   ├── hyperparams.rs         # optimizer/LR/batch/accum/steps/warmup/eval/checkpoint + sampling
+│   └── ratio_sizer.rs         # ModelSpecEstimate, SizePrediction, TokenParamRatioSummary
 ├── data/
 │   ├── mod.rs                 # DatasetSource, PreparedDataset, mix model, re-exports
 │   ├── builtin.rs             # offline corpora (per-lab relevance tags)
@@ -83,11 +99,10 @@ src/
 │       ├── kaggle.rs          # Kaggle datasets
 │       └── url.rs             # direct HTTPS
 ├── tokenization/
-│   ├── mod.rs                 # LabTokenizer, TokenPreview, arena rows, re-exports
-│   ├── byte_bpe.rs            # ByteLevelBpe trainer + tokenizer.json import/export
-│   ├── subword.rs             # WordPiece / Unigram trainers
-│   ├── char_level.rs          # CharLevel codec
-│   └── vocab_inspector.rs     # top tokens, coverage, sample tokenization
+│   ├── mod.rs                 # special-token ids, LabTokenizer type + TokenPreview, guide cards
+│   ├── engine.rs              # native trainer/encoder/decoder core (Byte-BPE, WordPiece,
+│   │                          #   Unigram, Char-Level), pre-tokenization, tokenizer.json I/O
+│   └── arena.rs               # side-by-side tokenizer arena comparison
 ├── models/
 │   ├── mod.rs                 # ModelBuilder: axes → VarMap + forward (engine-neutral)
 │   ├── attention.rs           # MHA/GQA/MQA, QK-norm, softcaps, sliding window
@@ -98,7 +113,7 @@ src/
 │   ├── encoder.rs             # bidirectional encoder + pooling + heads (next slice)
 │   └── ssm.rs                 # selective SSM blocks (next slice)
 ├── engine/
-│   ├── mod.rs                 # TrainEvent/TrainControl, worker bridge (sip), re-exports
+│   ├── mod.rs                 # TrainEvent/TrainControl, sip worker bridge, re-exports
 │   ├── trainer.rs             # step loop: batch → forward/backward → optim → eval
 │   ├── inference.rs           # KV-cached streaming generation, sampling
 │   ├── checkpoint.rs          # model/optimizer/resume_state (de)serialization, sha256
@@ -106,14 +121,11 @@ src/
 │   ├── report.rs              # step-level run report (report.json / report.md)
 │   ├── warmup.rs              # one-time prepare: pack+cache data, preallocate, RoPE
 │   │                          #   tables, thread-pool warm run → fast cold starts
-│   ├── repro.rs               # reproducibility manifest + provenance/genesis bundle
-│   ├── rng.rs                 # SplitMix64, Box-Muller, Xavier/Kaiming, seeded shuffles
-│   └── optim/
-│       ├── mod.rs             # OptimizerKind dispatch + grad clipping + schedules
-│       ├── adamw.rs           # AdamW (+ weight decay)
-│       ├── muon.rs            # Muon (Newton–Schulz 2D) + AdamW 1D/embeddings
-│       ├── lion.rs            # Lion
-│       └── sgd.rs             # SGD + Nesterov
+│   ├── rng.rs                 # SplitMix64/PCG/Xoroshiro/ChaCha8, seed hierarchy,
+│   │                          #   initializers, token sampling
+│   ├── optim.rs               # AdamW/Muon/Lion/SGD+Nesterov dispatch, grad clipping,
+│   │                          #   LR schedules (per-optimizer split when R-slice touches it)
+│   └── repro.rs               # genesis inspection + provenance bundle export (sha256)
 ├── compute/
 │   ├── mod.rs                 # HardwareProfile, WorkloadMode (Idle/Light/Heavy), re-exports
 │   ├── probe.rs               # REAL hardware detection (strict: no fake GPUs), CPU
@@ -125,9 +137,10 @@ src/
 │   │                          #   micro-batch, grad-accum, activation slicing)
 │   └── estimate.rs            # model-size recommendation + training-time estimator
 ├── telemetry/
-│   ├── mod.rs                 # TelemetryMode, StepPoint, NeuralSnapshot, re-exports
-│   ├── ring.rs                # bounded ring buffers (zero-overhead when Off)
-│   └── manifest.rs            # determinism manifest (seeds, versions, hashes)
+│   ├── mod.rs                 # TelemetryMode, HealthState, LayerHealth, StepPoint,
+│   │                          #   NeuralSnapshot, re-exports
+│   └── capture.rs             # neural snapshot capture (weight/grad norms, dead units,
+│                              #   16x16 activation tiles, MoE router load)
 └── ui/
     ├── mod.rs                 # surface router (Data/Train/Playground/Docs/Settings)
     ├── theme.rs               # local tokens extending archx_shared::style
