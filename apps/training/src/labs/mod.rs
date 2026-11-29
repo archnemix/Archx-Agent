@@ -68,6 +68,18 @@ impl LabId {
         matches!(self, LabId::LanguageReasoning | LabId::CodeAgentic)
     }
 
+    /// One-glyph mark for the gallery card.
+    pub fn glyph(self) -> &'static str {
+        match self {
+            LabId::LanguageReasoning => "Λ",
+            LabId::CodeAgentic => "</>",
+            LabId::EncoderRepresentation => "◫",
+            LabId::SsmLinearTime => "∿",
+            LabId::VisionDiffusion => "◉",
+            LabId::SpeechAudioRl => "♪",
+        }
+    }
+
     /// Compact label for the lab-context pill (topbar).
     pub fn short_name(self) -> &'static str {
         match self {

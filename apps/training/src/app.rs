@@ -316,6 +316,8 @@ pub struct App {
     pub data_step: crate::pipeline::stages::DataStep,
     /// The active Model Lab (drives corpus priority on Sources, defaults, metrics).
     pub lab: crate::labs::LabId,
+    /// `false` until a lab is opened — the Pipeline surface shows the lab gallery first.
+    pub lab_open: bool,
     /// (docs, chars) per built-in corpus, index order: TinyDialogues, RustCode, LogicQa, ClassicVerse.
     pub builtin_sizes: [(usize, usize); 4],
 }
@@ -521,6 +523,7 @@ impl App {
             snapshot_mode,
             data_step: crate::pipeline::stages::DataStep::default(),
             lab: crate::labs::LabId::LanguageReasoning,
+            lab_open: false,
             builtin_sizes: Self::measure_builtins(),
         };
         app.sync_text_inputs();
@@ -1109,6 +1112,13 @@ impl App {
                     self.cfg.tokenizer.kind = d.default_tokenizer;
                     self.cfg.preset = d.default_preset;
                 }
+            }
+            Message::OpenLab(lab) => {
+                self.lab = lab;
+                let d = crate::labs::Lab::for_id(lab);
+                self.cfg.tokenizer.kind = d.default_tokenizer;
+                self.cfg.preset = d.default_preset;
+                self.lab_open = true;
             }
             Message::SelectUiComplexity(tier) => {
                 self.ui_complexity = tier;

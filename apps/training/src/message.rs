@@ -26,6 +26,8 @@ pub enum Message {
     SelectDataStep(DataStep),
     /// Switch the active Model Lab context (drives corpus priority, defaults, metrics).
     SelectLab(LabId),
+    /// Lab home: open a lab — sets the context (with its defaults) and reveals the pipeline.
+    OpenLab(LabId),
     SelectUiComplexity(UiComplexity),
     TogglePicker(Option<OpenPicker>),
     ToggleAdvancedOptions,
