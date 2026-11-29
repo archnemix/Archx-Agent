@@ -133,7 +133,7 @@ impl ChatDraft {
             id: self.id,
             title: self.title(),
             mode: self.mode,
-            model: model.or_else(|| self.model.clone()),
+            model: self.model.clone().or(model),
             updated: storage::now_secs(),
             turns: self.turns.iter().enumerate()
                 .map(|(slot, turn)| (turn.role.to_owned(), turn.content.clone(), self.reasoning.get(slot).cloned().flatten()))

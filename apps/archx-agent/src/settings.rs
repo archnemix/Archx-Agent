@@ -947,7 +947,7 @@ fn storage(state: &SettingsState, path: &str) -> Element<'static, Message> {
             space().height(8),
             text(shown_path.clone()).size(11.5).font(style::LABEL).color(style::WHITE),
             space().height(6),
-            text("Small JSON files, each replaced atomically: settings, chats, model tests, debug journal. No API key ever enters them; the writer refuses a credential-shaped field.")
+            text("Local JSON files store settings, chat text, model-test results and debug metadata. Vault keys are stored separately. Chat text is not encrypted here: avoid putting secrets in messages or model responses.")
                 .size(11).color(style::GREY),
             space().height(10),
             wipes,

@@ -804,3 +804,15 @@ fn long_chat_history_survives_app_restart() {
     assert_eq!(restored.drafts[0].turns[449].content, "message 449");
     assert_eq!(restored.drafts[0].incomplete_slots, vec![449]);
 }
+
+#[test]
+fn saving_other_chats_does_not_replace_their_recorded_model() {
+    let _dir = ConfigDir::new("chat-model-attribution");
+    let mut app = configured();
+    app.drafts[0].model = Some("vendor/one".into());
+    app.drafts[0].turns.push(Turn { role: "user", content: "hello".into() });
+    app.settings.chosen[Provider::OpenRouter.index()] = Some(1);
+    app.persist_chats();
+    let stored = archx_shared::transcripts::ChatStore::load().unwrap();
+    assert_eq!(stored.get(app.selected_draft).unwrap().model.as_deref(), Some("vendor/one"));
+}
