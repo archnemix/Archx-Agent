@@ -740,7 +740,7 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
         Surface::Docs => crate::ui::screen_docs::view(app),
     };
 
-    // The Training Studio surfaces carry the pipeline ribbon above the content.
+    // The Training Studio surfaces carry the pipeline ribbon + lab context above the content.
     let content: Element<'_, Message> = if app.surface == Surface::Pipeline {
         let (pipeline, running) = app.derive_pipeline_state();
         let run_label = app
@@ -751,10 +751,18 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
             .unwrap_or_default();
         let step_cursor = app.history.last().map(|p| p.step);
         let ribbon = crate::ui::pipeline_canvas::ribbon(pipeline, running, run_label, step_cursor);
+        let lab_pills: Vec<(&'static str, bool, Message)> = crate::labs::LabId::ALL
+            .iter()
+            .map(|l| (l.short_name(), app.lab == *l, Message::SelectLab(*l)))
+            .collect();
         column![
             container(ribbon)
                 .width(Fill)
                 .padding([0, 0]),
+            hairline(),
+            container(segmented_bar(lab_pills))
+                .width(Fill)
+                .padding([8, 20]),
             hairline(),
             content,
         ]

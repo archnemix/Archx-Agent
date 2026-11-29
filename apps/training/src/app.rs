@@ -314,6 +314,10 @@ pub struct App {
     pub snapshot_mode: bool,
     /// Current Data Studio step (Sources/Mix/Tokenize/Ready) for the active lab context.
     pub data_step: crate::pipeline::stages::DataStep,
+    /// The active Model Lab (drives corpus priority on Sources, defaults, metrics).
+    pub lab: crate::labs::LabId,
+    /// (docs, chars) per built-in corpus, index order: TinyDialogues, RustCode, LogicQa, ClassicVerse.
+    pub builtin_sizes: [(usize, usize); 4],
 }
 
 impl App {
@@ -516,10 +520,29 @@ impl App {
             journal,
             snapshot_mode,
             data_step: crate::pipeline::stages::DataStep::default(),
+            lab: crate::labs::LabId::LanguageReasoning,
+            builtin_sizes: Self::measure_builtins(),
         };
         app.sync_text_inputs();
         app.refresh_checkpoint_flags();
         app
+    }
+
+    /// Measure the four offline built-in corpora once (docs, chars) for the
+    /// Sources screen's live sizes before a dataset is prepared.
+    pub fn measure_builtins() -> [(usize, usize); 4] {
+        use crate::data::{
+            builtin_classic_verse, builtin_logic_qa, builtin_rust_code, builtin_tiny_dialogues,
+        };
+        fn size(docs: &[String]) -> (usize, usize) {
+            (docs.len(), docs.iter().map(|d| d.chars().count()).sum::<usize>())
+        }
+        [
+            size(&builtin_tiny_dialogues()),
+            size(&builtin_rust_code()),
+            size(&builtin_logic_qa()),
+            size(&builtin_classic_verse()),
+        ]
     }
 
     /// Evidence-based pipeline state for the ribbon: which stages have
@@ -1060,6 +1083,9 @@ impl App {
             }
             Message::SelectDataStep(step) => {
                 self.data_step = step;
+            }
+            Message::SelectLab(lab) => {
+                self.lab = lab;
             }
             Message::SelectUiComplexity(tier) => {
                 self.ui_complexity = tier;

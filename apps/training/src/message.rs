@@ -12,6 +12,7 @@ use crate::compute::ReferenceHardwarePreset;
 use crate::data::PreparedDataset;
 use crate::engine::{GenerationEvent, TrainEvent};
 use crate::engine::rng::PrngAlgorithm;
+use crate::labs::LabId;
 use crate::pipeline::stages::DataStep;
 use crate::telemetry::TelemetryMode;
 
@@ -23,6 +24,8 @@ pub enum Message {
     SelectStage(PipelineStage),
     /// Data Studio: switch the active step (Sources / Mix / Tokenize / Ready).
     SelectDataStep(DataStep),
+    /// Switch the active Model Lab context (drives corpus priority, defaults, metrics).
+    SelectLab(LabId),
     SelectUiComplexity(UiComplexity),
     TogglePicker(Option<OpenPicker>),
     ToggleAdvancedOptions,

@@ -11,7 +11,8 @@ use crate::app::{
     PipelineStage, RedactedInput, Surface,
 };
 use crate::config::{
-    ActivationKind, ComputeTarget, DatasetSource, DigitPolicy, EmbedScaleMode, InitDist,
+    ActivationKind, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
+    EmbedScaleMode, InitDist,
     LrSchedule, ModelCategory, ModelSubcategory, NormKind, NormPlacement, OptimizerKind,
     PosEncoding, PreTokenizeMode, PrecisionMode, Preset, ResidualScaleMode, RopeScalingMode,
     Routing, TokenizerKind, UnicodeNorm, format_count, format_size_mb,
@@ -87,11 +88,10 @@ fn data_studio_view(app: &App) -> Element<'_, Message> {
         .collect();
     let bar = segmented_bar(steps);
     let screen: Element<'_, Message> = match st.focus {
-        crate::pipeline::stages::DataStep::Sources => data_tab(app),
+        crate::pipeline::stages::DataStep::Sources => sources_view(app),
+        crate::pipeline::stages::DataStep::Mix => mix_view(app),
         crate::pipeline::stages::DataStep::Tokenize => vocab_tab(app),
-        crate::pipeline::stages::DataStep::Mix | crate::pipeline::stages::DataStep::Ready => {
-            placeholder_step(st.focus)
-        }
+        crate::pipeline::stages::DataStep::Ready => ready_view(app),
     };
     column![
         container(bar)
@@ -102,20 +102,6 @@ fn data_studio_view(app: &App) -> Element<'_, Message> {
     ]
     .spacing(0)
     .into()
-}
-
-/// Transition card for Data Studio steps whose screens land in the next
-/// increment (Mix & Curate, Data ready).
-fn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<'static, Message> {
-    grouped_card(vec![
-        group_title(step.name()),
-        text(
-            "This step lands in the next increment — weighted mix, dedup, splits, the combined sample preview, and the packed-bundle validation card.",
-        )
-        .size(13)
-        .color(style::GREY)
-        .into(),
-    ])
 }
 
 fn input_row<'a>(
@@ -189,11 +175,125 @@ fn format_eta(secs: f64) -> String {
 
 // ── 1. DATA (MULTI-DATASET COMBINER + CURRENT & FINAL SIZE) ──────────────────
 
-fn data_tab(app: &App) -> Element<'_, Message> {
+
+/// (docs, chars) for a built-in corpus from the one-time App measurement.
+fn builtin_size(app: &App, source: DatasetSource) -> Option<(usize, usize)> {
+    let i = match source {
+        DatasetSource::BuiltinTinyDialogues => 0,
+        DatasetSource::BuiltinRustCode => 1,
+        DatasetSource::BuiltinLogicQa => 2,
+        DatasetSource::BuiltinClassicVerse => 3,
+        _ => return None,
+    };
+    Some(app.builtin_sizes[i])
+}
+
+/// One mix row: checkbox · name + live size · weight stepper (×1…×8) · remove (external only).
+fn mix_row(app: &App, entry: &DatasetEntry) -> Element<'_, Message> {
+    let eid = entry.id;
+    let enabled = entry.enabled;
+    let focused = eid == app.cfg.dataset.focused_entry_id;
+    let stat = app.dataset.as_ref().and_then(|d| d.entry_stat(eid));
+    let size_meta = match stat {
+        Some(st) if st.raw_bytes > 0 => format!(
+            "{} · {} docs",
+            format_dataset_bytes(st.raw_bytes),
+            st.raw_docs
+        ),
+        _ => match builtin_size(app, entry.source) {
+            Some((docs, chars)) => {
+                format!("{} · {} docs", format_dataset_bytes(chars), docs)
+            }
+            None => "—".to_owned(),
+        },
+    };
+
+    let check_btn = button(
+        text(if enabled { "✓" } else { "○" })
+            .size(12)
+            .font(style::STRONG),
+    )
+    .padding([3, 8])
+    .on_press(Message::ToggleDatasetEntry(eid))
+    .style(move |t, s| style::mini_toggle(enabled, t, s));
+
+    let focus_btn = button(
+        row![
+            text(entry.display_name())
+                .size(13.5)
+                .font(if focused { style::STRONG } else { style::LABEL })
+                .color(if enabled { style::WHITE } else { style::GREY })
+                .width(Fill),
+            text(size_meta).size(12).color(style::GREY),
+        ]
+        .spacing(8)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([6, 8])
+    .on_press(Message::FocusDatasetEntry(eid))
+    .style(|_: &Theme, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        button::Style {
+            background: Some(
+                if hovered {
+                    style::PANEL_2
+                } else {
+                    Color::TRANSPARENT
+                }
+                .into(),
+            ),
+            text_color: style::WHITE,
+            border: Border {
+                radius: 8.0.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        }
+    });
+
+    let mut right_controls = row![
+        button(text("−").size(11.5))
+            .padding([2, 7])
+            .on_press(Message::AdjustDatasetEntryWeight(eid, -1))
+            .style(style::tiny_button),
+        text(format!("{}×", entry.repeat_weight))
+            .size(11.5)
+            .color(style::GREY),
+        button(text("+").size(11.5))
+            .padding([2, 7])
+            .on_press(Message::AdjustDatasetEntryWeight(eid, 1))
+            .style(style::tiny_button),
+    ]
+    .spacing(4)
+    .align_y(Center);
+
+    if eid > 4 {
+        right_controls = right_controls.push(
+            button(text("×").size(12).color(style::DIM))
+                .padding([2, 6])
+                .on_press(Message::RemoveDatasetEntry(eid))
+                .style(style::ghost_button),
+        );
+    }
+
+    container(
+        row![check_btn, focus_btn, right_controls]
+            .spacing(8)
+            .align_y(Center),
+    )
+    .width(Fill)
+    .padding([6, 12])
+    .into()
+}
+
+/// ①-1 Sources — built-in corpora (lab-relevant first) + external feeds, with
+/// the live Current/Final size strip.
+fn sources_view(app: &App) -> Element<'_, Message> {
     let ds_cfg = &app.cfg.dataset;
+    let lab = crate::labs::Lab::for_id(app.lab);
     let focused_id = ds_cfg.focused_entry_id;
 
-    // Compute Current Selected Dataset Size vs Final Combined Dataset Size
     let (cur_bytes, cur_docs, cur_name) = match &app.dataset {
         Some(ds) => {
             if let Some(st) = ds
@@ -208,7 +308,6 @@ fn data_tab(app: &App) -> Element<'_, Message> {
         }
         None => (0, 0, "Selected Dataset".to_owned()),
     };
-
     let (final_bytes, final_docs, active_count) = match &app.dataset {
         Some(ds) => (
             ds.total_bytes,
@@ -219,106 +318,19 @@ fn data_tab(app: &App) -> Element<'_, Message> {
     };
     let final_tokens = app.corpus_train_tokens + app.corpus_val_tokens;
 
-    // Dataset combiner rows
-    let mut mix_rows: Vec<Element<'_, Message>> = Vec::new();
-    for entry in &ds_cfg.entries {
-        let eid = entry.id;
-        let enabled = entry.enabled;
-        let focused = eid == focused_id;
-        let stat = app.dataset.as_ref().and_then(|d| d.entry_stat(eid));
-        let size_meta = match stat {
-            Some(st) if st.raw_bytes > 0 => {
-                format!(
-                    "{} · {} docs",
-                    format_dataset_bytes(st.raw_bytes),
-                    st.raw_docs
-                )
-            }
-            _ => "0 B".to_owned(),
-        };
-
-        let check_btn = button(
-            text(if enabled { "✓" } else { "○" })
-                .size(12)
-                .font(style::STRONG),
-        )
-        .padding([3, 8])
-        .on_press(Message::ToggleDatasetEntry(eid))
-        .style(move |t, s| style::mini_toggle(enabled, t, s));
-
-        let focus_btn = button(
-            row![
-                text(entry.display_name())
-                    .size(13.5)
-                    .font(if focused { style::STRONG } else { style::LABEL })
-                    .color(if enabled { style::WHITE } else { style::GREY })
-                    .width(Fill),
-                text(size_meta).size(12).color(style::GREY),
-            ]
-            .spacing(8)
-            .align_y(Center),
-        )
-        .width(Fill)
-        .padding([6, 8])
-        .on_press(Message::FocusDatasetEntry(eid))
-        .style(|_: &Theme, status| {
-            let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
-            button::Style {
-                background: Some(
-                    if hovered {
-                        style::PANEL_2
-                    } else {
-                        Color::TRANSPARENT
-                    }
-                    .into(),
-                ),
-                text_color: style::WHITE,
-                border: Border {
-                    radius: 8.0.into(),
-                    ..Border::default()
-                },
-                ..button::Style::default()
-            }
-        });
-
-        let mut right_controls = row![
-            button(text("−").size(11.5))
-                .padding([2, 7])
-                .on_press(Message::AdjustDatasetEntryWeight(eid, -1))
-                .style(style::tiny_button),
-            text(format!("{}×", entry.repeat_weight))
-                .size(11.5)
-                .color(style::GREY),
-            button(text("+").size(11.5))
-                .padding([2, 7])
-                .on_press(Message::AdjustDatasetEntryWeight(eid, 1))
-                .style(style::tiny_button),
-        ]
-        .spacing(4)
-        .align_y(Center);
-
-        if eid > 4 {
-            right_controls = right_controls.push(
-                button(text("×").size(12).color(style::DIM))
-                    .padding([2, 6])
-                    .on_press(Message::RemoveDatasetEntry(eid))
-                    .style(style::ghost_button),
-            );
+    let mut builtin_rows: Vec<Element<'_, Message>> = Vec::new();
+    for source in lab.builtin_priority {
+        if let Some(entry) = ds_cfg.entries.iter().find(|e| e.source == source) {
+            builtin_rows.push(mix_row(app, entry));
         }
-
-        mix_rows.push(
-            container(
-                row![check_btn, focus_btn, right_controls]
-                    .spacing(8)
-                    .align_y(Center),
-            )
-            .width(Fill)
-            .padding([6, 12])
-            .into(),
-        );
     }
+    let external_rows: Vec<Element<'_, Message>> = ds_cfg
+        .entries
+        .iter()
+        .filter(|e| !e.source.is_builtin())
+        .map(|e| mix_row(app, e))
+        .collect();
 
-    // Add External Source card (Local / HF / Kaggle / URL)
     let external_sources = [
         DatasetSource::LocalPath,
         DatasetSource::HuggingFaceHub,
@@ -411,6 +423,35 @@ fn data_tab(app: &App) -> Element<'_, Message> {
         (!app.dataset_busy).then_some(Message::AddDatasetSourceToMix),
     ));
 
+    column![
+        metric_strip([
+            ("Current Size", format_dataset_bytes(cur_bytes)),
+            ("Current Docs", format!("{cur_docs}")),
+            ("Final Size", format_dataset_bytes(final_bytes)),
+            ("Final Tokens", format_count(final_tokens)),
+        ]),
+        column![
+            group_title("Built-in Corpora"),
+            grouped_card(builtin_rows),
+            group_footer("Lab-relevant corpora are listed first for the active lab."),
+        ]
+        .spacing(6),
+        column![
+            group_title("External Sources"),
+            grouped_card(external_rows),
+            group_footer("Local files, Hugging Face repos, Kaggle datasets and direct URLs — weighted ×1…×8."),
+        ]
+        .spacing(6),
+        column![group_title("Add External Source"), grouped_card(add_rows)].spacing(6),
+    ]
+    .spacing(16)
+    .into()
+}
+
+/// ①-2 Mix & Curate — split, dedup, length filters, shuffle seed + sample.
+fn mix_view(app: &App) -> Element<'_, Message> {
+    let ds_cfg = &app.cfg.dataset;
+
     let sample: Element<'_, Message> = if let Some(first) =
         app.dataset.as_ref().and_then(|d| d.train_docs.first())
     {
@@ -426,38 +467,6 @@ fn data_tab(app: &App) -> Element<'_, Message> {
 
     let adv: Element<'_, Message> = if app.advanced_open {
         grouped_card(vec![
-            stepper_row(
-                "Train Split",
-                format!("{}%", ds_cfg.train_pct),
-                Message::AdjustTrainSplit(-5),
-                Message::AdjustTrainSplit(5),
-            ),
-            toggle_row(
-                "Deduplicate Across Mix",
-                ds_cfg.deduplicate,
-                Message::ToggleDeduplicate,
-            ),
-            input_row(
-                "Min Length",
-                "8",
-                &app.min_chars_input,
-                110,
-                Message::EditMinChars,
-            ),
-            input_row(
-                "Max Length",
-                "8000",
-                &app.max_chars_input,
-                110,
-                Message::EditMaxChars,
-            ),
-            input_row(
-                "Shuffle Seed",
-                "42",
-                &app.shuffle_seed_input,
-                110,
-                Message::EditShuffleSeed,
-            ),
             input_row(
                 "Text Column",
                 "text",
@@ -485,23 +494,49 @@ fn data_tab(app: &App) -> Element<'_, Message> {
     };
 
     column![
-        metric_strip([
-            ("Current Size", format_dataset_bytes(cur_bytes)),
-            ("Current Docs", format!("{cur_docs}")),
-            ("Final Size", format_dataset_bytes(final_bytes)),
-            ("Final Tokens", format_count(final_tokens)),
-        ]),
         column![
-            group_title("Dataset Mix"),
-            grouped_card(mix_rows),
+            group_title("Curate the Mix"),
+            grouped_card(vec![
+                stepper_row(
+                    "Train Split",
+                    format!("{}%", ds_cfg.train_pct),
+                    Message::AdjustTrainSplit(-5),
+                    Message::AdjustTrainSplit(5),
+                ),
+                toggle_row(
+                    "Deduplicate Across Mix",
+                    ds_cfg.deduplicate,
+                    Message::ToggleDeduplicate,
+                ),
+                input_row(
+                    "Min Length",
+                    "8",
+                    &app.min_chars_input,
+                    110,
+                    Message::EditMinChars,
+                ),
+                input_row(
+                    "Max Length",
+                    "8000",
+                    &app.max_chars_input,
+                    110,
+                    Message::EditMaxChars,
+                ),
+                input_row(
+                    "Shuffle Seed",
+                    "42",
+                    &app.shuffle_seed_input,
+                    110,
+                    Message::EditShuffleSeed,
+                ),
+            ]),
             group_footer(format!(
-                "Current: {cur_name} ({}) · Final combined: {active_count} active source(s), {final_docs} docs ({} train tokens).",
-                format_dataset_bytes(cur_bytes),
-                format_count(app.corpus_train_tokens)
+                "{} active source(s) · {} train tokens after the last prepare.",
+                ds_cfg.enabled_count(),
+                app.corpus_train_tokens
             )),
         ]
         .spacing(6),
-        column![group_title("Add External Source"), grouped_card(add_rows)].spacing(6),
         sample,
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
@@ -514,6 +549,79 @@ fn data_tab(app: &App) -> Element<'_, Message> {
     .spacing(16)
     .into()
 }
+
+/// ①-4 Data ready — validation summary + Prepare / Re-prepare.
+fn ready_view(app: &App) -> Element<'_, Message> {
+    let ds_cfg = &app.cfg.dataset;
+    let (final_bytes, final_docs, active_count) = match &app.dataset {
+        Some(ds) => (
+            ds.total_bytes,
+            ds.train_docs.len() + ds.val_docs.len(),
+            ds.active_sources,
+        ),
+        None => (0, 0, ds_cfg.enabled_count()),
+    };
+    let final_tokens = app.corpus_train_tokens + app.corpus_val_tokens;
+    let prepared = app
+        .dataset
+        .as_ref()
+        .map(|d| !d.train_docs.is_empty())
+        .unwrap_or(false);
+
+    let status = if app.dataset_busy {
+        text("Preparing…").size(13).color(style::GREY)
+    } else if prepared {
+        text("Prepared — the cached bundle is ready for the train pipeline.")
+            .size(13)
+            .color(style::OK)
+    } else {
+        text("Not prepared yet — press Prepare to validate, split and cache the combined bundle.")
+            .size(13)
+            .color(style::GREY)
+    };
+
+    column![
+        metric_strip([
+            ("Final Size", format_dataset_bytes(final_bytes)),
+            ("Final Docs", format!("{final_docs}")),
+            ("Final Tokens", format_count(final_tokens)),
+            ("Active Sources", format!("{active_count}")),
+        ]),
+        column![
+            group_title("Validation"),
+            grouped_card(vec![
+                stat_row("Active sources", format!("{active_count}")),
+                stat_row("Final size", format_dataset_bytes(final_bytes)),
+                stat_row("Final docs", format!("{final_docs}")),
+                stat_row("Final tokens", format_count(final_tokens)),
+                stat_row(
+                    "Train / val split",
+                    format!("{}% / {}%", ds_cfg.train_pct, ds_cfg.val_pct),
+                ),
+                stat_row("Shuffle seed", format!("{}", ds_cfg.shuffle_seed)),
+            ]),
+            group_footer("The prepared bundle is sha256-hashed and cached to disk as the train pipeline's warm-up input."),
+        ]
+        .spacing(6),
+        status,
+        action_row(
+            "Prepare",
+            "Validate, dedup, split and cache the combined bundle".to_owned(),
+            if app.dataset_busy {
+                "Preparing…"
+            } else if prepared {
+                "Re-prepare"
+            } else {
+                "Prepare"
+            },
+            (!app.dataset_busy).then_some(Message::PrepareDataset),
+        ),
+        docs_jump_link("Guide: Combining Datasets ›", DocsTopic::Datasets),
+    ]
+    .spacing(16)
+    .into()
+}
+
 
 // ── 2. VOCAB ─────────────────────────────────────────────────────────────────
 

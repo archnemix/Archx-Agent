@@ -68,6 +68,18 @@ impl LabId {
         matches!(self, LabId::LanguageReasoning | LabId::CodeAgentic)
     }
 
+    /// Compact label for the lab-context pill (topbar).
+    pub fn short_name(self) -> &'static str {
+        match self {
+            LabId::LanguageReasoning => "Language",
+            LabId::CodeAgentic => "Code",
+            LabId::EncoderRepresentation => "Encoder",
+            LabId::SsmLinearTime => "SSM",
+            LabId::VisionDiffusion => "Vision",
+            LabId::SpeechAudioRl => "Speech",
+        }
+    }
+
     /// The modality this lab's Data Studio prepares (drives source relevance & codec controls).
     pub fn data_kind(self) -> &'static str {
         match self {
