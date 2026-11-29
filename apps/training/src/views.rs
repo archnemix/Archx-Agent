@@ -653,7 +653,6 @@ mod tests {
 
     #[test]
     fn all_surfaces_and_pipeline_stages_render_without_panicking() {
-        std::env::set_var("ARCHX_SNAPSHOT", "render_test.png");
         let mut app = App::new(None);
         app.prepare_snapshot("pipeline");
 
