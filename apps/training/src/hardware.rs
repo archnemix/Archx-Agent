@@ -1587,6 +1587,7 @@ fn block_on_future<F: Future>(mut fut: F) -> F::Output {
 
 /// Curated catalog of widely owned consumer GPUs & CPUs so users can simulate
 /// memory fit, micro-batching, and custom optimization plans on popular PCs.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ReferenceHardwarePreset {
     #[default]

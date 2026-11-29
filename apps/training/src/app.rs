@@ -22,8 +22,7 @@ use crate::config::{
     UnicodeNorm, WorkloadMode,
 };
 use crate::dataset::{
-    PreparedDataset, fetch_entry_remote_docs, fetch_remote_dataset, load_combined_dataset,
-    load_local_or_builtin,
+    PreparedDataset, fetch_entry_remote_docs, load_combined_dataset, load_local_or_builtin,
 };
 use crate::hardware::{
     ComputeBenchmarkReport, HardwareProfile, OptimizationPlan, ReferenceHardwarePreset,
@@ -1010,12 +1009,13 @@ impl App {
             self.cfg
                 .fit_architecture_to_dataset_tokens(self.corpus_train_tokens, ratio);
         }
-        if self.cfg.hardware_exec.workload_mode != WorkloadMode::Custom {
+        let wm = self.cfg.hardware_exec.workload_mode;
+        if wm != WorkloadMode::Custom {
             apply_workload_mode(
                 &self.live_hardware,
                 &mut self.cfg,
                 self.compute_benchmark.as_ref(),
-                self.cfg.hardware_exec.workload_mode,
+                wm,
             );
         }
         self.sync_text_inputs();
@@ -2328,12 +2328,13 @@ impl App {
                 {
                     self.cfg.hardware_exec.target = ComputeTarget::Cpu;
                 }
-                if self.cfg.hardware_exec.workload_mode != WorkloadMode::Custom {
+                let wm = self.cfg.hardware_exec.workload_mode;
+                if wm != WorkloadMode::Custom {
                     apply_workload_mode(
                         &self.live_hardware,
                         &mut self.cfg,
                         self.compute_benchmark.as_ref(),
-                        self.cfg.hardware_exec.workload_mode,
+                        wm,
                     );
                 }
                 self.recompute_plan();

@@ -15,7 +15,7 @@ const ICON_PLUS: &[u8] = include_bytes!("../../../shared/assets/icons/plus.svg")
 const ICON_SEND: &[u8] = include_bytes!("../../../shared/assets/icons/send.svg");
 const ICON_STOP: &[u8] = include_bytes!("../../../shared/assets/icons/stop.svg");
 const ICON_ACTIVITY: &[u8] = include_bytes!("../../../shared/assets/icons/info.svg");
-const ICON_DOCS: &[u8] = include_bytes!("../../../shared/assets/icons/file.svg");
+const ICON_DOCS: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#;
 
 #[derive(Clone, Copy)]
 pub enum Glyph {

@@ -247,7 +247,7 @@ fn data_tab(app: &App) -> Element<'_, Message> {
             row![
                 text(entry.display_name())
                     .size(13.5)
-                    .font(if focused { style::STRONG } else { style::BODY })
+                    .font(if focused { style::STRONG } else { style::LABEL })
                     .color(if enabled { style::WHITE } else { style::GREY })
                     .width(Fill),
                 text(size_meta).size(12).color(style::GREY),
