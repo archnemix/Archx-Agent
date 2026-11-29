@@ -49,8 +49,16 @@ impl App {
                 if self.page == Page::Settings { return self.update(Message::RefreshKeys); }
             }
             Message::OpenProviderPicker => {
-                // One flag, read by the settings view: the app owns it.
                 self.settings.provider_picker = true;
+                return Task::batch(Provider::ALL.into_iter().filter(|provider| provider.needs_key()).map(|provider| {
+                    Task::perform(async move {
+                        tokio::task::spawn_blocking(move || Vault::os().list(provider).map(|ids| ids.len())).await
+                            .unwrap_or(Err(VaultError::Unavailable))
+                    }, move |result| Message::ProviderKeyCount(provider, result))
+                }));
+            }
+            Message::ProviderKeyCount(provider, result) => {
+                self.settings.key_counts[provider.index()] = result.ok();
             }
             Message::CloseProviderPicker => {
                 self.settings.provider_picker = false;
@@ -65,6 +73,7 @@ impl App {
             Message::KeysLoaded(provider, result) if self.settings.provider == provider => {
                 match result {
                     Ok(ids) => {
+                        self.settings.key_counts[provider.index()] = Some(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
                         self.settings.status.clear();
@@ -501,7 +510,16 @@ impl App {
                     }
                     Err(error) => (false, error),
                 };
-                if !ok { self.probe_failure_seen(&id, &output); }
+                if !ok {
+                    self.settings.bulk_selected.remove(&id);
+                    let index = self.settings.index();
+                    self.settings.catalog_selected[index].retain(|selected| selected != &id);
+                    if self.settings.selected_model() == Some(id.as_str()) {
+                        self.settings.chosen[index] = None;
+                        self.persist_settings();
+                    }
+                    self.probe_failure_seen(&id, &output);
+                }
                 // A row that never reached the provider (no usable key, an
                 // unapproved endpoint) is filed as "never sent". Only a real
                 // answer, success or `HTTP nnn`, is filed as the provider's.
@@ -609,6 +627,9 @@ impl App {
                     Err(error) => self.settings.status = error,
                 }
             }
+            Message::FreeSearch(query) if query.chars().count() <= 100 => self.settings.free_search = query,
+            Message::FreeProviderOpen(provider) => self.settings.free_provider = Some(provider),
+            Message::FreeProviderClose => self.settings.free_provider = None,
             Message::RefreshFreeList if !self.settings.free_busy && self.snapshot.is_none() => {
                 self.settings.free_busy = true;
                 return Task::perform(archx_shared::free_tiers::fetch(), Message::FreeListFetched);
@@ -764,6 +785,7 @@ impl App {
                     self.settings.catalog_modal = false;
                 }
                 self.settings.section = section;
+                if section != Section::FreeTiers { self.settings.free_provider = None; }
                 if section == Section::FreeTiers && self.settings.free_checked
                     .is_none_or(|at| storage::now_secs().saturating_sub(at) >= archx_shared::free_tiers::REFRESH_SECS) {
                     return self.update(Message::RefreshFreeList);

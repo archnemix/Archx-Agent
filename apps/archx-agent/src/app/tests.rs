@@ -474,3 +474,52 @@ fn synthetic_cache_rss_review() {
         assert!(loaded > before + 8_000, "synthetic data should cause observable RSS growth in the isolated run");
     }
 }
+
+#[test]
+fn failing_model_probe_deselects_only_the_failed_model() {
+    let _dir = ConfigDir::new("failed-probe-selection");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let index = provider.index();
+    app.settings.probe_busy = true;
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.bulk_selected.insert("vendor/two".into());
+    app.settings.catalog_selected[index] = vec!["vendor/one".into(), "vendor/two".into()];
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(), Err("HTTP 429 · rate limited".into())));
+    assert!(!app.settings.bulk_selected.contains("vendor/one"));
+    assert!(app.settings.bulk_selected.contains("vendor/two"));
+    assert_eq!(app.settings.catalog_selected[index], vec!["vendor/two"]);
+    assert_eq!(app.settings.chosen[index], None);
+}
+
+#[test]
+fn vault_lookup_failure_keeps_the_unsent_draft() {
+    let _dir = ConfigDir::new("vault-lookup-draft");
+    let mut app = configured();
+    app.drafts[0].text = "do not lose this".into();
+    app.key_refresh_pending = true;
+    let provider = app.settings.provider;
+    let id = app.selected_draft;
+    let _ = app.update(Message::ChatKeysResolved(provider, id, false, "vendor/one".into(),
+        SecretText::new("do not lose this".into()), Err(VaultError::Unavailable)));
+    assert_eq!(app.drafts[0].text, "do not lose this");
+    assert!(!app.drafts[0].busy);
+    assert!(!app.key_refresh_pending);
+    assert!(app.drafts[0].error.as_deref().unwrap().contains("vault"));
+}
+
+#[test]
+fn a_changed_draft_is_not_sent_after_a_delayed_key_lookup() {
+    let _dir = ConfigDir::new("vault-lookup-changed");
+    let mut app = configured();
+    app.drafts[0].text = "new draft".into();
+    app.key_refresh_pending = true;
+    let provider = app.settings.provider;
+    let id = app.selected_draft;
+    let _ = app.update(Message::ChatKeysResolved(provider, id, false, "vendor/one".into(),
+        SecretText::new("old draft".into()), Ok(vec![42])));
+    assert_eq!(app.drafts[0].text, "new draft");
+    assert!(!app.drafts[0].busy);
+    assert!(app.settings.status.contains("no request was sent"));
+}

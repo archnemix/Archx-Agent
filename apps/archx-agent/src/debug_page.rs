@@ -72,7 +72,7 @@ fn entry_row(entry: &Entry, selected: bool, id: u64) -> Element<'static, Message
         .into()
 }
 
-pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open: bool, help_seen: bool) -> Element<'static, Message> {
+pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open: bool, help_seen: bool, notice: Option<&str>) -> Element<'static, Message> {
     let (total, failed, pending) = journal.counts();
     let entries: Vec<Entry> = journal.view(filter).into_iter().cloned().collect();
     let mut list = column![].spacing(4).width(Fill);
@@ -111,6 +111,13 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
                 .on_press(Message::DebugHelpOk).style(style::tiny_button)
         ].spacing(4)).padding(16).width(Fill).style(style::card).into()
     } else { space().height(0).into() };
+    let notice: Element<'static, Message> = match notice {
+        Some(message) => container(row![
+            text(message.to_owned()).size(11.5).color(style::WHITE).width(Fill),
+            button(text("Dismiss").size(11)).on_press(Message::DismissNotice).style(style::tiny_button)
+        ].spacing(8).align_y(Center)).padding(10).width(Fill).style(style::card).into(),
+        None => space().height(0).into(),
+    };
     let header = row![
         column![
             text("Request debug").size(20).font(style::STRONG).color(style::WHITE),
@@ -131,6 +138,7 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
                 text(if pending > 0 { format!("{pending} running") } else { String::new() }).size(11).color(style::WARN)
             ].spacing(10).align_y(Center),
             space().height(10),
+            notice,
             filters,
             space().height(12),
             scrollable(column![help, space().height(8), container(list).width(Fill)].width(Fill)).height(Fill).style(style::quiet_scroll)

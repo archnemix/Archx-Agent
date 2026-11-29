@@ -202,6 +202,8 @@ pub enum Message {
     KeySaved(Provider, Result<u64, VaultError>),
     RefreshKeys,
     KeysLoaded(Provider, Result<Vec<u64>, VaultError>),
+    ProviderKeyCount(Provider, Result<usize, VaultError>),
+    ChatKeysResolved(Provider, u32, bool, String, SecretText, Result<Vec<u64>, VaultError>),
     RemoveKey(u64),
     KeyRemoved(Provider, Result<(), VaultError>),
     RevealKey(u64),
@@ -235,6 +237,9 @@ pub enum Message {
     ModelPagePrevious,
     FetchModels,
     ModelsFetched(Provider, u64, Result<Vec<CatalogModel>, String>),
+    FreeSearch(String),
+    FreeProviderOpen(String),
+    FreeProviderClose,
     RefreshFreeList,
     FreeListFetched(Result<String, String>),
     FetchModelMeta,
@@ -356,6 +361,7 @@ pub struct App {
     pub keep_agent_preview: bool,
     pub settings: SettingsState,
     pub keys: KeyHealthSet,
+    pub key_refresh_pending: bool,
     pub model_health: ModelHealthSet,
     /// Picks one key per request; the launcher hands it nothing else.
     pub store: ChatStore,
@@ -456,6 +462,7 @@ impl App {
             keep_agent_preview: false,
             settings,
             keys: persisted.keys,
+            key_refresh_pending: false,
             model_health: persisted.model_health,
             store,
             journal: debug_log::Journal::from_json(&storage::load_body(storage::Area::Debug)
@@ -1038,8 +1045,13 @@ impl App {
                     self.settings.test_busy = false;
                     self.settings.test_evidence = Some(format!("Sent: Reply with the word {word}.  ·  Received: {received}  ·  Expected word: {}",
                         if passed { "found" } else { "not found" }));
-                    self.settings.status = format!("Test passed in {} ms using key {}.",
-                        outcome.trace.duration_ms, if outcome.key_id == 0 { "none".to_owned() } else { format!("#{}", outcome.key_id) });
+                    if passed {
+                        self.settings.status = format!("Test passed in {} ms using key {}.",
+                            outcome.trace.duration_ms, if outcome.key_id == 0 { "none".to_owned() } else { format!("#{}", outcome.key_id) });
+                    } else {
+                        self.deselect_tested_model(&outcome.model);
+                        self.settings.status = "Test failed: expected word missing. Model deselected; you can select it again.".into();
+                    }
                     self.persist_tests();
                     return Task::none();
                 }
@@ -1047,8 +1059,11 @@ impl App {
             }
             Message::AttemptFailed(id, test, failure, attempts, journal_id) => {
                 let failure = *failure;
+                let tested_model = if test { self.journal.entries().iter().find(|entry| entry.id == journal_id)
+                    .filter(|entry| entry.provider == self.settings.provider.name()).map(|entry| entry.model.clone()) } else { None };
                 self.fail_attempt(&failure, attempts, journal_id);
                 if test {
+                    if let Some(model) = tested_model { self.deselect_tested_model(&model); }
                     self.settings.test_busy = false;
                     self.settings.test_evidence = Some(format!("Failed: {}", failure.diagnosis.summary));
                     self.settings.status = failure.diagnosis.summary.clone();
@@ -1056,6 +1071,31 @@ impl App {
                     return Task::none();
                 }
                 return self.update(Message::ChatResult(id, Err(Box::new(failure))));
+            }
+            Message::ChatKeysResolved(provider, id, test, model, original, result) => {
+                self.key_refresh_pending = false;
+                if self.settings.provider != provider || self.selected_draft != id
+                    || self.settings.selected_model() != Some(model.as_str())
+                    || (!test && self.current().is_none_or(|draft| draft.text.as_str() != original.0.as_str())) {
+                    self.settings.status = "Selection or draft changed; no request was sent. Press Send again.".into();
+                    return Task::none();
+                }
+                match result {
+                    Ok(ids) => {
+                        self.settings.key_counts[provider.index()] = Some(ids.len());
+                        self.settings.key_ids = ids.clone();
+                        self.keys.sync(&ids);
+                        if !ids.is_empty() { return self.send_chat(test); }
+                        let message = "No keys are saved for this provider. Add one in Providers.".to_owned();
+                        self.settings.status = message.clone();
+                        if !test { if let Some(draft) = self.current_mut() { draft.error = Some(message); } }
+                    }
+                    Err(error) => {
+                        let message = format!("Could not read keys from the OS vault: {}", error.message());
+                        self.settings.status = message.clone();
+                        if !test { if let Some(draft) = self.current_mut() { draft.error = Some(message); } }
+                    }
+                }
             }
             Message::SendChat => return self.send_chat(false),
             Message::StopChat => {
@@ -1106,6 +1146,16 @@ impl App {
         Task::none()
     }
 
+    fn deselect_tested_model(&mut self, model: &str) {
+        self.settings.bulk_selected.remove(model);
+        let index = self.settings.index();
+        self.settings.catalog_selected[index].retain(|id| id != model);
+        if self.settings.selected_model() == Some(model) {
+            self.settings.chosen[index] = None;
+            let _ = self.persist_settings();
+        }
+    }
+
     /// Sends the composer text (or runs the explicit settings test).
     ///
     /// Key policy (item 2): the rotation state chooses one key that is not
@@ -1128,6 +1178,21 @@ impl App {
             self.settings.status = message.clone();
             if let Some(draft) = self.current_mut() { draft.error = Some(message); }
             return Task::none();
+        }
+        // Bulk model probes and usage checks query the vault directly, whereas
+        // chat previously relied on an initially empty in-memory key list. Load
+        // it on demand before sending; never consume the draft during lookup.
+        if provider.needs_key() && self.settings.key_ids.is_empty() {
+            if self.key_refresh_pending { return Task::none(); }
+            self.key_refresh_pending = true;
+            let id = self.selected_draft;
+            let original = SecretText::new(self.current().map(|draft| draft.text.clone()).unwrap_or_default());
+            let pending_model = model.clone();
+            self.settings.status = "Reading saved keys from the OS vault…".into();
+            return Task::perform(async move {
+                tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
+                    .unwrap_or(Err(VaultError::Unavailable))
+            }, move |result| Message::ChatKeysResolved(provider, id, test, pending_model.clone(), original.clone(), result));
         }
         let now = storage::now_secs();
         let keys = self.settings.key_ids.clone();

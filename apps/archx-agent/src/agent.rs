@@ -504,13 +504,15 @@ pub fn settings_shell<'a>(app: &'a crate::app::App) -> Element<'a, Message> {
         .width(Fill).height(Fill);
     if settings.section == crate::settings::Section::Models && settings.catalog_modal {
         stack![shell, crate::settings::catalog_overlay(settings)].width(Fill).height(Fill).into()
+    } else if settings.section == crate::settings::Section::FreeTiers && settings.free_provider.is_some() {
+        stack![shell, crate::settings::free_provider_overlay(settings)].width(Fill).height(Fill).into()
     } else { shell.into() }
 }
 
 /// The Debug page inside the Agent shell (rail + page).
 pub fn debug_shell(app: &crate::app::App) -> Element<'_, Message> {
     row![rail(&app.drafts, app.selected_draft, &app.settings, app.page, &app.display),
-        crate::debug_page::view(&app.journal, app.journal_filter, app.debug_selected, app.debug_help_open, app.debug_help_seen)]
+        crate::debug_page::view(&app.journal, app.journal_filter, app.debug_selected, app.debug_help_open, app.debug_help_seen, app.notice.as_deref())]
         .width(Fill).height(Fill).into()
 }
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 use iced::widget::{button, column, container, image, mouse_area, row, scrollable, space, svg, text, tooltip};
 use iced::{Center, ContentFit, Element, Fill, FillPortion, Length};
 
-use crate::app::{App as Launcher, Area, Message, Page, Scope};
+use crate::app::{App as Launcher, Area, Message, Page};
 use archx_shared::apps::App;
 use archx_shared::persist::TextScale;
 use archx_shared::style;
@@ -355,13 +355,6 @@ fn scale_row(label: &'static str, area: Area, scale: TextScale, note: &'static s
 /// the app's own Settings so the two never collide.
 fn lab_settings(state: &Launcher) -> Element<'static, Message> {
     let scale = state.display.launcher.factor();
-    let mut scopes = row![].spacing(8);
-    for scope in Scope::ALL {
-        let active = state.agent_scope == scope;
-        scopes = scopes.push(button(text(scope.label()).size(12.5)).padding([8, 14])
-            .on_press(Message::AgentScope(scope))
-            .style(move |theme, status| style::side_nav(active, theme, status)));
-    }
     let notice: Element<'static, Message> = match &state.notice {
         Some(notice) => container(row![
             text(notice.clone()).size(11.5).color(style::WHITE).width(Fill),
@@ -381,7 +374,7 @@ fn lab_settings(state: &Launcher) -> Element<'static, Message> {
         space().height(20),
         text("Launcher").size(28.0 * scale).font(style::DISPLAY).color(style::WHITE),
         space().height(6),
-        text("Options that belong to the launcher itself: how the Lab looks, how much the Agent may keep resident, where apps live, and wiping. App settings stay inside each app.")
+        text("Launcher appearance and discovered apps. Each app manages its own settings and data.")
             .size(12.5).color(style::GREY),
         space().height(20),
         notice,
@@ -389,34 +382,7 @@ fn lab_settings(state: &Launcher) -> Element<'static, Message> {
         container(column![
             text("DISPLAY  /  PER AREA").size(11).color(style::WHITE),
             space().height(10),
-            scale_row("Launcher text", Area::Launcher, state.display.launcher, "Discover, About and this page"),
-            space().height(6),
-            scale_row("Chat text", Area::Chat, state.display.chat, "Archx Agent conversation"),
-            space().height(6),
-            scale_row("Settings text", Area::Settings, state.display.settings, "Archx Agent settings")
-        ].width(Fill)).padding(20).width(Fill).style(style::card),
-        space().height(14),
-        container(column![
-            text("MEMORY SCOPE  /  HANDED TO THE AGENT").size(11).color(style::WHITE),
-            space().height(10),
-            scopes,
-            space().height(10),
-            text("A scope is a starting point, not a RAM cap. The Agent's Runtime memory page shows what is measured and lets you release it per stage.")
-                .size(11).color(style::GREY),
-            space().height(10),
-            row![
-                text(format!("Launcher scope: {} (its own data is a few KB)", state.launcher_scope.label())).size(11).color(style::GREY).width(Fill),
-                button(text("Light").size(10.5)).on_press(Message::LauncherScope(Scope::Light)).style(style::tiny_button)
-            ].spacing(8).align_y(Center)
-        ].width(Fill)).padding(20).width(Fill).style(style::card),
-        space().height(14),
-        container(column![
-            text("LAUNCHER RAM  /  PER STAGE").size(11).color(style::WHITE),
-            space().height(8),
-            text("What the launcher itself keeps at each stage. This is launcher state only — a few KB — so it records your decision and never caps another process. Each app configures its own matrix inside that app's Runtime page.")
-                .size(11).color(style::GREY),
-            space().height(12),
-            launcher_budget_table(&state.launcher_budget)
+            scale_row("Launcher text", Area::Launcher, state.display.launcher, "Discover, About and this page")
         ].width(Fill)).padding(20).width(Fill).style(style::card),
         space().height(14),
         container(column![
@@ -429,54 +395,8 @@ fn lab_settings(state: &Launcher) -> Element<'static, Message> {
                 text("Add a folder with app.toml, then release it here. A held app keeps its tile out of this build until you publish it.").size(10.5).color(style::DIM).width(Fill)
             ].spacing(8).align_y(Center)
         ].width(Fill)).padding(20).width(Fill).style(style::card),
-        space().height(14),
-        container(column![
-            text("DATA  /  WIPE").size(11).color(style::WHITE),
-            space().height(8),
-            text(format!("Location: {}", state.storage_path)).size(11).color(style::GREY),
-            space().height(10),
-            row![
-                button(text("Wipe chat history").size(11)).on_press(Message::Wipe(Area::Chat)).style(style::control_button),
-                button(text("Wipe provider settings").size(11)).on_press(Message::Wipe(Area::Settings)).style(style::control_button),
-                button(text("Wipe everything").size(11)).on_press(Message::WipeAll).padding([8, 12]).style(style::control_button)
-            ].spacing(8),
-            space().height(8),
-            text("Vault keys are never deleted by a wipe; remove them in the Agent's Providers page.").size(10.5).color(style::DIM)
-        ].width(Fill)).padding(20).width(Fill).style(style::card)
-    ].padding(36).width(Fill).into()
-}
 
-/// The launcher's per-stage matrix: one row per launcher cache, one column per
-/// stage, a single small toggle per cell. Deliberately plain — it answers
-/// "what stays resident when" and nothing else.
-fn launcher_budget_table(budget: &archx_shared::memory::Budget) -> Element<'static, Message> {
-    use archx_shared::memory::{Item, Stage};
-    let mut head = row![text("").width(190)].spacing(6);
-    for stage in Stage::ALL {
-        head = head.push(text(stage.label()).size(10.5).color(style::DIM).width(Length::Fixed(104.0)));
-    }
-    let mut grid = column![head].spacing(6);
-    for item in Item::ALL {
-        let mut line = row![
-            column![
-                text(item.label()).size(11.5).color(style::WHITE),
-                text(item.detail()).size(10).color(style::DIM).width(Length::Fixed(190.0))
-            ].spacing(2).width(190)
-        ].spacing(6).align_y(Center);
-        for stage in Stage::ALL {
-            let kept = budget.keeps(stage, item);
-            line = line.push(button(
-                    container(text(if kept { "keep" } else { "drop" }).size(10.5)
-                        .color(if kept { style::WHITE } else { style::DIM }))
-                        .padding([4, 10])
-                )
-                .on_press(Message::LauncherBudget(stage, item))
-                .style(move |theme, status| style::side_nav(kept, theme, status))
-                .width(Length::Fixed(104.0)));
-        }
-        grid = grid.push(line);
-    }
-    grid.into()
+    ].padding(36).width(Fill).into()
 }
 
 pub fn view(state: &Launcher) -> Element<'_, Message> {

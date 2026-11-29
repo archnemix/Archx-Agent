@@ -31,17 +31,18 @@ impl fmt::Debug for SecretText {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section { Providers, Models, FreeTiers, Runtime, Storage }
+pub enum Section { Providers, Models, FreeTiers, Memory, Runtime, Storage }
 
 impl Section {
-    pub const ALL: [Self; 5] = [Self::Providers, Self::Models, Self::FreeTiers, Self::Runtime, Self::Storage];
+    pub const ALL: [Self; 5] = [Self::Providers, Self::Models, Self::FreeTiers, Self::Memory, Self::Storage];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Providers => "Providers",
             Self::Models => "Models",
             Self::FreeTiers => "Free-tier models",
-            Self::Runtime => "Memory",
+            Self::Memory => "Memory",
+            Self::Runtime => "Runtime memory",
             Self::Storage => "Storage & display",
         }
     }
@@ -52,6 +53,7 @@ pub struct SettingsState {
     pub provider: Provider,
     pub key_entry: SecretText,
     pub key_ids: Vec<u64>,
+    pub key_counts: [Option<usize>; Provider::COUNT],
     pub reveal: Option<(u64, SecretText, Instant)>,
     pub reveal_nonce: u64,
     pub model_entry: String,
@@ -98,6 +100,8 @@ pub struct SettingsState {
     /// Public metadata for the rows (models.dev + free-tier registry).
     pub meta: Option<archx_shared::model_meta::Registry>,
     pub free_rows: Vec<archx_shared::free_tiers::Row>,
+    pub free_search: String,
+    pub free_provider: Option<String>,
     pub free_checked: Option<u64>,
     pub free_busy: bool,
     /// Model health (enabled/disabled per id), mirrored for rendering only.
@@ -119,7 +123,7 @@ pub struct SettingsState {
 impl Default for SettingsState {
     fn default() -> Self {
         Self { section: Section::Providers, provider: Provider::OpenRouter,
-            key_entry: SecretText::default(), key_ids: Vec::new(), reveal: None,
+            key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [None; Provider::COUNT], reveal: None,
             reveal_nonce: 0, model_entry: String::new(), catalog: std::array::from_fn(|_| Vec::new()),
             catalog_manual: std::array::from_fn(|_| Vec::new()),
             search: String::new(), catalog_modal: false, catalog_only_verified: false, catalog_page: 0, catalog_selected: std::array::from_fn(|_| Vec::new()),
@@ -128,7 +132,7 @@ impl Default for SettingsState {
             bulk_selected: HashSet::new(), model_page: 0, model_page_size: 25, provider_picker: false,
             endpoint_draft: None, key_health: KeyHealthSet::new(), key_auto_rotate: true,
             model_health: ModelHealthSet::new(), meta: None,
-            free_rows: Vec::new(), free_checked: None, free_busy: false,
+            free_rows: Vec::new(), free_search: String::new(), free_provider: None, free_checked: None, free_busy: false,
             sweep: None, sweep_undo: Vec::new(), sweep_nonce: 0, sweep_busy: false,
             usage: None, usage_busy: false, usage_nonce: 0 }
     }
@@ -218,7 +222,8 @@ pub fn view<'a>(state: &'a SettingsState,
         Section::Providers => ("Providers", "Select a provider from the list, see and edit the exact URLs it calls, and manage its vault keys."),
         Section::Models => ("Models", "The list scrolls and pages. Tick several models to test, enable, disable or remove them together."),
         Section::FreeTiers => ("Free-tier models", "Community listing, not a guarantee of provider availability or current limits."),
-        Section::Runtime => ("Memory", "Manage runtime caches. Per-model context limits and automatic summaries are not available yet; chat requests include only the latest 12 complete turns."),
+        Section::Memory => ("Memory", "Choose a memory area to manage."),
+        Section::Runtime => ("Runtime memory", "Manage runtime caches. Per-model context limits and automatic summaries are not available yet; chat requests include only the latest 12 complete turns."),
         Section::Storage => ("Storage & display", "Where your data lives, how big the text is in each area, and how to wipe it."),
     };
     let status_notice: Element<'static, Message> = if state.status.is_empty() { space().height(0).into() }
@@ -232,9 +237,15 @@ pub fn view<'a>(state: &'a SettingsState,
         text("Each side of the Lab keeps its own settings: these belong to the Archx Agent.")
             .size(12.5).color(style::GREY)
     ].spacing(5)).width(Fill).padding([18, 28]).style(style::settings_header);
-    let category = container(scrollable(column(
-        Section::ALL.into_iter().map(|section| setting_link(section.label(), section, state.section))
-    ).spacing(4).padding([16, 12])).height(Fill).style(style::quiet_scroll)).width(200).height(Fill).style(style::rail);
+    let mut category_links = column![].spacing(4).padding([16, 12]);
+    for section in Section::ALL {
+        let active = if section == Section::Memory && state.section == Section::Runtime { Section::Memory } else { state.section };
+        category_links = category_links.push(setting_link(section.label(), section, active));
+        if section == Section::Memory && matches!(state.section, Section::Memory | Section::Runtime) {
+            category_links = category_links.push(setting_link("  Runtime memory", Section::Runtime, state.section));
+        }
+    }
+    let category = container(scrollable(category_links).height(Fill).style(style::quiet_scroll)).width(200).height(Fill).style(style::rail);
     let body = column![
         eyebrow("AGENT SETTINGS"),
         space().height(8),
@@ -247,6 +258,11 @@ pub fn view<'a>(state: &'a SettingsState,
             Section::Providers => providers(state),
             Section::Models => models(state),
             Section::FreeTiers => free_tiers(state),
+            Section::Memory => surface(column![
+                text("Runtime memory").size(15).font(style::STRONG).color(style::WHITE),
+                text("Manage the Agent's in-process caches. Context controls and summaries are not available yet.").size(11.5).color(style::GREY),
+                button(text("Open runtime memory").size(12)).on_press(Message::SettingsSection(Section::Runtime)).style(style::control_button)
+            ].spacing(8).width(Fill)).into(),
             Section::Runtime => runtime(state, usage, budget),
             Section::Storage => storage(state, display, storage_path),
         }
@@ -310,7 +326,7 @@ fn provider_picker(state: &SettingsState, busy: bool) -> Element<'static, Messag
         list = list.push(button(row![
             text(provider.name()).size(13).color(if selected { style::WHITE } else { style::GREY }),
             space().width(Fill),
-            text(if provider.needs_key() { "key" } else { "no key" }).size(10).color(style::DIM)
+            text(if provider.needs_key() { state.key_counts[provider.index()].map(|n| format!("{n} keys")).unwrap_or_else(|| "count unavailable".into()) } else { "no key needed".into() }).size(10).color(style::DIM)
         ].align_y(Center))
             .width(Fill).padding([8, 10])
             .on_press(Message::SelectProvider(provider))
@@ -403,19 +419,20 @@ fn usage_panel(state: &SettingsState) -> Element<'static, Message> {
 }
 
 fn providers(state: &SettingsState) -> Element<'static, Message> {
-    let mut keys = column![eyebrow("SAVED KEY SLOTS  /  ONE IS USED PER REQUEST")].spacing(8);
+    let count_label = state.key_counts[state.provider.index()].map(|n| format!("{n} saved key(s) for {}", state.provider.name()))
+        .unwrap_or_else(|| "Saved key count not loaded".into());
+    let mut keys = column![eyebrow("SAVED KEY SLOTS  /  ONE IS USED PER REQUEST"),
+        text(count_label).size(11).color(style::GREY)].spacing(8);
     if state.key_ids.is_empty() {
         keys = keys.push(text(if state.provider.needs_key() {
-            if state.provider == Provider::Custom { "No saved key. Custom endpoints can work without one." }
+            if state.key_counts[state.provider.index()].is_none() { "Saved keys not loaded yet." }
+            else if state.provider == Provider::Custom { "No saved key. Custom endpoints can work without one." }
             else { "No saved keys yet. Keys stay in the OS vault; the Agent never writes them to a file." }
         } else { "No key needed: this provider runs on this machine." }).size(12.5).color(style::GREY));
     }
     for slot in &state.key_health.slots {
         let id = slot.id;
-        let showing = state.reveal.as_ref().is_some_and(|(visible, _, until)| *visible == id && Instant::now() < *until);
-        let label = if showing {
-            state.reveal.as_ref().map(|(_, secret, _)| secret.0.to_string()).unwrap_or_default()
-        } else { format!("Key {id}    ••••••••") };
+        let label = format!("Key {id}    ••••••••");
         let resting = slot.cooldown_until > archx_shared::storage::now_secs();
         let status: Element<'static, Message> = if resting {
             tag(format!("resting · {} s", slot.cooldown_until.saturating_sub(archx_shared::storage::now_secs())), Some(false)).into()
@@ -429,8 +446,6 @@ fn providers(state: &SettingsState) -> Element<'static, Message> {
         if resting {
             row = row.push(button(text("Retry now").size(10.5)).on_press(Message::RetryKeyNow(id)).style(style::tiny_button));
         }
-        row = row.push(button(text(if showing { "Hide" } else { "Reveal 15s" }).size(10.5))
-            .on_press(if showing { Message::HideKey } else { Message::RevealKey(id) }).style(style::tiny_button));
         row = row.push(button(text("Remove").size(10.5))
             .on_press_maybe((!state.key_busy).then_some(Message::RemoveKey(id))).style(style::tiny_button));
         let reason: Element<'static, Message> = if resting && !slot.reason.is_empty() {
@@ -754,12 +769,20 @@ fn saved_run_panel(state: &SettingsState) -> Element<'static, Message> {
 }
 
 fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
-    let mut list: iced::widget::Column<'static, Message> = column![].spacing(5).width(Fill);
+    let query = state.free_search.trim().to_lowercase();
+    let mut providers: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     for entry in &state.free_rows {
-        list = list.push(container(column![
-            text(format!("{} · {}", entry.provider, entry.model)).size(12).font(style::STRONG).color(style::WHITE),
-            text(entry.details.clone()).size(11).color(style::GREY)
-        ].spacing(3)).padding(8).width(Fill).style(style::card));
+        if query.is_empty() || entry.provider.to_lowercase().contains(&query)
+            || entry.model.to_lowercase().contains(&query) || entry.details.to_lowercase().contains(&query) {
+            *providers.entry(entry.provider.clone()).or_default() += 1;
+        }
+    }
+    let mut list: iced::widget::Column<'static, Message> = column![].spacing(6).width(Fill);
+    for (provider, count) in providers {
+        list = list.push(button(row![
+            text(provider.clone()).size(13).font(style::STRONG).color(style::WHITE).width(Fill),
+            text(format!("{count} matching models  ›")).size(11).color(style::GREY)
+        ].align_y(Center)).width(Fill).padding(12).on_press(Message::FreeProviderOpen(provider)).style(style::control_button));
     }
     let checked = state.free_checked.map(|at| format!("Last fetched: Unix timestamp {at}"))
         .unwrap_or_else(|| "No downloaded list yet".into());
@@ -775,8 +798,27 @@ fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
                 .on_press_maybe((!state.free_busy).then_some(Message::RefreshFreeList)).style(style::tiny_button)
         ].spacing(8).width(Fill)),
         space().height(12),
+        text_input("Search provider, model or limits…", &state.free_search).on_input(Message::FreeSearch).padding([9, 11]).style(style::composer_input),
+        space().height(8),
         list_area
     ].width(Fill).into()
+}
+
+pub fn free_provider_overlay(state: &SettingsState) -> Element<'static, Message> {
+    let provider = state.free_provider.clone().unwrap_or_default();
+    let query = state.free_search.trim().to_lowercase();
+    let provider_matches = provider.to_lowercase().contains(&query);
+    let mut items: iced::widget::Column<'static, Message> = column![].spacing(6).width(Fill);
+    for item in state.free_rows.iter().filter(|item| item.provider == provider) {
+        if !query.is_empty() && !provider_matches && !item.model.to_lowercase().contains(&query) && !item.details.to_lowercase().contains(&query) { continue; }
+        items = items.push(container(column![text(item.model.clone()).size(12).font(style::STRONG).color(style::WHITE), text(item.details.clone()).size(11).color(style::GREY)].spacing(3)).padding(9).width(Fill).style(style::card));
+    }
+    let dialog = container(column![
+        row![text(provider).size(18).font(style::STRONG).color(style::WHITE).width(Fill), button(text("Close").size(11)).on_press(Message::FreeProviderClose).style(style::tiny_button)].align_y(Center),
+        text("Community source; model availability and limits can change. Verify with the provider.").size(11).color(style::GREY),
+        scrollable(items).height(420).style(style::quiet_scroll)
+    ].spacing(10).width(Fill)).max_width(680).width(Fill).padding(20).style(style::modal_card);
+    stack![button(text(" ")).width(Fill).height(Fill).on_press(Message::FreeProviderClose).style(style::catalog_scrim), container(dialog).center_x(Fill).center_y(Fill).width(Fill).height(Fill)].width(Fill).height(Fill).into()
 }
 
 /// Runtime memory: one row per cache per stage, with measured sizes.
@@ -859,7 +901,6 @@ fn storage<'a>(state: &SettingsState, display: &archx_shared::persist::DisplaySe
             space().height(10),
             scale_row("Chat text", crate::app::Area::Chat, display.chat),
             scale_row("Settings text", crate::app::Area::Settings, display.settings),
-            scale_row("Launcher text", crate::app::Area::Launcher, display.launcher),
             space().height(10),
             row![
                 text(format!("Chat reading width: {} px", display.chat_measure)).size(11.5).color(style::GREY).width(Fill),
