@@ -673,3 +673,40 @@ fn successful_fallback_still_rests_the_key_that_failed() {
     assert!(app.keys.slot(1).unwrap().cooling(storage::now_secs()));
     assert!(!app.keys.slot(2).unwrap().cooling(storage::now_secs()));
 }
+
+#[test]
+fn provider_switch_and_restart_keep_key_health_separate() {
+    let _dir = ConfigDir::new("provider-health-scoping");
+    let mut app = configured();
+    app.keys.sync(&[1]);
+    let now = storage::now_secs();
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    app.keys.record_failure(1, &rate, now);
+    let _ = app.update(Message::SelectProvider(Provider::Gemini));
+    app.keys.sync(&[1]);
+    assert!(!app.keys.slot(1).unwrap().cooling(now));
+    let saved = app.settings_document();
+    saved.save().unwrap();
+    let mut restored = App::new(archx_shared::persist::PersistedSettings::load());
+    restored.keys.sync(&[1]);
+    assert!(!restored.keys.slot(1).unwrap().cooling(now));
+    let _ = restored.update(Message::SelectProvider(Provider::OpenRouter));
+    assert!(restored.keys.slot(1).unwrap().cooling(now));
+}
+
+#[test]
+fn late_failure_is_attributed_to_inactive_provider_and_survives_reload() {
+    let _dir = ConfigDir::new("late-provider-outcome");
+    let mut app = configured();
+    app.keys.sync(&[1]);
+    let _ = app.update(Message::SelectProvider(Provider::Gemini));
+    app.keys.sync(&[1]);
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
+    let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), 1, false, 0);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)]);
+    assert!(!app.keys.slot(1).unwrap().cooling(storage::now_secs()));
+    let mut restored = App::new(archx_shared::persist::PersistedSettings::load());
+    let _ = restored.update(Message::SelectProvider(Provider::OpenRouter));
+    assert!(restored.keys.slot(1).unwrap().cooling(storage::now_secs()));
+}

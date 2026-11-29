@@ -105,6 +105,9 @@ pub struct PersistedSettings {
     pub endpoints: Registry,
     pub keys: KeyHealthSet,
     pub model_health: ModelHealthSet,
+    /// Health for other providers; `keys` and `model_health` are the active provider.
+    pub provider_keys: [KeyHealthSet; Provider::COUNT],
+    pub provider_model_health: [ModelHealthSet; Provider::COUNT],
     pub display: DisplaySettings,
     /// The App's own per-stage RAM matrix (Settings → Runtime memory).
     pub budget: crate::memory::Budget,
@@ -130,6 +133,8 @@ impl Default for PersistedSettings {
             endpoints: Registry::new(),
             keys: KeyHealthSet::new(),
             model_health: ModelHealthSet::new(),
+            provider_keys: std::array::from_fn(|_| KeyHealthSet::new()),
+            provider_model_health: std::array::from_fn(|_| ModelHealthSet::new()),
             display: DisplaySettings::default(),
             budget: crate::memory::Budget::default(),
             launcher_budget: crate::memory::Budget::default(),
@@ -166,6 +171,7 @@ impl PersistedSettings {
         }
         json!({
             "provider": self.provider.name(),
+            "health_version": 2,
             "providers": providers,
             "custom_url": self.custom_url.clone(),
             "endpoints": self.endpoints.to_json(),
@@ -186,8 +192,12 @@ impl PersistedSettings {
     }
 
     /// Health is stored per provider because key ids repeat across providers.
-    fn keys_for(&self, _provider: Provider) -> &KeyHealthSet { &self.keys }
-    fn model_health_for(&self, _provider: Provider) -> &ModelHealthSet { &self.model_health }
+    fn keys_for(&self, provider: Provider) -> &KeyHealthSet {
+        if provider == self.provider { &self.keys } else { &self.provider_keys[provider.index()] }
+    }
+    fn model_health_for(&self, provider: Provider) -> &ModelHealthSet {
+        if provider == self.provider { &self.model_health } else { &self.provider_model_health[provider.index()] }
+    }
 
     pub fn from_json(value: &Value) -> Option<Self> {
         // Accepts either a bare body or a whole envelope, so the on-disk file,
@@ -210,14 +220,22 @@ impl PersistedSettings {
                 settings.chosen[index] = entry.get("chosen").and_then(Value::as_u64)
                     .map(|slot| slot as usize)
                     .filter(|slot| *slot < settings.models[index].len());
-                if let Some(keys) = entry.get("keys") {
-                    settings.keys = KeyHealthSet::from_json(keys);
-                }
-                if let Some(health) = entry.get("model_health") {
-                    settings.model_health = ModelHealthSet::from_json(health);
+                // Old writers copied one active health block into every provider.
+                // Only the selected provider can be attributed reliably in that
+                // format; copying it elsewhere could rest an unrelated vault key.
+                let scoped = body.get("health_version").and_then(Value::as_u64) == Some(2);
+                if scoped || provider == settings.provider {
+                    if let Some(keys) = entry.get("keys") {
+                        settings.provider_keys[index] = KeyHealthSet::from_json(keys);
+                    }
+                    if let Some(health) = entry.get("model_health") {
+                        settings.provider_model_health[index] = ModelHealthSet::from_json(health);
+                    }
                 }
             }
         }
+        settings.keys = settings.provider_keys[settings.provider.index()].clone();
+        settings.model_health = settings.provider_model_health[settings.provider.index()].clone();
         settings.custom_url = body.get("custom_url").and_then(Value::as_str).unwrap_or("").chars().take(2048).collect();
         settings.endpoints = Registry::from_json(body.get("endpoints").unwrap_or(&Value::Null));
         if let Some(display) = body.get("display") { settings.display = DisplaySettings::from_json(display); }
@@ -287,6 +305,25 @@ mod tests {
         assert!(restored.endpoints.is_override(Provider::Gemini, crate::endpoints::Kind::Models));
         assert_eq!(restored.keys.slot(2).map(|slot| slot.cooldown_until), Some(400));
         assert!(!restored.model_health.is_enabled("gemini-2.5-pro"));
+    }
+
+    #[test]
+    fn provider_health_is_isolated_and_legacy_duplicates_are_not_trusted() {
+        let mut settings = PersistedSettings::default();
+        settings.provider = Provider::OpenRouter;
+        settings.keys.sync(&[1]);
+        settings.keys.record_failure(1, &crate::diagnostics::from_http(429, None), 100);
+        settings.provider_keys[Provider::Gemini.index()].sync(&[1]);
+        let restored = PersistedSettings::from_json(&settings.to_json()).unwrap();
+        assert!(restored.keys.slot(1).unwrap().cooling(100));
+        assert!(!restored.provider_keys[Provider::Gemini.index()].slot(1).unwrap().cooling(100));
+        let mut legacy = settings.to_json();
+        legacy.as_object_mut().unwrap().remove("health_version");
+        let duplicate = legacy["providers"][Provider::OpenRouter.name()]["keys"].clone();
+        legacy["providers"][Provider::Gemini.name()]["keys"] = duplicate;
+        let restored = PersistedSettings::from_json(&legacy).unwrap();
+        assert!(restored.keys.slot(1).unwrap().cooling(100));
+        assert!(restored.provider_keys[Provider::Gemini.index()].slots.is_empty());
     }
 
     #[test]

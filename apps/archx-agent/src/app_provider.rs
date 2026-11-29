@@ -35,6 +35,11 @@ impl App {
                 self.settings.custom_approved = false;
                 self.settings.discard_catalog_staging();
                 self.settings.catalog_modal = false;
+                let previous = self.settings.provider;
+                self.provider_keys[previous.index()] = self.keys.clone();
+                self.provider_model_health[previous.index()] = self.model_health.clone();
+                self.keys = self.provider_keys[provider.index()].clone();
+                self.model_health = self.provider_model_health[provider.index()].clone();
                 self.settings.provider = provider;
                 self.settings.model_entry.clear();
                 self.settings.search.clear();
@@ -919,6 +924,8 @@ impl App {
                         self.endpoints.reset_all();
                         self.keys = KeyHealthSet::new();
                         self.model_health = ModelHealthSet::new();
+                        self.provider_keys = std::array::from_fn(|_| KeyHealthSet::new());
+                        self.provider_model_health = std::array::from_fn(|_| ModelHealthSet::new());
                         self.display = Default::default();
                         self.settings.status = "Provider, model and display settings wiped.".into();
                     }
@@ -956,6 +963,8 @@ impl App {
                 self.endpoints.reset_all();
                 self.keys = KeyHealthSet::new();
                 self.model_health = ModelHealthSet::new();
+                self.provider_keys = std::array::from_fn(|_| KeyHealthSet::new());
+                self.provider_model_health = std::array::from_fn(|_| ModelHealthSet::new());
                 self.display = Default::default();
                 self.store = archx_shared::transcripts::ChatStore::new();
                 self.journal.clear();
@@ -1129,6 +1138,8 @@ impl App {
             endpoints: self.endpoints.clone(),
             keys: self.keys.clone(),
             model_health: self.model_health.clone(),
+            provider_keys: self.provider_keys.clone(),
+            provider_model_health: self.provider_model_health.clone(),
             display: self.display,
             // The app owns its own matrix; the launcher's is written only by
             // `save_launcher`, which reads the on-disk document first and then

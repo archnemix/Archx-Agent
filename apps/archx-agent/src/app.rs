@@ -376,6 +376,8 @@ pub struct App {
     pub keys: KeyHealthSet,
     pub key_refresh_pending: bool,
     pub model_health: ModelHealthSet,
+    pub(crate) provider_keys: [KeyHealthSet; Provider::COUNT],
+    pub(crate) provider_model_health: [ModelHealthSet; Provider::COUNT],
     /// Picks one key per request; the launcher hands it nothing else.
     pub store: ChatStore,
     pub journal: debug_log::Journal,
@@ -479,6 +481,8 @@ impl App {
             keys: persisted.keys,
             key_refresh_pending: false,
             model_health: persisted.model_health,
+            provider_keys: persisted.provider_keys,
+            provider_model_health: persisted.provider_model_health,
             store,
             journal: debug_log::Journal::from_json(&storage::load_body(storage::Area::Debug)
                 .unwrap_or(serde_json::Value::Null)),
@@ -1409,13 +1413,14 @@ impl App {
 
     pub(crate) fn finish_attempt(&mut self, outcome: &AttemptOutcome) {
         let now = storage::now_secs();
-        if self.settings.provider == outcome.provider {
-            for (key_id, diagnosis) in &outcome.key_failures {
-                self.keys.record_failure(*key_id, diagnosis, now);
-            }
-            self.keys.record_success(outcome.key_id, now);
-            self.model_health.record_success(&outcome.model, now);
-        }
+        let (keys, models) = if self.settings.provider == outcome.provider {
+            (&mut self.keys, &mut self.model_health)
+        } else {
+            (&mut self.provider_keys[outcome.provider.index()], &mut self.provider_model_health[outcome.provider.index()])
+        };
+        for (key_id, diagnosis) in &outcome.key_failures { keys.record_failure(*key_id, diagnosis, now); }
+        keys.record_success(outcome.key_id, now);
+        models.record_success(&outcome.model, now);
         let chars = outcome.reply.content.chars().count();
         let reasoning_chars = outcome.reply.reasoning.as_ref().map_or(0, |text| text.chars().count());
         if outcome.reply.cut_off {
@@ -1436,12 +1441,15 @@ impl App {
         self.journal.finish_failed(journal_id, failure.trace.duration_ms, failure.diagnosis.clone(),
             failure.trace.provider_message.clone());
         self.save_journal();
-        // The selection can change while the request is in flight. Never update
-        // the new provider's keys or selected model with the old request's result.
-        if self.settings.provider == provider {
-            for (key_id, diagnosis) in failures { self.keys.record_failure(*key_id, diagnosis, now); }
-            if let Some(note) = self.model_health.record_failure(model, &failure.diagnosis, now) { self.notice = Some(note); }
-        }
+        // Apply the result to the provider that actually made the request,
+        // even if another provider is currently selected.
+        let (keys, models) = if self.settings.provider == provider {
+            (&mut self.keys, &mut self.model_health)
+        } else {
+            (&mut self.provider_keys[provider.index()], &mut self.provider_model_health[provider.index()])
+        };
+        for (key_id, diagnosis) in failures { keys.record_failure(*key_id, diagnosis, now); }
+        if let Some(note) = models.record_failure(model, &failure.diagnosis, now) { self.notice = Some(note); }
         let _ = attempts;
         self.persist_settings();
     }
