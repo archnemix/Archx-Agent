@@ -754,9 +754,8 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
         column![
             container(ribbon)
                 .width(Fill)
-                .padding([0, 0])
-                .border_bottom(1)
-                .border_color(style::LINE),
+                .padding([0, 0]),
+            hairline(),
             content,
         ]
         .width(Fill)

@@ -58,7 +58,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let section: Element<'_, Message> = match tab {
         Tab::Data => data_studio_view(app),
         Tab::Model => model_tab(app),
-        Tab::Hardware => column![hardware_tab(app), space().height(16), seeds_tab(app)].spacing(16),
+        Tab::Hardware => column![hardware_tab(app), space().height(16), seeds_tab(app)].spacing(16).into(),
         // Legacy destinations (older messages & doc links still target them).
         Tab::Vocab => vocab_tab(app),
         Tab::Seeds => seeds_tab(app),
@@ -101,18 +101,20 @@ fn data_studio_view(app: &App) -> Element<'_, Message> {
         screen,
     ]
     .spacing(0)
+    .into()
 }
 
 /// Transition card for Data Studio steps whose screens land in the next
 /// increment (Mix & Curate, Data ready).
-fn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<'_, Message> {
+fn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<'static, Message> {
     grouped_card(vec![
         group_title(step.name()),
         text(
             "This step lands in the next increment — weighted mix, dedup, splits, the combined sample preview, and the packed-bundle validation card.",
         )
         .size(13)
-        .color(style::GREY),
+        .color(style::GREY)
+        .into(),
     ])
 }
 

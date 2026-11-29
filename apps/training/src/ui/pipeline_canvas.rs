@@ -91,7 +91,7 @@ fn node<'a>(
                 .color(dot),
         ]
         .spacing(7)
-        .align_items(iced::Alignment::Center),
+        .align_y(iced::Alignment::Center),
     ]
     .spacing(3)
     .padding([8, 12]);
@@ -166,7 +166,7 @@ pub fn ribbon<'a>(
     };
 
     row![container(nodes).width(Length::Fill), right]
-        .align_items(iced::Alignment::Center)
+        .align_y(iced::Alignment::Center)
         .spacing(16)
         .padding([10, 20])
         .into()
