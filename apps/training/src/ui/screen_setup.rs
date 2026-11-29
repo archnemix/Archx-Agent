@@ -600,6 +600,15 @@ fn ready_view(app: &App) -> Element<'_, Message> {
                     format!("{}% / {}%", ds_cfg.train_pct, ds_cfg.val_pct),
                 ),
                 stat_row("Shuffle seed", format!("{}", ds_cfg.shuffle_seed)),
+                stat_row(
+                    "Bundle sha256",
+                    match &app.dataset {
+                        Some(d) if !d.bundle_sha256.is_empty() => {
+                            format!("{}…", &d.bundle_sha256[..16])
+                        }
+                        _ => "—".to_owned(),
+                    },
+                ),
             ]),
             group_footer("The prepared bundle is sha256-hashed and cached to disk as the train pipeline's warm-up input."),
         ]

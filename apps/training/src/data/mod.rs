@@ -43,6 +43,9 @@ pub struct PreparedDataset {
     pub active_sources: usize,
     #[serde(default)]
     pub entry_stats: Vec<EntryDatasetStats>,
+    /// sha256 (hex) over the combined train+val docs — the bundle's identity for provenance.
+    #[serde(default)]
+    pub bundle_sha256: String,
 }
 
 impl PreparedDataset {

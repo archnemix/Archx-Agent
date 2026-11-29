@@ -545,6 +545,23 @@ impl App {
         ]
     }
 
+    /// Stamp the combined train+val docs with their sha256 bundle identity.
+    pub fn with_bundle_hash(mut ds: crate::data::PreparedDataset) -> crate::data::PreparedDataset {
+        use std::fmt::Write as _;
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        for d in ds.train_docs.iter().chain(ds.val_docs.iter()) {
+            hasher.update(d.as_bytes());
+            hasher.update(b"\n");
+        }
+        let mut hex = String::with_capacity(64);
+        for b in hasher.finalize() {
+            let _ = write!(&mut hex, "{b:02x}");
+        }
+        ds.bundle_sha256 = hex;
+        ds
+    }
+
     /// Evidence-based pipeline state for the ribbon: which stages have
     /// validated outputs, plus the stage currently running.
     pub fn derive_pipeline_state(&self) -> (crate::pipeline::PipelineState, Option<crate::pipeline::Stage>) {
@@ -872,7 +889,7 @@ impl App {
             self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
             self.tokenizer = Some(tk);
         }
-        self.dataset = Some(ds);
+        self.dataset = Some(Self::with_bundle_hash(ds));
         if self.cfg.auto_size_from_ratio && self.corpus_train_tokens > 0 {
             let ratio = self.cfg.target_tokens_per_param;
             self.cfg
@@ -1085,7 +1102,13 @@ impl App {
                 self.data_step = step;
             }
             Message::SelectLab(lab) => {
-                self.lab = lab;
+                if self.lab != lab {
+                    self.lab = lab;
+                    // Apply the lab's defaults (corpus priority is derived on render).
+                    let d = crate::labs::Lab::for_id(lab);
+                    self.cfg.tokenizer.kind = d.default_tokenizer;
+                    self.cfg.preset = d.default_preset;
+                }
             }
             Message::SelectUiComplexity(tier) => {
                 self.ui_complexity = tier;
@@ -1507,7 +1530,7 @@ impl App {
                         );
                         self.log_event("dataset", &msg);
                         self.banner = Some((true, msg));
-                        self.dataset = Some(ds);
+                        self.dataset = Some(Self::with_bundle_hash(ds));
                         if self.cfg.auto_size_from_ratio && self.corpus_train_tokens > 0 {
                             let r = self.cfg.target_tokens_per_param;
                             self.cfg
@@ -1609,7 +1632,7 @@ impl App {
             Message::BuildTokenizer => {
                 if self.dataset.is_none() {
                     if let Ok(ds) = load_local_or_builtin(&self.cfg.dataset) {
-                        self.dataset = Some(ds);
+                        self.dataset = Some(Self::with_bundle_hash(ds));
                     }
                 }
                 let docs = self
@@ -1659,7 +1682,7 @@ impl App {
             Message::RunTokenizerArena => {
                 if self.dataset.is_none() {
                     if let Ok(ds) = load_local_or_builtin(&self.cfg.dataset) {
-                        self.dataset = Some(ds);
+                        self.dataset = Some(Self::with_bundle_hash(ds));
                     }
                 }
                 let docs = self
@@ -2995,6 +3018,22 @@ mod tests {
     use super::*;
     use crate::config::Routing;
     use crate::rng::PrngAlgorithm;
+
+    #[test]
+    fn bundle_hash_is_deterministic_64_hex() {
+        use crate::data::PreparedDataset;
+        fn mk() -> PreparedDataset {
+            let mut ds = PreparedDataset::default();
+            ds.train_docs.push("a".to_owned());
+            ds.val_docs.push("b".to_owned());
+            ds
+        }
+        let h1 = App::with_bundle_hash(mk()).bundle_sha256;
+        let h2 = App::with_bundle_hash(mk()).bundle_sha256;
+        assert_eq!(h1, h2);
+        assert_eq!(h1.len(), 64);
+        assert!(h1.chars().all(|c| c.is_ascii_hexdigit()));
+    }
 
     #[test]
     fn persisted_documents_pass_credential_guard_and_never_touch_agent_files() {
