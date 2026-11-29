@@ -305,12 +305,6 @@ fn svg_header(w: f32, h: f32) -> String {
         s,
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:.0} {h:.0}" width="{w:.0}" height="{h:.0}">"##
     );
-    let _ = writeln!(
-        s,
-        r##"<rect x="0.5" y="0.5" width="{:.1}" height="{:.1}" rx="10" fill="#0d0d0d" stroke="#2c2c2c" stroke-width="1"/>"##,
-        w - 1.0,
-        h - 1.0
-    );
     s
 }
 

@@ -93,22 +93,17 @@ pub fn view(app: &App) -> Element<'_, Message> {
         Tab::Vault => vault_tab(app),
     };
 
-    let form = column![banner_notice(app), section]
+    let form = column![banner_notice(app), section, space().height(36)]
         .spacing(16)
         .max_width(580)
-        .width(Fill)
         .padding([8, 24]);
 
     column![
         container(tabs).width(Fill).center_x(Fill).padding([16, 20]),
-        scrollable(
-            container( column![form, space().height(36)] )
-                .width(Fill)
-                .center_x(Fill),
-        )
-        .width(Fill)
-        .height(Fill)
-        .style(style::quiet_scroll),
+        scrollable(container(form).width(Fill).center_x(Fill))
+            .width(Fill)
+            .height(Fill)
+            .style(style::quiet_scroll),
     ]
     .width(Fill)
     .height(Fill)

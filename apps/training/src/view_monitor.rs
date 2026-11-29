@@ -39,7 +39,6 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 column![banner_notice(app), body, space().height(36)]
                     .spacing(16)
                     .max_width(640)
-                    .width(Fill)
                     .padding([8, 24]),
             )
             .width(Fill)
