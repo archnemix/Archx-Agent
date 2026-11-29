@@ -5,9 +5,8 @@ use std::path::Path;
 use candle_core::{Device, DType, Tensor, Result as CandleResult};
 use candle_nn::{Embedding, LayerNorm, Linear, Module, VarMap};
 
-use crate::config::{EmbedScaleMode, NormPlacement, PosEncoding, ResidualScaleMode, RopeScalingMode, Routing, TransformerConfig};
+use crate::config::{EmbedScaleMode, NormPlacement, PosEncoding, ResidualScaleMode, Routing, TransformerConfig};
 use crate::engine::rng::Rng;
-use crate::tokenization::PAD_ID;
 
 pub mod attention;
 pub mod block;
@@ -15,11 +14,11 @@ pub mod kv_cache;
 pub mod moe;
 pub mod rope;
 
-pub use self::attention::*;
-pub use self::block::*;
+pub(crate) use self::attention::*;
+pub(crate) use self::block::*;
 pub use self::kv_cache::*;
-pub use self::moe::*;
-pub use self::rope::*;
+pub(crate) use self::moe::*;
+pub(crate) use self::rope::*;
 
 pub struct ForwardOutput {
     pub logits: Tensor,
@@ -508,6 +507,8 @@ impl TransformerModel {
 
 #[cfg(test)]
 mod tests {
+    use crate::config::RopeScalingMode;
+    use crate::tokenization::PAD_ID;
     use super::*;
     use crate::rng::PrngAlgorithm;
 

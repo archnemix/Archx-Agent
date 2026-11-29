@@ -1,17 +1,13 @@
 //! Purpose: Data domain core: PreparedDataset (final combined corpus with entry stats), EntryDatasetStats, byte formatting, dataset loading orchestration re-exports, and tests.
 
-use std::collections::HashMap;
-
 use serde::{Deserialize, Serialize};
-
-use crate::config::DatasetConfig;
 
 pub mod builtin;
 pub mod combiner;
 pub mod connectors;
 pub mod inspector;
 
-pub use self::builtin::*;
+pub(crate) use self::builtin::*;
 pub use self::combiner::*;
 pub use self::connectors::*;
 pub use self::inspector::*;
@@ -82,6 +78,8 @@ pub fn format_dataset_bytes(bytes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+    use crate::config::DatasetConfig;
 
     #[test]
     fn builtin_dataset_deduplicates_and_splits_deterministically() {

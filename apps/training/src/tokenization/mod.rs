@@ -1,12 +1,12 @@
 //! Purpose: Tokenization domain core: special-token id constants, LabTokenizer type + token preview, the plain-English tokenizer guide cards, re-exports and tests.
 
-use crate::config::{DigitPolicy, TokenizerConfig, TokenizerKind};
+use crate::config::TokenizerKind;
 
 pub mod arena;
 pub mod engine;
 
 pub use self::arena::*;
-pub use self::engine::*;
+pub(crate) use self::engine::*;
 
 pub const PAD_ID: u32 = 0;
 pub const BOS_ID: u32 = 1;
@@ -111,6 +111,7 @@ pub struct TokenPreview {
 
 #[cfg(test)]
 mod tests {
+    use crate::config::{DigitPolicy, TokenizerConfig};
     use super::*;
 
     #[test]

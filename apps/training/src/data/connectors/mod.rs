@@ -6,10 +6,10 @@ pub mod local;
 pub use self::local::load_local_or_builtin;
 pub mod url;
 
-pub use self::hf::*;
-pub use self::kaggle::*;
+pub(crate) use self::hf::*;
+pub(crate) use self::kaggle::*;
 pub use self::local::*;
-pub use self::url::*;
+pub(crate) use self::url::*;
 
 use std::collections::{HashMap};
 use std::time::{Duration};
