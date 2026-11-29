@@ -54,14 +54,6 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(private_bounds)]` on by default
 
-[1m[91merror[0m[1m: expected `:`, found `(`[0m
-   [1m[94m--> [0mapps/training/src/models/block.rs:153:10
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m                   [1m[94m--------[0m [1m[94mwhile parsing this struct[0m
-[1m[94m153[0m [1m[94m|[0m     Dense(FeedForward),
-    [1m[94m|[0m          [1m[91m^[0m [1m[91mexpected `:`[0m
-
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashSet`[0m
   [1m[94m--> [0mapps/archx-agent/src/app.rs:12:5
    [1m[94m|[0m
@@ -100,159 +92,24 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/monitor.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:10:29
-   [1m[94m|[0m
-[1m[94m10[0m [1m[94m|[0m const ICON_MONITOR: &[u8] = include_bytes!("../../../shared/assets/icons/monitor.svg");
-   [1m[94m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m10[0m [1m[94m| [0mconst ICON_MONITOR: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/monitor.svg");
-   [1m[94m|[0m                                                      [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/message-square.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:11:26
-   [1m[94m|[0m
-[1m[94m11[0m [1m[94m|[0m const ICON_CHAT: &[u8] = include_bytes!("../../../shared/assets/icons/message-square.svg");
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m11[0m [1m[94m| [0mconst ICON_CHAT: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/message-square.svg");
-   [1m[94m|[0m                                                   [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/settings-2.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:12:29
-   [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m const ICON_SLIDERS: &[u8] = include_bytes!("../../../shared/assets/icons/settings-2.svg");
-   [1m[94m|[0m                             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m12[0m [1m[94m| [0mconst ICON_SLIDERS: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/settings-2.svg");
-   [1m[94m|[0m                                                      [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/house.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:13:26
-   [1m[94m|[0m
-[1m[94m13[0m [1m[94m|[0m const ICON_HOME: &[u8] = include_bytes!("../../../shared/assets/icons/house.svg");
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m13[0m [1m[94m| [0mconst ICON_HOME: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/house.svg");
-   [1m[94m|[0m                                                   [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/plus.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:14:26
-   [1m[94m|[0m
-[1m[94m14[0m [1m[94m|[0m const ICON_PLUS: &[u8] = include_bytes!("../../../shared/assets/icons/plus.svg");
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m14[0m [1m[94m| [0mconst ICON_PLUS: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/plus.svg");
-   [1m[94m|[0m                                                   [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/send.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:15:26
-   [1m[94m|[0m
-[1m[94m15[0m [1m[94m|[0m const ICON_SEND: &[u8] = include_bytes!("../../../shared/assets/icons/send.svg");
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m15[0m [1m[94m| [0mconst ICON_SEND: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/send.svg");
-   [1m[94m|[0m                                                   [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/stop.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:16:26
-   [1m[94m|[0m
-[1m[94m16[0m [1m[94m|[0m const ICON_STOP: &[u8] = include_bytes!("../../../shared/assets/icons/stop.svg");
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m16[0m [1m[94m| [0mconst ICON_STOP: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/stop.svg");
-   [1m[94m|[0m                                                   [92m+++[0m
-
-[1m[91merror[0m[1m: couldn't read `apps/training/src/ui/../../../shared/assets/icons/info.svg`: No such file or directory (os error 2)[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:17:30
-   [1m[94m|[0m
-[1m[94m17[0m [1m[94m|[0m const ICON_ACTIVITY: &[u8] = include_bytes!("../../../shared/assets/icons/info.svg");
-   [1m[94m|[0m                              [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a file with the same name in a different directory
-   [1m[94m|[0m
-[1m[94m17[0m [1m[94m| [0mconst ICON_ACTIVITY: &[u8] = include_bytes!("../../../[92m../[0mshared/assets/icons/info.svg");
-   [1m[94m|[0m                                                       [92m+++[0m
-
-[1m[91merror[E0432][0m[1m: unresolved import `crate::dataset::load_local_or_builtin`[0m
-  [1m[94m--> [0mapps/training/src/app.rs:25:70
-   [1m[94m|[0m
-[1m[94m25[0m [1m[94m|[0m     PreparedDataset, fetch_entry_remote_docs, load_combined_dataset, load_local_or_builtin,
-   [1m[94m|[0m                                                                      [1m[91m^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mno `load_local_or_builtin` in `data`[0m
-
-[1m[91merror[E0432][0m[1m: unresolved import `crate::data::load_local_or_builtin`[0m
+[1m[91merror[E0252][0m[1m: the name `load_local_or_builtin` is defined multiple times[0m
   [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:18:75
    [1m[94m|[0m
+[1m[94m 6[0m [1m[94m|[0m pub use self::local::load_local_or_builtin;
+   [1m[94m|[0m         [1m[94m----------------------------------[0m [1m[94mprevious import of the value `load_local_or_builtin` here[0m
+[1m[94m...[0m
 [1m[94m18[0m [1m[94m|[0m use crate::data::{PreparedDataset, finalize_dataset, load_entry_raw_docs, load_local_or_builtin};
-   [1m[94m|[0m                                                                           [1m[91m^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mno `load_local_or_builtin` in `data`[0m
-
-[1m[91merror[E0425][0m[1m: cannot find type `LayerNorm` in this scope[0m
-  [1m[94m--> [0mapps/training/src/models/mod.rs:42:17
+   [1m[94m|[0m                                                                           [1m[91m^^^^^^^^^^^^^^^^^^^^^[0m [1m[91m`load_local_or_builtin` reimported here[0m
    [1m[94m|[0m
-[1m[94m42[0m [1m[94m|[0m     final_norm: LayerNorm,
-   [1m[94m|[0m                 [1m[91m^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is an enum variant `crate::config::NormKind::LayerNorm`; try using the variant's enum
-   [1m[94m|[0m
-[1m[94m42[0m [91m- [0m    final_norm: [91mLayerNorm[0m,
-[1m[94m42[0m [92m+ [0m    final_norm: [92mcrate::config::NormKind[0m,
-   [1m[94m|[0m
-
-[1m[91merror[E0425][0m[1m: cannot find type `Linear` in this scope[0m
-  [1m[94m--> [0mapps/training/src/models/mod.rs:43:21
-   [1m[94m|[0m
-[1m[94m43[0m [1m[94m|[0m     lm_head: Option<Linear>,
-   [1m[94m|[0m                     [1m[91m^^^^^^[0m [1m[91mnot found in this scope[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is an enum variant `crate::config::LrSchedule::Linear`; try using the variant's enum
-   [1m[94m|[0m
-[1m[94m43[0m [91m- [0m    lm_head: Option<[91mLinear[0m>,
-[1m[94m43[0m [92m+ [0m    lm_head: Option<[92mcrate::config::LrSchedule[0m>,
-   [1m[94m|[0m
-[1m[96mhelp[0m: you might be missing a type parameter
-   [1m[94m|[0m
-[1m[94m33[0m [1m[94m| [0mpub struct TransformerModel[92m<Linear>[0m {
-   [1m[94m|[0m                            [92m++++++++[0m
-
-[1m[33mwarning[0m[1m: unused imports: `ActivationKind`, `Backbone`, `DigitPolicy`, `EmbedScaleMode`, `InitDist`, `LrSchedule`, `Mechanism`, `Modality`, `ModelCategory`, `NormKind`, `NormPlacement`, `OptimizerKind`, `PosEncoding`, `PreTokenizeMode`, `PrecisionMode`, `RopeScalingMode`, and `Routing`[0m
-  [1m[94m--> [0mapps/training/src/app.rs:18:5
-   [1m[94m|[0m
-[1m[94m18[0m [1m[94m|[0m     ActivationKind, Backbone, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m                                              [1m[33m^^^^^^^^^^^[0m
-[1m[94m19[0m [1m[94m|[0m     EmbedScaleMode, InitDist, LrSchedule, Mechanism, Modality, ModelCategory, ModelSubcategory,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m
-[1m[94m20[0m [1m[94m|[0m     NormKind, NormPlacement, OptimizerKind, PosEncoding, PreTokenizeMode, PrecisionMode, Preset,
-   [1m[94m|[0m     [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m
-[1m[94m21[0m [1m[94m|[0m     ResidualScaleMode, RopeScalingMode, Routing, RunConfig, TokenizerKind, UiComplexity,
-   [1m[94m|[0m                        [1m[33m^^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-[1m[33mwarning[0m[1m: unused import: `PrngAlgorithm`[0m
-  [1m[94m--> [0mapps/training/src/app.rs:32:18
-   [1m[94m|[0m
-[1m[94m32[0m [1m[94m|[0m use crate::rng::{PrngAlgorithm, roll_os_entropy_seed};
-   [1m[94m|[0m                  [1m[33m^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mnote[0m: `load_local_or_builtin` must be defined only once in the value namespace of this module
 
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashMap`[0m
  [1m[94m--> [0mapps/training/src/data/mod.rs:3:5
   [1m[94m|[0m
 [1m[94m3[0m [1m[94m|[0m use std::collections::HashMap;
   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [1m[94m|[0m
+  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
 [1m[33mwarning[0m[1m: unused import: `crate::config::DatasetConfig`[0m
  [1m[94m--> [0mapps/training/src/data/mod.rs:7:5
@@ -260,68 +117,50 @@ COMMAND: cargo test --workspace --locked
 [1m[94m7[0m [1m[94m|[0m use crate::config::DatasetConfig;
   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
 
-[1m[33mwarning[0m[1m: unused import: `Client`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/hf.rs:5:15
-  [1m[94m|[0m
-[1m[94m5[0m [1m[94m|[0m use reqwest::{Client};
-  [1m[94m|[0m               [1m[33m^^^^^^[0m
-
-[1m[33mwarning[0m[1m: unused import: `Client`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/kaggle.rs:4:15
-  [1m[94m|[0m
-[1m[94m4[0m [1m[94m|[0m use reqwest::{Client};
-  [1m[94m|[0m               [1m[33m^^^^^^[0m
-
-[1m[33mwarning[0m[1m: unused import: `Client`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/url.rs:4:15
-  [1m[94m|[0m
-[1m[94m4[0m [1m[94m|[0m use reqwest::{Client};
-  [1m[94m|[0m               [1m[33m^^^^^^[0m
-
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
- [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:8:9
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
   [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m pub use self::hf::*;
+[1m[94m9[0m [1m[94m|[0m pub use self::hf::*;
   [1m[94m|[0m         [1m[33m^^^^^^^^^^^[0m
   [1m[94m|[0m
 [1m[92mnote[0m: the most public imported item is `pub(crate)`
- [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:8:9
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
   [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m pub use self::hf::*;
+[1m[94m9[0m [1m[94m|[0m pub use self::hf::*;
   [1m[94m|[0m         [1m[92m^^^^^^^^^^^[0m
   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
- [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
-  [1m[94m|[0m
-[1m[94m9[0m [1m[94m|[0m pub use self::kaggle::*;
-  [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^[0m
-  [1m[94m|[0m
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:10:9
+   [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m pub use self::kaggle::*;
+   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
 [1m[92mnote[0m: the most public imported item is `pub(crate)`
- [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
-  [1m[94m|[0m
-[1m[94m9[0m [1m[94m|[0m pub use self::kaggle::*;
-  [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^[0m
-  [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:10:9
+   [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m pub use self::kaggle::*;
+   [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:11:9
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:12:9
    [1m[94m|[0m
-[1m[94m11[0m [1m[94m|[0m pub use self::url::*;
+[1m[94m12[0m [1m[94m|[0m pub use self::url::*;
    [1m[94m|[0m         [1m[33m^^^^^^^^^^^^[0m
    [1m[94m|[0m
 [1m[92mnote[0m: the most public imported item is `pub(crate)`
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:11:9
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:12:9
    [1m[94m|[0m
-[1m[94m11[0m [1m[94m|[0m pub use self::url::*;
+[1m[94m12[0m [1m[94m|[0m pub use self::url::*;
    [1m[94m|[0m         [1m[92m^^^^^^^^^^^^[0m
    [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
-[1m[33mwarning[0m[1m: unused import: `Client`[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:16:15
+[1m[33mwarning[0m[1m: unused import: `load_local_or_builtin`[0m
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:18:75
    [1m[94m|[0m
-[1m[94m16[0m [1m[94m|[0m use reqwest::{Client};
-   [1m[94m|[0m               [1m[33m^^^^^^[0m
+[1m[94m18[0m [1m[94m|[0m use crate::data::{PreparedDataset, finalize_dataset, load_entry_raw_docs, load_local_or_builtin};
+   [1m[94m|[0m                                                                           [1m[33m^^^^^^^^^^^^^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
   [1m[94m--> [0mapps/training/src/data/mod.rs:14:9
@@ -347,12 +186,6 @@ COMMAND: cargo test --workspace --locked
    [1m[94m|[0m
 [1m[94m10[0m [1m[94m|[0m use crate::tokenization::PAD_ID;
    [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-
-[1m[33mwarning[0m[1m: unused import: `SparseMoE`[0m
- [1m[94m--> [0mapps/training/src/models/block.rs:8:42
-  [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m use crate::models::{CausalSelfAttention, SparseMoE, TransformerModel};
-  [1m[94m|[0m                                          [1m[33m^^^^^^^^^[0m
 
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
   [1m[94m--> [0mapps/training/src/models/mod.rs:18:9
@@ -749,6 +582,7 @@ COMMAND: cargo test --workspace --locked
 [1m[94m932[0m [1m[94m| [0m                [92mlet _ = [0mself.persist_settings();
     [1m[94m|[0m                 [92m+++++++[0m
 
+[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
 [1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/attention.rs:76:14
     [1m[94m|[0m
@@ -966,7 +800,6 @@ COMMAND: cargo test --workspace --locked
 [1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
-[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
 [1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&LayerNorm` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/attention.rs:151:24
     [1m[94m|[0m
@@ -1006,6 +839,28 @@ COMMAND: cargo test --workspace --locked
 [1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
+[1m[91merror[E0433][0m[1m: cannot find type `PrngAlgorithm` in this scope[0m
+    [1m[94m--> [0mapps/training/src/app.rs:2936:57
+     [1m[94m|[0m
+[1m[94m2936[0m [1m[94m|[0m         let _ = app.update(Message::SelectPrngAlgorithm(PrngAlgorithm::Pcg64Dxsm));
+     [1m[94m|[0m                                                         [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `PrngAlgorithm`[0m
+     [1m[94m|[0m
+[1m[96mhelp[0m: consider importing this enum through its public re-export
+     [1m[94m|[0m
+[1m[94m2920[0m [92m+ [0m    [92muse crate::engine::PrngAlgorithm;[0m
+     [1m[94m|[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `PrngAlgorithm` in this scope[0m
+    [1m[94m--> [0mapps/training/src/app.rs:2959:50
+     [1m[94m|[0m
+[1m[94m2959[0m [1m[94m|[0m         assert_eq!(reloaded.cfg.seeds.algorithm, PrngAlgorithm::Pcg64Dxsm);
+     [1m[94m|[0m                                                  [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `PrngAlgorithm`[0m
+     [1m[94m|[0m
+[1m[96mhelp[0m: consider importing this enum through its public re-export
+     [1m[94m|[0m
+[1m[94m2920[0m [92m+ [0m    [92muse crate::engine::PrngAlgorithm;[0m
+     [1m[94m|[0m
+
 [1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/block.rs:138:28
     [1m[94m|[0m
@@ -1044,6 +899,20 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
 [1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
+
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
+  [1m[94m|[0m
+[1m[94m9[0m [1m[94m|[0m pub use self::hf::*;
+  [1m[94m|[0m         [1m[33m^^^^^^^^^^^[0m
+  [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
+  [1m[94m|[0m
+[1m[94m9[0m [1m[94m|[0m pub use self::hf::*;
+  [1m[94m|[0m         [1m[92m^^^^^^^^^^^[0m
+  [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
+  [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
 [1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&candle_nn::Linear` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/block.rs:141:52
@@ -1116,38 +985,43 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
     [1m[94m= [0m[1mhelp[0m: the nightly-only, unstable trait `Try` is not implemented for `candle_core::Tensor`
 
-[1m[91merror[E0599][0m[1m: no associated function or constant named `Dense` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:129:45
+[1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:234:32
     [1m[94m|[0m
-[1m[94m129[0m [1m[94m|[0m                 Routing::Dense => BlockFfn::Dense(FeedForward::build(
-    [1m[94m|[0m                                             [1m[91m^^^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
+[1m[94m234[0m [1m[94m|[0m             Some(head) => head.forward(h_2d)?,
+    [1m[94m|[0m                                [1m[91m^^^^^^^[0m
     [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
     [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `Dense` not found for this struct[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no associated function or constant named `MoE` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:135:43
-    [1m[94m|[0m
-[1m[94m135[0m [1m[94m|[0m                 Routing::MoE => BlockFfn::MoE(SparseMoE::build(
-    [1m[94m|[0m                                           [1m[91m^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `MoE` not found for this struct[0m
-
-[1m[91merror[E0433][0m[1m: cannot find type `Linear` in this scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:235:21
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:235:81
     [1m[94m|[0m
 [1m[94m235[0m [1m[94m|[0m             None => Linear::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
-    [1m[94m|[0m                     [1m[91m^^^^^^[0m [1m[91muse of undeclared type `Linear`[0m
+    [1m[94m|[0m                                                                                 [1m[91m^^^^^^^[0m
     [1m[94m|[0m
-[1m[96mhelp[0m: there is an enum variant `crate::config::LrSchedule::Linear`; try using the variant's enum
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
     [1m[94m|[0m
-[1m[94m235[0m [91m- [0m            None => [91mLinear[0m::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
-[1m[94m235[0m [92m+ [0m            None => [92mcrate::config::LrSchedule[0m::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
 [1m[91merror[E0599][0m[1m: no method named `forward` found for struct `Embedding` in the current scope[0m
@@ -1277,28 +1151,6 @@ COMMAND: cargo test --workspace --locked
 [1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no associated function or constant named `Dense` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:312:27
-    [1m[94m|[0m
-[1m[94m312[0m [1m[94m|[0m                 BlockFfn::Dense(mlp) => mlp.forward(&ffn_in)?,
-    [1m[94m|[0m                           [1m[91m^^^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `Dense` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `MoE` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:313:27
-    [1m[94m|[0m
-[1m[94m313[0m [1m[94m|[0m                 BlockFfn::MoE(moe) => moe.forward(&ffn_in, None)?.0,
-    [1m[94m|[0m                           [1m[91m^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `MoE` not found for this struct[0m
-
 [1m[91merror[E0599][0m[1m: no method named `forward` found for struct `LayerNorm` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/mod.rs:317:59
     [1m[94m|[0m
@@ -1326,6 +1178,28 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
 [1m[94m320[0m [1m[94m|[0m                         ffn_out = pn.forward(&ffn_out)?;
     [1m[94m|[0m                                      [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:328:33
+    [1m[94m|[0m
+[1m[94m328[0m [1m[94m|[0m         let h = self.final_norm.forward(&h)?;
+    [1m[94m|[0m                                 [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `LayerNorm` here[0m
     [1m[94m|[0m
     [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
 [1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
@@ -1465,28 +1339,6 @@ COMMAND: cargo test --workspace --locked
 [1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no associated function or constant named `Dense` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:382:27
-    [1m[94m|[0m
-[1m[94m382[0m [1m[94m|[0m                 BlockFfn::Dense(mlp) => mlp.forward(&ffn_in)?,
-    [1m[94m|[0m                           [1m[91m^^^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `Dense` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `MoE` found for struct `block::BlockFfn` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/models/mod.rs:383:27
-    [1m[94m|[0m
-[1m[94m383[0m [1m[94m|[0m                 BlockFfn::MoE(moe) => {
-    [1m[94m|[0m                           [1m[91m^^^[0m [1m[91massociated function or constant not found in `block::BlockFfn`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/models/block.rs:152:1
-    [1m[94m|[0m
-[1m[94m152[0m [1m[94m|[0m pub(crate) struct BlockFfn {
-    [1m[94m|[0m [1m[94m--------------------------[0m [1m[94massociated function or constant `MoE` not found for this struct[0m
-
 [1m[91merror[E0599][0m[1m: no method named `forward` found for struct `LayerNorm` in the current scope[0m
    [1m[94m--> [0mapps/training/src/models/mod.rs:396:59
     [1m[94m|[0m
@@ -1514,6 +1366,28 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
 [1m[94m399[0m [1m[94m|[0m                         ffn_out = pn.forward(&ffn_out)?;
     [1m[94m|[0m                                      [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:406:33
+    [1m[94m|[0m
+[1m[94m406[0m [1m[94m|[0m         let h = self.final_norm.forward(&h)?;
+    [1m[94m|[0m                                 [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `LayerNorm` here[0m
     [1m[94m|[0m
     [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
 [1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
@@ -1554,33 +1428,14 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m [1m[96m^^^^^^^^^^^^^^[0m
     [1m[94m= [0m[1mnote[0m: in format strings you may be able to use `{:?}` (or `{:#?}` for pretty-print) instead
 
-[1m[91merror[0m[1m: cannot determine resolution for the import[0m
-   [1m[94m--> [0mapps/training/src/engine/mod.rs:128:9
-    [1m[94m|[0m
-[1m[94m128[0m [1m[94m|[0m     use crate::dataset::load_local_or_builtin;
-    [1m[94m|[0m         [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-
-[1m[33mwarning[0m[1m: unused imports: `ActivationKind`, `Backbone`, `DigitPolicy`, `EmbedScaleMode`, `InitDist`, `LrSchedule`, `Mechanism`, `Modality`, `ModelCategory`, `NormKind`, `NormPlacement`, `OptimizerKind`, `PosEncoding`, `PreTokenizeMode`, `PrecisionMode`, and `RopeScalingMode`[0m
-  [1m[94m--> [0mapps/training/src/app.rs:18:5
-   [1m[94m|[0m
-[1m[94m18[0m [1m[94m|[0m     ActivationKind, Backbone, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m                                              [1m[33m^^^^^^^^^^^[0m
-[1m[94m19[0m [1m[94m|[0m     EmbedScaleMode, InitDist, LrSchedule, Mechanism, Modality, ModelCategory, ModelSubcategory,
-   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^^^^^^[0m  [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m
-[1m[94m20[0m [1m[94m|[0m     NormKind, NormPlacement, OptimizerKind, PosEncoding, PreTokenizeMode, PrecisionMode, Preset,
-   [1m[94m|[0m     [1m[33m^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^[0m
-[1m[94m21[0m [1m[94m|[0m     ResidualScaleMode, RopeScalingMode, Routing, RunConfig, TokenizerKind, UiComplexity,
-   [1m[94m|[0m                        [1m[33m^^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
-
-[1mSome errors have detailed explanations: E0277, E0425, E0432, E0433, E0599.[0m
-[1mFor more information about an error, try `rustc --explain E0277`.[0m
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1m[33mwarning[0m: `archx-training` (lib) generated 21 warnings
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 56 previous errors; 21 warnings emitted
+[1mSome errors have detailed explanations: E0252, E0277, E0599.[0m
+[1mFor more information about an error, try `rustc --explain E0252`.[0m
+[1m[33mwarning[0m: `archx-training` (lib) generated 15 warnings
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 41 previous errors; 15 warnings emitted
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `archx-training` (lib test) generated 15 warnings (14 duplicates)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 57 previous errors; 15 warnings emitted
+[1mSome errors have detailed explanations: E0252, E0277, E0433, E0599.[0m
+[1m[33mwarning[0m: `archx-training` (lib test) generated 10 warnings (9 duplicates)
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 43 previous errors; 10 warnings emitted
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
