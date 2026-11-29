@@ -1118,12 +1118,15 @@ impl App {
             let mut scheduler = ProbeSchedule::new(&key_ids, &key_health, storage::now_secs());
             let started = std::time::Instant::now();
             for id in ids {
-                let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
-                let (key_id, wait_ms) = scheduler.next(elapsed);
-                if wait_ms > 0 {
+                let key_id = loop {
+                    let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+                    let (key_id, wait_ms) = scheduler.next(elapsed);
+                    if wait_ms == 0 { break key_id; }
                     sender.send(ProbeEvent::Waiting(wait_ms.saturating_add(999) / 1000)).await;
-                    tokio::time::sleep(Duration::from_millis(wait_ms)).await;
-                }
+                    // Bound each timer even if a persisted cooldown is corrupt or
+                    // far in the future. Re-check before sending; Stop can abort.
+                    tokio::time::sleep(Duration::from_millis(wait_ms.min(60_000))).await;
+                };
                 let key = if provider.needs_key() {
                     tokio::task::spawn_blocking(move || Vault::os().with_key(provider, key_id, |secret| Zeroizing::new(secret.to_owned())))
                         .await.unwrap_or(Err(VaultError::Unavailable)).map_err(|error| error.message().to_owned())
