@@ -215,7 +215,7 @@ mod tests {
             assert!(!lab.metrics.is_empty());
             // builtin priority must be exactly the four built-ins, each once
             let b = lab.builtin_priority;
-            let builtins: Vec<_> = b.iter().filter(|s| matches!(
+            let builtins: usize = b.iter().filter(|s| matches!(
                 **s,
                 crate::config::DatasetSource::BuiltinTinyDialogues
                     | crate::config::DatasetSource::BuiltinRustCode
@@ -223,7 +223,11 @@ mod tests {
                     | crate::config::DatasetSource::BuiltinClassicVerse
             )).count();
             assert_eq!(builtins, 4, "lab {:?} priority must be all built-ins", lab.id);
-            assert_eq!(b.len(), b.iter().collect::<std::collections::HashSet<_>>().len());
+            for i in 0..b.len() {
+                for j in (i + 1)..b.len() {
+                    assert_ne!(b[i], b[j], "duplicate corpus in {:?} priority", lab.id);
+                }
+            }
         }
     }
 
