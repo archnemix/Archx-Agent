@@ -19,8 +19,8 @@ Status: in progress. Items remain open until implemented and verified, including
 
 ## Known limitations while this work is in progress
 
-- The current chat request builder silently limits context to the latest 12 completed turns. Per-model limits, approval for summary requests, and summary-based compaction are **not implemented**. Original transcripts remain stored; do not treat older turns as sent.
-- Runtime cache stage transitions have an implementation under test. Debug journal and key-health rows are deliberately non-interactive until they can be unloaded safely.
+- The current chat request builder limits context to the latest 12 completed turns; the chat footer discloses this limit. Per-model limits, approval for summary requests, and summary-based compaction are **not implemented**. Original transcripts remain stored; do not treat older turns as sent.
+- Runtime stage transitions have automated coverage. Catalog, debug-journal and key-health rows are deliberately non-interactive until they can be unloaded safely.
 - RSS review measures the process on Linux and checks a synthetic cache is emptied; allocator retention means process RSS may not fall immediately when a cache is dropped.
-- The community free-tier list is informational and may be stale. It does not enforce account RPM or TPM limits.
+- Model probes have local 12-second per-key and 2-second global spacing within one run and honor known key cooldowns. Other runs, chat requests, processes, provider account-level quotas and TPM are not coordinated; this is not a provider-limit guarantee. The community free-tier list is informational and may be stale.
 - A green check on one commit or a previous Windows EXE does not validate later changes. Rebuild after all requested work is finished.
