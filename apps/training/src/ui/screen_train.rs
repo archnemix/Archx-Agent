@@ -356,67 +356,67 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
         space().height(0).into()
     };
 
-    column![
-        banner_notice(app),
-        // Live neural activity — off by default, one-click reveal.
-        let neural_on = app.telemetry_mode != crate::telemetry::TelemetryMode::Off;
-        let neural_strip: Element<'a, Message> = if neural_on {
-            match &app.latest_neural {
-                Some(snap) => column![
-                    row![
-                        text(format!(
-                            "Neural activity · layer {} · step {}",
-                            snap.inspected_layer, snap.step
-                        ))
-                        .size(12.5)
-                        .color(style::GREY),
-                        space().width(Fill),
-                        text(snap.inspected_matrix_name.clone())
+    // Live neural activity — off by default, one-click reveal.
+    let neural_on = app.telemetry_mode != crate::telemetry::TelemetryMode::Off;
+    let neural_strip: Element<'a, Message> = if neural_on {
+        match &app.latest_neural {
+            Some(snap) => column![
+                row![
+                    text(format!(
+                        "Neural activity · layer {} · step {}",
+                        snap.inspected_layer, snap.step
+                    ))
+                    .size(12.5)
+                    .color(style::GREY),
+                    space().width(Fill),
+                    text(snap.inspected_matrix_name.clone())
+                        .size(11)
+                        .color(style::MUTED_2),
+                ]
+                .spacing(8),
+                row![
+                    column![
+                        text("Weights 16×16").size(11).color(style::MUTED_2),
+                        svg(heatmap_16x16_svg(&snap.weight_tile, false)),
+                        text(format!("peak {:.3}", snap.weight_peak))
                             .size(11)
                             .color(style::MUTED_2),
                     ]
-                    .spacing(8),
-                    row![
-                        column![
-                            text("Weights 16×16").size(11).color(style::MUTED_2),
-                            svg(heatmap_16x16_svg(&snap.weight_tile, false)),
-                            text(format!("peak {:.3}", snap.weight_peak))
-                                .size(11)
-                                .color(style::MUTED_2),
-                        ]
-                        .spacing(4),
-                        space().width(14),
-                        column![
-                            text("Gradients 16×16").size(11).color(style::MUTED_2),
-                            svg(heatmap_16x16_svg(&snap.grad_tile, false)),
-                            text(format!("peak {:.3}", snap.grad_peak))
-                                .size(11)
-                                .color(style::MUTED_2),
-                        ]
-                        .spacing(4),
-                        space().width(14),
-                        column![
-                            text("Expert load").size(11).color(style::MUTED_2),
-                            svg(moe_load_svg(&snap.expert_load_pct)),
-                        ]
-                        .spacing(4),
+                    .spacing(4),
+                    space().width(14),
+                    column![
+                        text("Gradients 16×16").size(11).color(style::MUTED_2),
+                        svg(heatmap_16x16_svg(&snap.grad_tile, false)),
+                        text(format!("peak {:.3}", snap.grad_peak))
+                            .size(11)
+                            .color(style::MUTED_2),
                     ]
-                    .spacing(8),
+                    .spacing(4),
+                    space().width(14),
+                    column![
+                        text("Expert load").size(11).color(style::MUTED_2),
+                        svg(moe_load_svg(&snap.expert_load_pct)),
+                    ]
+                    .spacing(4),
                 ]
-                .spacing(8)
+                .spacing(8),
+            ]
+            .spacing(8)
+            .into(),
+            None => text("Capturing neural activity…")
+                .size(12)
+                .color(style::GREY)
                 .into(),
-                None => text("Capturing neural activity…")
-                    .size(12)
-                    .color(style::GREY)
-                    .into(),
-            }
-        } else {
-            space().height(0).into()
-        };
+        }
+    } else {
+        space().height(0).into()
+    };
 
+    column![
+        banner_notice(app),
         space().height(16),
         row![
-            column![
+                    column![
                 text(app.cfg.name.clone())
                     .size(22)
                     .font(style::STRONG)
