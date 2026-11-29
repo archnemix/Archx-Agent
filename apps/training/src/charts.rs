@@ -76,7 +76,7 @@ pub fn loss_chart_svg(points: &[StepPoint], log_scale: bool) -> svg::Handle {
         );
     }
 
-    // Validation loss polyline + markers (#22c55e)
+    // Validation loss polyline + markers (monochrome silver #8a8a8a)
     let mut val_pts = String::new();
     let mut val_dots = String::new();
     for p in points {
@@ -86,7 +86,7 @@ pub fn loss_chart_svg(points: &[StepPoint], log_scale: bool) -> svg::Handle {
                 let _ = write!(val_pts, "{x:.1},{y:.1} ");
                 let _ = writeln!(
                     val_dots,
-                    r##"<circle cx="{x:.1}" cy="{y:.1}" r="3.0" fill="#22c55e"/>"##
+                    r##"<circle cx="{x:.1}" cy="{y:.1}" r="2.8" fill="#8a8a8a"/>"##
                 );
             }
         }
@@ -94,7 +94,7 @@ pub fn loss_chart_svg(points: &[StepPoint], log_scale: bool) -> svg::Handle {
     if !val_pts.is_empty() {
         let _ = writeln!(
             out,
-            r##"<polyline fill="none" stroke="#22c55e" stroke-width="1.8" points="{val_pts}"/>"##
+            r##"<polyline fill="none" stroke="#8a8a8a" stroke-width="1.6" stroke-dasharray="5,4" points="{val_pts}"/>"##
         );
         out.push_str(&val_dots);
     }
@@ -137,11 +137,11 @@ pub fn lr_grad_chart_svg(points: &[StepPoint]) -> svg::Handle {
         }
         let _ = writeln!(
             out,
-            r##"<polyline fill="none" stroke="#8a8a8a" stroke-width="1.5" points="{grad_pts}"/>"##
+            r##"<polyline fill="none" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="4,4" points="{grad_pts}"/>"##
         );
         let _ = writeln!(
             out,
-            r##"<polyline fill="none" stroke="#eab308" stroke-width="1.8" points="{lr_pts}"/>"##
+            r##"<polyline fill="none" stroke="#f4f4f4" stroke-width="1.8" points="{lr_pts}"/>"##
         );
     }
 

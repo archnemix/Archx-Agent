@@ -47,17 +47,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         row![
             button(
                 row![
-                    container(
-                        text(preset_short.chars().next().unwrap_or('M').to_string())
-                            .size(10.5)
-                            .font(style::STRONG)
-                            .color(style::WHITE)
-                    )
-                    .width(20)
-                    .height(20)
-                    .center_x(Fill)
-                    .center_y(Fill)
-                    .style(style::card),
+                    icon(Glyph::Monitor, 14, style::GREY),
                     text(topbar_label).size(13).font(style::LABEL).color(style::WHITE),
                     text("▾").size(11).color(style::GREY),
                 ]

@@ -107,6 +107,7 @@ jobs:
             ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-clean-ui.log 2>&1
 
           for spec in \
+            "win-clean-02-train-chart:pipeline:train:normal" \
             "win-clean-03-setup-model-size:pipeline:architecture:normal" \
             "win-clean-04-setup-hardware:pipeline:hardware:normal" \
             "win-clean-06-playground:playground:train:normal"; do

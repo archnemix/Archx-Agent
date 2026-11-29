@@ -126,7 +126,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
 
     let send_or_stop: Element<'_, Message> = if app.generating {
-        button(container(icon(Glyph::Stop, 14, style::BLACK)).center_x(Fill).center_y(Fill))
+        button(container(icon(Glyph::Stop, 14, style::BLACK)).center_x(34).center_y(34))
             .width(34)
             .height(34)
             .padding(0)
@@ -134,7 +134,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .style(style::chat_send)
             .into()
     } else {
-        button(container(icon(Glyph::Send, 14, style::BLACK)).center_x(Fill).center_y(Fill))
+        button(container(icon(Glyph::Send, 14, style::BLACK)).center_x(34).center_y(34))
             .width(34)
             .height(34)
             .padding(0)
@@ -260,8 +260,8 @@ fn turn_block<'a>(
             )
             .width(26)
             .height(26)
-            .center_x(Fill)
-            .center_y(Fill)
+            .center_x(26)
+            .center_y(26)
             .style(|_| container::Style::default()
                 .background(style::ACCENT)
                 .border(iced::Border {

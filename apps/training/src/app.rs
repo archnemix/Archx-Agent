@@ -678,8 +678,12 @@ impl App {
             self.advanced_open = matches!(lower.as_str(), "advanced" | "expert");
         }
         self.enter_surface(surface);
-        if let Ok(stage_override) = std::env::var("ARCHX_TRAINING_STAGE") {
-            self.enter_surface(stage_override.trim());
+        if surface.trim().is_empty() || surface.trim().eq_ignore_ascii_case("pipeline") {
+            if let Ok(stage_override) = std::env::var("ARCHX_TRAINING_STAGE") {
+                if !stage_override.trim().is_empty() {
+                    self.enter_surface(stage_override.trim());
+                }
+            }
         }
         self.optimization_plan = OptimizationPlan::compile(&self.hardware, &self.cfg);
         self.compute_benchmark = Some(ComputeBenchmarkReport {
