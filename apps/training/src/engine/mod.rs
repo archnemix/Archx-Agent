@@ -11,6 +11,7 @@ use crate::tokenization::LabTokenizer;
 
 pub mod checkpoint;
 pub mod inference;
+pub mod report;
 pub mod optim;
 pub mod repro;
 pub mod rng;

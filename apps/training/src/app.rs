@@ -2611,17 +2611,67 @@ impl App {
                     final_step,
                     best_loss,
                     stopped_early,
-                    ..
+                    run_dir,
                 } => {
                     self.refresh_checkpoint_flags();
                     self.persist_runs();
-                    let label = if stopped_early { "Stopped" } else { "Completed" };
-                    let msg = format!(
-                        "{label} at step {final_step} · best loss {:.4}. Provenance & checkpoints archived; open Playground to chat.",
-                        best_loss
+                    let hardware_line = {
+                        let gpu = self
+                            .hardware
+                            .gpus
+                            .first()
+                            .map(|g| g.name.clone())
+                            .unwrap_or_else(|| "CPU only".to_owned());
+                        format!(
+                            "{} · {} threads · {} GB RAM · {}",
+                            self.hardware.cpu.brand,
+                            self.hardware.cpu.recommended_threads,
+                            self.hardware.memory.total_ram_mb / 1024,
+                            gpu
+                        )
+                    };
+                    let dataset_label = self
+                        .dataset
+                        .as_ref()
+                        .map(|d| d.source_label.clone())
+                        .unwrap_or_else(|| "—".to_owned());
+                    let dataset_sha = self
+                        .dataset
+                        .as_ref()
+                        .map(|d| d.bundle_sha256.clone())
+                        .unwrap_or_default();
+                    let report = crate::engine::report::build_report(
+                        &self.cfg,
+                        &dataset_label,
+                        &dataset_sha,
+                        self.corpus_train_tokens,
+                        &hardware_line,
+                        &self.history,
+                        Some(best_loss),
+                        stopped_early,
                     );
-                    self.log_event("train-done", &msg);
-                    self.banner = Some((true, msg));
+                    let label = if stopped_early { "Stopped" } else { "Completed" };
+                    match crate::engine::report::save_report(&run_dir, &report) {
+                        Ok((_, md)) => {
+                            let msg = format!(
+                                "{label} at step {final_step} · best loss {:.4}. Report saved ({}); open Playground to chat.",
+                                best_loss,
+                                md.file_name()
+                                    .map(|f| f.to_string_lossy().into_owned())
+                                    .unwrap_or_else(|| "report.md".to_owned())
+                            );
+                            self.log_event("report", md.display().to_string_lossy().into_owned());
+                            self.banner = Some((true, msg));
+                        }
+                        Err(e) => {
+                            let msg = format!(
+                                "{label} at step {final_step} · best loss {:.4}. Report save failed: {e}",
+                                best_loss
+                            );
+                            self.log_event("report-error", &e);
+                            self.banner = Some((false, msg));
+                        }
+                    }
                 }
             },
             Message::TrainDone(res) => {
