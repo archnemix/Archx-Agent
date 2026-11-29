@@ -51,20 +51,14 @@ pub fn node_message(stage: Stage) -> Message {
 }
 
 /// One node: `NN Name` with a status dot, plus the block reason when blocked.
-// The node's content is fully owned (reasons are cloned, names are 'static),
-// so the element does not borrow the pipeline state.
+/// Takes precomputed status/reason so the element is fully 'static.
 fn node(
-    state: &PipelineState,
-    running: Option<Stage>,
+    status: NodeStatus,
+    reason: Option<String>,
     stage: Stage,
     index: u8,
 ) -> Element<'static, Message> {
-    let status = node_status(state, stage, running);
     let blocked = status == NodeStatus::Blocked;
-    let reason = state
-        .state_of(stage)
-        .clone()
-        .ok_block_reason();
 
     let name_color = match status {
         NodeStatus::Done => style::OK,
@@ -138,23 +132,30 @@ fn node_style(hovered: bool, blocked: bool) -> button::Style {
 }
 
 /// The full ribbon: six nodes, chevron separators, and the run label with its
-/// step cursor pinned at the right edge.
-pub fn ribbon<'a>(
+/// step cursor pinned at the right edge. All inputs are taken by value so the
+/// returned element is 'static.
+pub fn ribbon(
     state: PipelineState,
     running: Option<Stage>,
-    run_label: &'a str,
+    run_label: String,
     step_cursor: Option<usize>,
-) -> Element<'a, Message> {
+) -> Element<'static, Message> {
     let mut nodes = row![].spacing(2);
     for (i, stage) in Stage::ORDER.iter().enumerate() {
         if i > 0 {
             nodes = nodes.push(text("▸").size(11).color(style::MUTED_2));
         }
-        // node_status already reads state.focus for the Active status.
-        nodes = nodes.push(node(&state, running, *stage, (i + 1) as u8));
+        // node_status reads state.focus for the Active status.
+        let status = node_status(&state, *stage, running);
+        let reason = state.state_of(*stage).clone().ok_block_reason();
+        nodes = nodes.push(node(status, reason, *stage, (i + 1) as u8));
     }
 
-    let label = if run_label.is_empty() { "no active run" } else { run_label };
+    let label = if run_label.is_empty() {
+        "no active run".to_owned()
+    } else {
+        run_label
+    };
     let right = match step_cursor {
         Some(step) => row![
             text(label).size(12).color(style::GREY),
