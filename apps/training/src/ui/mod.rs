@@ -1,3 +1,11 @@
-//! Purpose: The Iced UI layer: SVG chart generators today; the redesigned shell, pipeline canvas and one-file-per-screen layout land in R1.
+//! Purpose: The Iced UI layer: shared chrome (rail, topbar, cards, rows) plus one file per screen (setup, train, monitor, playground, docs); the R1 redesign re-lands these under pipeline/lab screens.
 
 pub mod charts;
+pub mod chrome;
+pub mod screen_docs;
+pub mod screen_monitor;
+pub mod screen_playground;
+pub mod screen_setup;
+pub mod screen_train;
+
+pub use self::chrome::*;

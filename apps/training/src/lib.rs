@@ -6,16 +6,13 @@ pub mod config;
 pub mod data;
 pub mod engine;
 pub mod home;
+pub mod labs;
+pub mod message;
 pub mod models;
+pub mod pipeline;
 pub mod telemetry;
 pub mod tokenization;
 pub mod ui;
-pub mod view_docs;
-pub mod view_monitor;
-pub mod view_playground;
-pub mod view_setup;
-pub mod view_train;
-pub mod views;
 
 // Compatibility aliases: every pre-refactor `crate::<old>::Item` path keeps
 // resolving through these (removed when the R1 UI re-lands its imports).
@@ -28,6 +25,7 @@ pub use engine as trainer;
 pub use engine::rng;
 pub use tokenization as tokenizer;
 pub use ui::charts;
+pub use ui::chrome as views;
 
 pub use app::{App, Message};
 

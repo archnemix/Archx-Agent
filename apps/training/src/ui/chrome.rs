@@ -733,11 +733,11 @@ pub fn left_rail(app: &App) -> Element<'_, Message> {
 /// Root workspace router (`208px` quiet sidebar + `1px` hairline + `#000000` canvas).
 pub fn root_view(app: &App) -> Element<'_, Message> {
     let content: Element<'_, Message> = match app.surface {
-        Surface::Pipeline if app.stage == PipelineStage::Train => crate::view_train::view(app),
-        Surface::Pipeline | Surface::Settings => crate::view_setup::view(app),
-        Surface::Playground => crate::view_playground::view(app),
-        Surface::NeuralLive | Surface::Journal => crate::view_monitor::view(app),
-        Surface::Docs => crate::view_docs::view(app),
+        Surface::Pipeline if app.stage == PipelineStage::Train => crate::ui::screen_train::view(app),
+        Surface::Pipeline | Surface::Settings => crate::ui::screen_setup::view(app),
+        Surface::Playground => crate::ui::screen_playground::view(app),
+        Surface::NeuralLive | Surface::Journal => crate::ui::screen_monitor::view(app),
+        Surface::Docs => crate::ui::screen_docs::view(app),
     };
 
     row![
