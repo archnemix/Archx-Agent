@@ -92,6 +92,23 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
+[1m[91merror[E0106][0m[1m: missing lifetime specifier[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:108:73
+    [1m[94m|[0m
+[1m[94m108[0m [1m[94m|[0m fn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<'_, Message> {
+    [1m[94m|[0m                                                                         [1m[91m^^[0m [1m[91mexpected named lifetime parameter[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: this function's return type contains a borrowed value, but there is no value for it to be borrowed from
+[1m[96mhelp[0m: consider using the `'static` lifetime, but this is uncommon unless you're returning a borrowed value from a `const` or a `static`, or if you will only have owned values
+    [1m[94m|[0m
+[1m[94m108[0m [91m- [0mfn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<[91m'_[0m, Message> {
+[1m[94m108[0m [92m+ [0mfn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<[92m'static[0m, Message> {
+    [1m[94m|[0m
+[1m[96mhelp[0m: instead, you are more likely to want to change the argument to be borrowed
+    [1m[94m|[0m
+[1m[94m108[0m [1m[94m| [0mfn placeholder_step(step: [92m&[0mcrate::pipeline::stages::DataStep) -> Element<'_, Message> {
+    [1m[94m|[0m                           [92m+[0m
+
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
     [1m[94m|[0m
@@ -417,28 +434,133 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m                 [92m+++++++[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-   [1m[94m--> [0mapps/training/src/labs/mod.rs:214:36
+[1m[91merror[E0599][0m[1m: no method named `border_bottom` found for struct `Container<'a, Message, Theme, Renderer>` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/ui/chrome.rs:758:18
     [1m[94m|[0m
-[1m[94m214[0m [1m[94m|[0m               let builtins: Vec<_> = b.iter().filter(|s| matches!(
+[1m[94m755[0m [1m[94m|[0m             container(ribbon)
+[1m[94m756[0m [1m[94m|[0m                 .width(Fill)
+[1m[94m757[0m [1m[94m|[0m                 .padding([0, 0])
+[1m[94m758[0m [1m[94m|[0m                 .border_bottom(1)
+    [1m[94m|[0m                  [1m[91m^^^^^^^^^^^^^[0m [1m[91mmethod not found in `Container<'_, message::Message>`[0m
+
+[1m[91merror[E0599][0m[1m: no method named `align_items` found for struct `iced::widget::Row<'a, Message, Theme, Renderer>` in the current scope[0m
+  [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:94:10
+   [1m[94m|[0m
+[1m[94m82[0m [1m[94m|[0m         row![
+[1m[94m83[0m [1m[94m|[0m             text(format!("{index:02}"))
+[1m[94m84[0m [1m[94m|[0m                 .size(11)
+[1m[94m85[0m [1m[94m|[0m                 .color(style::MUTED_2),
+[1m[94m86[0m [1m[94m|[0m             text(stage.name())
+[1m[94m87[0m [1m[94m|[0m                 .size(13)
+[1m[94m88[0m [1m[94m|[0m                 .color(name_color),
+[1m[94m89[0m [1m[94m|[0m             text("●")
+[1m[94m90[0m [1m[94m|[0m                 .size(9)
+[1m[94m91[0m [1m[94m|[0m                 .color(dot),
+[1m[94m92[0m [1m[94m|[0m         ]
+[1m[94m93[0m [1m[94m|[0m         .spacing(7)
+[1m[94m94[0m [1m[94m|[0m         .align_items(iced::Alignment::Center),
+   [1m[94m|[0m          [1m[91m^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: there is a method `align_y` with a similar name
+   [1m[94m|[0m
+[1m[94m94[0m [91m- [0m        .[91malign_items[0m(iced::Alignment::Center),
+[1m[94m94[0m [92m+ [0m        .[92malign_y[0m(iced::Alignment::Center),
+   [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `align_items` found for struct `iced::widget::Row<'a, Message, Theme, Renderer>` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:169:10
+    [1m[94m|[0m
+[1m[94m168[0m [1m[94m|[0m     row![container(nodes).width(Length::Fill), right]
+[1m[94m169[0m [1m[94m|[0m         .align_items(iced::Alignment::Center)
+    [1m[94m|[0m          [1m[91m^^^^^^^^^^^[0m
+    [1m[94m|[0m
+[1m[96mhelp[0m: there is a method `align_y` with a similar name
+    [1m[94m|[0m
+[1m[94m169[0m [91m- [0m        .[91malign_items[0m(iced::Alignment::Center)
+[1m[94m169[0m [92m+ [0m        .[92malign_y[0m(iced::Alignment::Center)
+    [1m[94m|[0m
+
+[1m[91merror[E0308][0m[1m: `match` arms have incompatible types[0m
+  [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:61:26
+   [1m[94m|[0m
+[1m[94m58[0m [1m[94m|[0m       let section: Element<'_, Message> = match tab {
+   [1m[94m|[0m [1m[94m _________________________________________-[0m
+[1m[94m59[0m [1m[94m|[0m [1m[94m|[0m         Tab::Data => data_studio_view(app),
+   [1m[94m|[0m [1m[94m|[0m                      [1m[94m---------------------[0m [1m[94mthis is found to be of type `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`[0m
+[1m[94m60[0m [1m[94m|[0m [1m[94m|[0m         Tab::Model => model_tab(app),
+   [1m[94m|[0m [1m[94m|[0m                       [1m[94m--------------[0m [1m[94mthis is found to be of type `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`[0m
+[1m[94m61[0m [1m[94m|[0m [1m[94m|[0m         Tab::Hardware => column![hardware_tab(app), space().height(16), seeds_tab(app)].spacing(16),
+   [1m[94m|[0m [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Column<'_, Message>`[0m
+[1m[94m...[0m  [1m[94m|[0m
+[1m[94m65[0m [1m[94m|[0m [1m[94m|[0m         Tab::Vault => vault_tab(app),
+[1m[94m66[0m [1m[94m|[0m [1m[94m|[0m     };
+   [1m[94m|[0m [1m[94m|_____-[0m [1m[94m`match` arms have incompatible types[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
+              found struct `[1m[35miced::widget::Column<'_, message::Message>[0m`
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Column<'_, message::Message>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+   [1m[94m|[0m
+[1m[94m61[0m [1m[94m| [0m        Tab::Hardware => column![hardware_tab(app), space().height(16), seeds_tab(app)].spacing(16)[92m.into()[0m,
+   [1m[94m|[0m                                                                                                    [92m+++++++[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:96:5
+    [1m[94m|[0m
+[1m[94m 82[0m [1m[94m|[0m   fn data_studio_view(app: &App) -> Element<'_, Message> {
+    [1m[94m|[0m                                     [1m[94m--------------------[0m [1m[94mexpected `Element<'_, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
+[1m[94m...[0m
+[1m[94m 96[0m [1m[94m|[0m [1m[91m/[0m     column![
+[1m[94m 97[0m [1m[94m|[0m [1m[91m|[0m         container(bar)
+[1m[94m 98[0m [1m[94m|[0m [1m[91m|[0m             .width(Fill)
+[1m[94m 99[0m [1m[94m|[0m [1m[91m|[0m             .center_x(Fill)
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m103[0m [1m[94m|[0m [1m[91m|[0m     .spacing(0)
+    [1m[94m|[0m [1m[91m|_______________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Column<'_, Message>`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
+               found struct `[1m[35miced::widget::Column<'_, message::Message>[0m`
+    [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/b929c12b3036d4ab/out/archx_training-b929c12b3036d4ab.long-type-15360555078919925794.txt'
+    [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Column<'_, message::Message>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+    [1m[94m|[0m
+[1m[94m103[0m [1m[94m| [0m    .spacing(0)[92m.into()[0m
+    [1m[94m|[0m                [92m+++++++[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:111:9
+    [1m[94m|[0m
+[1m[94m111[0m [1m[94m|[0m [1m[91m/[0m [1m[94m...[0m   text(
+[1m[94m112[0m [1m[94m|[0m [1m[91m|[0m [1m[94m...[0m       "This step lands in the next increment — weighted mix, dedup, splits, the combined sample preview, and the packed-bundl[1m[94m...[0m
+[1m[94m113[0m [1m[94m|[0m [1m[91m|[0m [1m[94m...[0m   )
+[1m[94m114[0m [1m[94m|[0m [1m[91m|[0m [1m[94m...[0m   .size(13)
+[1m[94m115[0m [1m[94m|[0m [1m[91m|[0m [1m[94m...[0m   .color(style::GREY),
+    [1m[94m|[0m [1m[91m|_________________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Text<'_, _, _>`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: expected struct `iced_core::[1m[35melement::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
+               found struct `iced_core::[1m[35mwidget::text::Text<'_, _, _>[0m`
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/labs/mod.rs:218:36
+    [1m[94m|[0m
+[1m[94m218[0m [1m[94m|[0m               let builtins: Vec<_> = b.iter().filter(|s| matches!(
     [1m[94m|[0m [1m[91m ___________________________[0m[1m[94m------[0m[1m[91m___^[0m
     [1m[94m|[0m [1m[91m|[0m                           [1m[94m|[0m
     [1m[94m|[0m [1m[91m|[0m                           [1m[94mexpected due to this[0m
-[1m[94m215[0m [1m[94m|[0m [1m[91m|[0m                 **s,
-[1m[94m216[0m [1m[94m|[0m [1m[91m|[0m                 crate::config::DatasetSource::BuiltinTinyDialogues
-[1m[94m217[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinRustCode
-[1m[94m218[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinLogicQa
-[1m[94m219[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinClassicVerse
-[1m[94m220[0m [1m[94m|[0m [1m[91m|[0m             )).count();
+[1m[94m219[0m [1m[94m|[0m [1m[91m|[0m                 **s,
+[1m[94m220[0m [1m[94m|[0m [1m[91m|[0m                 crate::config::DatasetSource::BuiltinTinyDialogues
+[1m[94m221[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinRustCode
+[1m[94m222[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinLogicQa
+[1m[94m223[0m [1m[94m|[0m [1m[91m|[0m                     | crate::config::DatasetSource::BuiltinClassicVerse
+[1m[94m224[0m [1m[94m|[0m [1m[91m|[0m             )).count();
     [1m[94m|[0m [1m[91m|______________________^[0m [1m[91mexpected `Vec<_>`, found `usize`[0m
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: expected struct `[1m[35mVec<_>[0m`
                  found type `[1m[35musize[0m`
 
 [1m[91merror[E0277][0m[1m: can't compare `Vec<_>` with `{integer}`[0m
-   [1m[94m--> [0mapps/training/src/labs/mod.rs:221:13
+   [1m[94m--> [0mapps/training/src/labs/mod.rs:225:13
     [1m[94m|[0m
-[1m[94m221[0m [1m[94m|[0m             assert_eq!(builtins, 4, "lab {:?} priority must be all built-ins", lab.id);
+[1m[94m225[0m [1m[94m|[0m             assert_eq!(builtins, 4, "lab {:?} priority must be all built-ins", lab.id);
     [1m[94m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mno implementation for `Vec<_> == {integer}`[0m
     [1m[94m|[0m
     [1m[94m= [0m[1mhelp[0m: the trait `PartialEq<{integer}>` is not implemented for `Vec<_>`
@@ -454,9 +576,9 @@ COMMAND: cargo test --workspace --locked
             and 6 others
 
 [1m[91merror[E0277][0m[1m: the trait bound `dataset::DatasetSource: Hash` is not satisfied[0m
-   [1m[94m--> [0mapps/training/src/labs/mod.rs:222:52
+   [1m[94m--> [0mapps/training/src/labs/mod.rs:226:52
     [1m[94m|[0m
-[1m[94m222[0m [1m[94m|[0m             assert_eq!(b.len(), b.iter().collect::<std::collections::HashSet<_>>().len());
+[1m[94m226[0m [1m[94m|[0m             assert_eq!(b.len(), b.iter().collect::<std::collections::HashSet<_>>().len());
     [1m[94m|[0m                                          [1m[94m-------[0m   [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mthe trait `Hash` is not implemented for `dataset::DatasetSource`[0m
     [1m[94m|[0m                                          [1m[94m|[0m
     [1m[94m|[0m                                          [1m[94mrequired by a bound introduced by this call[0m
@@ -478,23 +600,34 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1m[33mwarning[0m[1m: type `NativeRuntime` is more private than the item `tokenization::engine::RuntimeTokenizer::Native::0`[0m
-  [1m[94m--> [0mapps/training/src/tokenization/engine.rs:81:12
-   [1m[94m|[0m
-[1m[94m81[0m [1m[94m|[0m     Native(NativeRuntime),
-   [1m[94m|[0m            [1m[33m^^^^^^^^^^^^^[0m [1m[33mfield `tokenization::engine::RuntimeTokenizer::Native::0` is reachable at visibility `pub(crate)`[0m
-   [1m[94m|[0m
-[1m[92mnote[0m: but type `NativeRuntime` is only usable at visibility `pub(self)`
-  [1m[94m--> [0mapps/training/src/tokenization/engine.rs:86:1
-   [1m[94m|[0m
-[1m[94m86[0m [1m[94m|[0m struct NativeRuntime {
-   [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^[0m
-   [1m[94m= [0m[1mnote[0m: `#[warn(private_interfaces)]` on by default
-
-[1mSome errors have detailed explanations: E0277, E0308.[0m
-[1mFor more information about an error, try `rustc --explain E0277`.[0m
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 3 previous errors
+[1mSome errors have detailed explanations: E0106, E0308, E0599.[0m
+[1mFor more information about an error, try `rustc --explain E0106`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 7 previous errors
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:96:5
+    [1m[94m|[0m
+[1m[94m 82[0m [1m[94m|[0m   fn data_studio_view(app: &App) -> Element<'_, Message> {
+    [1m[94m|[0m                                     [1m[94m--------------------[0m [1m[94mexpected `Element<'_, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
+[1m[94m...[0m
+[1m[94m 96[0m [1m[94m|[0m [1m[91m/[0m     column![
+[1m[94m 97[0m [1m[94m|[0m [1m[91m|[0m         container(bar)
+[1m[94m 98[0m [1m[94m|[0m [1m[91m|[0m             .width(Fill)
+[1m[94m 99[0m [1m[94m|[0m [1m[91m|[0m             .center_x(Fill)
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m103[0m [1m[94m|[0m [1m[91m|[0m     .spacing(0)
+    [1m[94m|[0m [1m[91m|_______________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Column<'_, Message>`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
+               found struct `[1m[35miced::widget::Column<'_, message::Message>[0m`
+    [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/d5780f82a22f4ae8/out/archx_training-d5780f82a22f4ae8.long-type-1420108920542917494.txt'
+    [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Column<'_, message::Message>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+    [1m[94m|[0m
+[1m[94m103[0m [1m[94m| [0m    .spacing(0)[92m.into()[0m
+    [1m[94m|[0m                [92m+++++++[0m
+
+[1mSome errors have detailed explanations: E0106, E0277, E0308, E0599.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 10 previous errors
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
-[1m[33mwarning[0m: `archx-training` (lib) generated 1 warning
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
