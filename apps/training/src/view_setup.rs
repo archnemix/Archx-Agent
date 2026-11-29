@@ -1,7 +1,7 @@
-//! Purpose: Renders the `Archx Agent`-style two-column `Setup` surface (`200px` category rail + `max_width(880)` centered cards on `#000000` black, with closed dropdown pickers and quiet progressive disclosure for advanced research settings).
+//! Purpose: Apple macOS `FormStyle.grouped` Setup surface — centered segmented tabs, single-line right-aligned form rows, zero redundant prose, and progressive `Advanced` disclosure.
 
 use iced::widget::{button, column, container, row, scrollable, space, text, text_input};
-use iced::{Center, Element, Fill, FillPortion};
+use iced::{Center, Element, Fill};
 use zeroize::Zeroizing;
 
 use archx_shared::{storage, style};
@@ -18,501 +18,289 @@ use crate::config::{
 };
 use crate::hardware::ReferenceHardwarePreset;
 use crate::rng::PrngAlgorithm;
-use crate::tokenizer::tokenizer_guide;
 use crate::views::{
-    banner_notice, card_eyebrow, card_panel, dropdown_picker, hairline, inline_stepper, switch_row,
+    banner_notice, disclosure_row, group_footer, group_title, grouped_card, metric_strip,
+    picker_row, pill_choice_row, segmented_bar, stat_row, stepper_row, surface_card, toggle_row,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum SetupTab {
+enum Tab {
     Data,
     Vocab,
-    ModelSize,
+    Model,
     Hardware,
-    Repro,
-    Storage,
+    Seeds,
+    Vault,
 }
 
-impl SetupTab {
-    const ALL: [Self; 6] = [
-        Self::Data,
-        Self::Vocab,
-        Self::ModelSize,
-        Self::Hardware,
-        Self::Repro,
-        Self::Storage,
-    ];
-
+impl Tab {
     fn from_app(app: &App) -> Self {
         if app.surface == Surface::Settings {
-            return Self::Storage;
+            return Self::Vault;
         }
         match app.stage {
             PipelineStage::Data => Self::Data,
             PipelineStage::Tokenizer => Self::Vocab,
-            PipelineStage::Architecture | PipelineStage::Train => Self::ModelSize,
+            PipelineStage::Architecture | PipelineStage::Train => Self::Model,
             PipelineStage::Hardware => Self::Hardware,
-            PipelineStage::Repro => Self::Repro,
-        }
-    }
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Data => "Data",
-            Self::Vocab => "Vocabulary",
-            Self::ModelSize => "Model & size",
-            Self::Hardware => "Hardware",
-            Self::Repro => "Reproducibility",
-            Self::Storage => "Storage & vault",
-        }
-    }
-
-    fn message(self) -> Message {
-        match self {
-            Self::Data => Message::SelectStage(PipelineStage::Data),
-            Self::Vocab => Message::SelectStage(PipelineStage::Tokenizer),
-            Self::ModelSize => Message::SelectStage(PipelineStage::Architecture),
-            Self::Hardware => Message::SelectStage(PipelineStage::Hardware),
-            Self::Repro => Message::SelectStage(PipelineStage::Repro),
-            Self::Storage => Message::OpenSurface(Surface::Settings),
+            PipelineStage::Repro => Self::Seeds,
         }
     }
 }
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let tab = SetupTab::from_app(app);
-    let (heading, description) = match tab {
-        SetupTab::Data => (
+    let tab = Tab::from_app(app);
+
+    let tabs = segmented_bar(vec![
+        (
             "Data",
-            "Choose a starter text pack, local files, or remote corpus for this training run.",
+            tab == Tab::Data,
+            Message::SelectStage(PipelineStage::Data),
         ),
-        SetupTab::Vocab => (
-            "Vocabulary",
-            "Select how text splits into tokens and inspect live splits on sample sentences.",
+        (
+            "Vocab",
+            tab == Tab::Vocab,
+            Message::SelectStage(PipelineStage::Tokenizer),
         ),
-        SetupTab::ModelSize => (
-            "Model & size",
-            "Choose model dimensions, inspect multi-format file sizes, and balance training tokens per parameter.",
+        (
+            "Model",
+            tab == Tab::Model,
+            Message::SelectStage(PipelineStage::Architecture),
         ),
-        SetupTab::Hardware => (
+        (
             "Hardware",
-            "Select CPU or GPU execution, simulate popular consumer hardware, and apply memory-safe batching.",
+            tab == Tab::Hardware,
+            Message::SelectStage(PipelineStage::Hardware),
         ),
-        SetupTab::Repro => (
-            "Reproducibility",
-            "Set a repeatable seed, save provenance, and archive or reload the initial random weights.",
+        (
+            "Seeds",
+            tab == Tab::Seeds,
+            Message::SelectStage(PipelineStage::Repro),
         ),
-        SetupTab::Storage => (
-            "Storage & vault",
-            "Manage run name, OS credential vault keys for optional Hub datasets, and local data wipes.",
+        (
+            "Vault",
+            tab == Tab::Vault,
+            Message::OpenSurface(Surface::Settings),
         ),
+    ]);
+
+    let section: Element<'_, Message> = match tab {
+        Tab::Data => data_tab(app),
+        Tab::Vocab => vocab_tab(app),
+        Tab::Model => model_tab(app),
+        Tab::Hardware => hardware_tab(app),
+        Tab::Seeds => seeds_tab(app),
+        Tab::Vault => vault_tab(app),
     };
 
-    let page_head = container(
+    let form = column![banner_notice(app), section]
+        .spacing(16)
+        .max_width(580)
+        .width(Fill)
+        .padding([8, 24]);
+
+    column![
+        container(tabs).width(Fill).center_x(Fill).padding([16, 20]),
+        scrollable(
+            container( column![form, space().height(36)] )
+                .width(Fill)
+                .center_x(Fill),
+        )
+        .width(Fill)
+        .height(Fill)
+        .style(style::quiet_scroll),
+    ]
+    .width(Fill)
+    .height(Fill)
+    .into()
+}
+
+fn input_row<'a>(
+    label: &'static str,
+    placeholder: &'static str,
+    val: &'a str,
+    width: u32,
+    on_input: impl Fn(String) -> Message + 'a,
+) -> Element<'a, Message> {
+    container(
         row![
-            column![
-                text("Setup")
-                    .size(24)
-                    .font(style::STRONG)
-                    .color(style::WHITE),
-                text("Each run keeps its own setup: essentials stay upfront, advanced research options expand on demand.")
-                    .size(12.5)
-                    .color(style::GREY),
-            ]
-            .spacing(5)
-            .width(Fill),
-            button(
-                text("Back to Train")
-                    .size(12.5)
-                    .font(style::STRONG)
-                    .color(style::BLACK),
-            )
-            .padding([8, 14])
-            .on_press(Message::SelectStage(PipelineStage::Train))
-            .style(style::primary_button),
+            text(label).size(13.5).color(style::WHITE).width(Fill),
+            text_input(placeholder, val)
+                .on_input(on_input)
+                .padding([6, 10])
+                .size(13)
+                .width(width)
+                .style(style::composer_input),
         ]
+        .spacing(12)
         .align_y(Center),
     )
     .width(Fill)
-    .padding([18, 28])
-    .style(style::settings_header);
+    .padding([7, 16])
+    .into()
+}
 
-    let category = container(
-        scrollable(
-            column(SetupTab::ALL.into_iter().map(|t| tab_link(t, tab)))
-                .spacing(4)
-                .padding([16, 12]),
-        )
-        .height(Fill)
-        .style(style::quiet_scroll),
-    )
-    .width(200)
-    .height(Fill)
-    .style(style::rail);
-
-    let section_body = match tab {
-        SetupTab::Data => data_section(app),
-        SetupTab::Vocab => vocab_section(app),
-        SetupTab::ModelSize => model_size_section(app),
-        SetupTab::Hardware => hardware_section(app),
-        SetupTab::Repro => repro_section(app),
-        SetupTab::Storage => storage_section(app),
-    };
-
-    let body = column![
-        text("RUN SETUP")
-            .size(11.5)
-            .font(style::STRONG)
-            .color(style::WHITE),
-        space().height(8),
-        text(heading)
-            .size(20)
-            .font(style::STRONG)
-            .color(style::WHITE),
-        space().height(6),
-        text(description).size(13).color(style::GREY),
-        space().height(20),
-        banner_notice(app),
-        section_body,
-    ]
-    .width(Fill)
-    .padding(iced::Padding {
-        top: 24.0,
-        right: 28.0,
-        bottom: 40.0,
-        left: 28.0,
-    });
-
-    column![
-        page_head,
-        hairline(),
+fn action_row(
+    label: &'static str,
+    sub: String,
+    btn_label: &'static str,
+    msg: Option<Message>,
+) -> Element<'static, Message> {
+    container(
         row![
-            category,
-            container(space().width(1))
-                .height(Fill)
-                .style(style::rail_divider),
-            scrollable(container(body).max_width(880).center_x(Fill))
-                .width(Fill)
-                .height(Fill)
-                .style(style::quiet_scroll),
+            text(label).size(13.5).color(style::WHITE),
+            text(sub).size(12.5).color(style::GREY).width(Fill),
+            button(text(btn_label).size(12.5).font(style::LABEL))
+                .padding([5, 12])
+                .on_press_maybe(msg)
+                .style(style::control_button),
         ]
-        .width(Fill)
-        .height(Fill),
-    ]
-    .width(Fill)
-    .height(Fill)
-    .into()
-}
-
-fn tab_link(tab: SetupTab, current: SetupTab) -> Element<'static, Message> {
-    let active = tab == current;
-    let bar: Element<'static, Message> = if active {
-        container(space().width(2).height(16))
-            .style(|_| {
-                container::Style::default()
-                    .background(style::ACCENT)
-                    .border(iced::Border {
-                        radius: 1.0.into(),
-                        ..iced::Border::default()
-                    })
-            })
-            .into()
-    } else {
-        space().width(2).height(16).into()
-    };
-    button(
-        row![bar, text(tab.label()).size(13.5).font(style::LABEL)]
-            .spacing(10)
-            .align_y(Center),
+        .spacing(10)
+        .align_y(Center),
     )
     .width(Fill)
-    .padding([8, 10])
-    .on_press(tab.message())
-    .style(move |t, s| style::sub_nav(active, t, s))
+    .padding([8, 16])
     .into()
 }
 
-fn advanced_toggle_bar(open: bool, hint: &'static str) -> Element<'static, Message> {
-    row![
-        text(hint).size(12).color(style::DIM).width(Fill),
-        button(
-            text(if open {
-                "Hide advanced options  ▴"
-            } else {
-                "Advanced options  ▾"
-            })
-            .size(12)
-            .font(style::LABEL),
-        )
-        .padding([6, 12])
-        .on_press(Message::ToggleAdvancedOptions)
-        .style(style::control_button),
-    ]
-    .spacing(12)
-    .align_y(Center)
-    .into()
-}
+// ── 1. DATA ──────────────────────────────────────────────────────────────────
 
-fn kv_line(label: &'static str, value: String) -> Element<'static, Message> {
-    row![
-        text(label).size(13).color(style::GREY).width(Fill),
-        text(value)
-            .size(13)
-            .font(style::LABEL)
-            .color(style::WHITE),
-    ]
-    .align_y(Center)
-    .into()
-}
-
-// ── 1. DATA SECTION ──────────────────────────────────────────────────────────
-
-fn data_section(app: &App) -> Element<'_, Message> {
+fn data_tab(app: &App) -> Element<'_, Message> {
     let ds_cfg = &app.cfg.dataset;
     let options = DatasetSource::ALL
         .into_iter()
-        .map(|src| {
-            let tag = if src.is_builtin() { "offline" } else { "external" };
+        .map(|s| {
             (
-                src.label().to_owned(),
-                tag.to_owned(),
-                ds_cfg.source == src,
-                Message::SelectDatasetSource(src),
+                s.label().to_owned(),
+                String::new(),
+                ds_cfg.source == s,
+                Message::SelectDatasetSource(s),
             )
         })
         .collect();
 
-    let source_fields: Element<'_, Message> = match ds_cfg.source {
-        DatasetSource::LocalPath => column![
-            text("File or folder path (.txt, .md, .jsonl, .json, .csv)")
-                .size(12)
-                .color(style::GREY),
-            text_input("/path/to/dataset.jsonl or folder…", &ds_cfg.local_path)
-                .on_input(Message::EditLocalPath)
-                .padding([9, 11])
-                .size(13)
-                .style(style::composer_input),
-        ]
-        .spacing(6)
-        .into(),
-        DatasetSource::HuggingFaceHub => column![
-            text("Hugging Face dataset repository").size(12).color(style::GREY),
-            row![
-                text_input("owner/dataset", &ds_cfg.hf_repo)
-                    .on_input(Message::EditHfRepo)
-                    .padding([9, 11])
-                    .size(13)
-                    .width(FillPortion(2))
-                    .style(style::composer_input),
-                text_input("split (train)", &ds_cfg.hf_split)
-                    .on_input(Message::EditHfSplit)
-                    .padding([9, 11])
-                    .size(13)
-                    .width(FillPortion(1))
-                    .style(style::composer_input),
-            ]
-            .spacing(8),
-        ]
-        .spacing(6)
-        .into(),
-        DatasetSource::KaggleDataset => column![
-            text("Kaggle dataset slug & filename").size(12).color(style::GREY),
-            row![
-                text_input("owner/dataset-slug", &ds_cfg.kaggle_slug)
-                    .on_input(Message::EditKaggleSlug)
-                    .padding([9, 11])
-                    .size(13)
-                    .width(FillPortion(2))
-                    .style(style::composer_input),
-                text_input("train.jsonl", &ds_cfg.kaggle_file)
-                    .on_input(Message::EditKaggleFile)
-                    .padding([9, 11])
-                    .size(13)
-                    .width(FillPortion(1))
-                    .style(style::composer_input),
-            ]
-            .spacing(8),
-        ]
-        .spacing(6)
-        .into(),
-        DatasetSource::CustomUrl => column![
-            text("HTTPS dataset URL").size(12).color(style::GREY),
-            text_input("https://example.org/corpus.jsonl", &ds_cfg.custom_url)
-                .on_input(Message::EditCustomUrl)
-                .padding([9, 11])
-                .size(13)
-                .style(style::composer_input),
-        ]
-        .spacing(6)
-        .into(),
-        _ => space().height(0).into(),
-    };
+    let mut rows: Vec<Element<'_, Message>> = vec![picker_row(
+        "Source",
+        OpenPicker::DatasetSource,
+        app.open_picker,
+        ds_cfg.source.label(),
+        options,
+    )];
 
-    let status_text = match &app.dataset {
+    match ds_cfg.source {
+        DatasetSource::LocalPath => rows.push(input_row(
+            "Path",
+            "/path/to/corpus.jsonl",
+            &ds_cfg.local_path,
+            280,
+            Message::EditLocalPath,
+        )),
+        DatasetSource::HuggingFaceHub => {
+            rows.push(input_row(
+                "Repository",
+                "owner/dataset",
+                &ds_cfg.hf_repo,
+                240,
+                Message::EditHfRepo,
+            ));
+            rows.push(input_row(
+                "Split",
+                "train",
+                &ds_cfg.hf_split,
+                140,
+                Message::EditHfSplit,
+            ));
+        }
+        DatasetSource::KaggleDataset => {
+            rows.push(input_row(
+                "Dataset",
+                "owner/slug",
+                &ds_cfg.kaggle_slug,
+                240,
+                Message::EditKaggleSlug,
+            ));
+            rows.push(input_row(
+                "File",
+                "train.jsonl",
+                &ds_cfg.kaggle_file,
+                180,
+                Message::EditKaggleFile,
+            ));
+        }
+        DatasetSource::CustomUrl => rows.push(input_row(
+            "URL",
+            "https://…",
+            &ds_cfg.custom_url,
+            280,
+            Message::EditCustomUrl,
+        )),
+        _ => {}
+    }
+
+    let status = match &app.dataset {
         Some(ds) => format!(
-            "{} train · {} validation examples (~{} tokens)",
+            "{} train · {} val · ~{} tok",
             ds.train_docs.len(),
             ds.val_docs.len(),
             format_count(app.estimated_corpus_tokens().unwrap_or(0))
         ),
-        None => "Not loaded yet".to_owned(),
+        None => "Unloaded".to_owned(),
     };
 
-    let adv_card: Element<'_, Message> = if app.advanced_open {
-        card_panel(
-            column![
-                card_eyebrow("SPLIT, DEDUPLICATION & SCHEMA MAPPING"),
-                inline_stepper(
-                    "Train / validation split",
-                    "Percentage of documents held out for validation loss.",
-                    format!("{}% / {}%", ds_cfg.train_pct, ds_cfg.val_pct),
-                    Message::AdjustTrainSplit(-5),
-                    Message::AdjustTrainSplit(5),
-                ),
-                switch_row(
-                    "Exact-hash deduplication",
-                    "Removes duplicate documents before splitting so validation loss stays honest.",
-                    ds_cfg.deduplicate,
-                    Message::ToggleDeduplicate,
-                ),
-                hairline(),
-                row![
-                    column![
-                        text("Min chars").size(11.5).color(style::DIM),
-                        text_input("8", &app.min_chars_input)
-                            .on_input(Message::EditMinChars)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Max chars").size(11.5).color(style::DIM),
-                        text_input("8000", &app.max_chars_input)
-                            .on_input(Message::EditMaxChars)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Shuffle seed").size(11.5).color(style::DIM),
-                        text_input("42", &app.shuffle_seed_input)
-                            .on_input(Message::EditShuffleSeed)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                ]
-                .spacing(10),
-                row![
-                    column![
-                        text("JSON text column").size(11.5).color(style::DIM),
-                        text_input("text", &ds_cfg.text_field)
-                            .on_input(Message::EditTextField)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Prompt column").size(11.5).color(style::DIM),
-                        text_input("prompt", &ds_cfg.prompt_field)
-                            .on_input(Message::EditPromptField)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Response column").size(11.5).color(style::DIM),
-                        text_input("response", &ds_cfg.response_field)
-                            .on_input(Message::EditResponseField)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                ]
-                .spacing(10),
-            ]
-            .spacing(14),
-        )
+    rows.push(action_row(
+        "Corpus",
+        status,
+        if app.dataset_busy { "Loading…" } else { "Reload" },
+        (!app.dataset_busy).then_some(Message::PrepareDataset),
+    ));
+
+    let sample: Element<'_, Message> = if let Some(first) =
+        app.dataset.as_ref().and_then(|d| d.train_docs.first())
+    {
+        column![
+            group_title("Preview"),
+            surface_card(text(first.clone()).size(12.5).color(style::GREY)),
+        ]
+        .spacing(6)
+        .into()
     } else {
         space().height(0).into()
     };
 
-    let sample_preview: Element<'_, Message> = if let Some(ds) = &app.dataset {
-        if let Some(first) = ds.train_docs.first() {
-            card_panel(
-                column![
-                    card_eyebrow("SAMPLE DOCUMENT"),
-                    text(first.clone()).size(12.5).color(style::TEXT_2),
-                ]
-                .spacing(8),
-            )
-        } else {
-            space().height(0).into()
-        }
+    let adv: Element<'_, Message> = if app.advanced_open {
+        grouped_card(vec![
+            stepper_row(
+                "Train Split",
+                format!("{}%", ds_cfg.train_pct),
+                Message::AdjustTrainSplit(-5),
+                Message::AdjustTrainSplit(5),
+            ),
+            toggle_row("Deduplicate", ds_cfg.deduplicate, Message::ToggleDeduplicate),
+            input_row("Min Length", "8", &app.min_chars_input, 110, Message::EditMinChars),
+            input_row("Max Length", "8000", &app.max_chars_input, 110, Message::EditMaxChars),
+            input_row("Shuffle Seed", "42", &app.shuffle_seed_input, 110, Message::EditShuffleSeed),
+            input_row("Text Column", "text", &ds_cfg.text_field, 150, Message::EditTextField),
+            input_row("Prompt Column", "prompt", &ds_cfg.prompt_field, 150, Message::EditPromptField),
+            input_row("Reply Column", "response", &ds_cfg.response_field, 150, Message::EditResponseField),
+        ])
     } else {
         space().height(0).into()
     };
 
     column![
-        card_panel(
-            column![
-                card_eyebrow("TEXT SOURCE"),
-                dropdown_picker(
-                    OpenPicker::DatasetSource,
-                    app.open_picker,
-                    ds_cfg.source.label().to_owned(),
-                    options,
-                ),
-                source_fields,
-                hairline(),
-                row![
-                    text(status_text).size(12.5).color(style::GREY).width(Fill),
-                    button(
-                        text(if app.dataset_busy {
-                            "Loading…"
-                        } else {
-                            "Load & split dataset"
-                        })
-                        .size(12.5)
-                        .font(style::LABEL),
-                    )
-                    .padding([8, 14])
-                    .on_press_maybe((!app.dataset_busy).then_some(Message::PrepareDataset))
-                    .style(style::control_button),
-                ]
-                .align_y(Center),
-            ]
-            .spacing(14),
-        ),
-        sample_preview,
-        advanced_toggle_bar(
-            app.advanced_open,
-            "Train/val split, deduplication, length filters, and JSON/CSV column names."
-        ),
-        adv_card,
+        column![group_title("Dataset"), grouped_card(rows)].spacing(6),
+        sample,
+        disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
+        adv,
     ]
     .spacing(16)
     .into()
 }
 
-// ── 2. VOCABULARY SECTION ────────────────────────────────────────────────────
+// ── 2. VOCAB ─────────────────────────────────────────────────────────────────
 
-fn vocab_section(app: &App) -> Element<'_, Message> {
+fn vocab_tab(app: &App) -> Element<'_, Message> {
     let tk_cfg = &app.cfg.tokenizer;
-    let guide = tokenizer_guide(tk_cfg.kind);
-
     let options = TokenizerKind::ALL
         .into_iter()
         .map(|k| {
@@ -525,101 +313,92 @@ fn vocab_section(app: &App) -> Element<'_, Message> {
         })
         .collect();
 
-    let preview_str: String = app
+    let size_or_path: Element<'_, Message> = if tk_cfg.kind == TokenizerKind::PretrainedFile {
+        input_row(
+            "File",
+            "/path/to/tokenizer.json",
+            &tk_cfg.pretrained_path,
+            260,
+            Message::EditPretrainedTokenizerPath,
+        )
+    } else {
+        stepper_row(
+            "Vocab Size",
+            tk_cfg.vocab_size.to_string(),
+            Message::AdjustVocabSize(-64),
+            Message::AdjustVocabSize(64),
+        )
+    };
+
+    let built_str = app
+        .tokenizer
+        .as_ref()
+        .map(|_| format!("{} tokens · {:.2} ch/tok", app.tokenizer_preview.tokens.len(), app.tokenizer_preview.chars_per_token))
+        .unwrap_or_else(|| "Not built".to_owned());
+
+    let tokens_str: String = app
         .tokenizer_preview
         .tokens
         .iter()
-        .take(28)
+        .take(24)
         .map(|(_, tok)| format!("[{tok}]"))
         .collect::<Vec<_>>()
         .join(" ");
 
-    let adv_card: Element<'_, Message> = if app.advanced_open {
-        let mut arena_lines = column![card_eyebrow("4-TOKENIZER COMPARISON ON ACTIVE DATASET")].spacing(8);
+    let adv: Element<'_, Message> = if app.advanced_open {
+        let mut arena_rows: Vec<Element<'_, Message>> = Vec::new();
         for r in &app.tokenizer_arena {
-            arena_lines = arena_lines.push(
-                row![
-                    text(r.kind.label())
-                        .size(12.5)
-                        .color(style::WHITE)
-                        .width(FillPortion(2)),
-                    text(format!("{} vocab · {} tokens · {:.2} ch/tok", r.actual_vocab_size, r.token_count, r.chars_per_token))
-                        .size(12)
-                        .color(style::GREY)
-                        .width(FillPortion(3)),
-                    button(text("Use").size(11))
-                        .padding([3, 10])
-                        .on_press(Message::SelectTokenizerKind(r.kind))
-                        .style(style::tiny_button),
-                ]
-                .align_y(Center),
-            );
+            arena_rows.push(action_row(
+                r.kind.family_badge(),
+                format!("{} vocab · {:.2} ch/tok", r.actual_vocab_size, r.chars_per_token),
+                "Select",
+                Some(Message::SelectTokenizerKind(r.kind)),
+            ));
         }
 
-        let pill_bar = |items: Vec<(&'static str, bool, Message)>| -> Element<'static, Message> {
-            let mut r = row![].spacing(6);
-            for (lbl, on, msg) in items {
-                r = r.push(
-                    button(text(lbl).size(11))
-                        .padding([4, 10])
-                        .on_press(msg)
-                        .style(move |t, s| style::mini_toggle(on, t, s)),
-                );
-            }
-            r.into()
-        };
-
         column![
-            card_panel(
-                column![
-                    card_eyebrow("PRE-TOKENIZATION, DIGITS & HARDWARE TILE ALIGNMENT"),
-                    text("Boundary rule").size(12).color(style::GREY),
-                    pill_bar(
-                        PreTokenizeMode::ALL
-                            .into_iter()
-                            .map(|m| (m.label(), tk_cfg.pre_tokenize == m, Message::SelectPreTokenize(m)))
-                            .collect()
-                    ),
-                    text("Number & digit splitting").size(12).color(style::GREY),
-                    pill_bar(
-                        DigitPolicy::ALL
-                            .into_iter()
-                            .map(|d| (d.label(), tk_cfg.digit_policy == d, Message::SelectDigitPolicy(d)))
-                            .collect()
-                    ),
-                    text("Unicode normalization").size(12).color(style::GREY),
-                    pill_bar(
-                        UnicodeNorm::ALL
-                            .into_iter()
-                            .map(|u| (u.label(), tk_cfg.normalization == u, Message::SelectUnicodeNorm(u)))
-                            .collect()
-                    ),
-                    inline_stepper(
-                        "Subword dropout",
-                        "Stochastic BPE merge regularization during training.",
-                        format!("{:.2}", tk_cfg.subword_dropout),
-                        Message::AdjustSubwordDropout(-0.02),
-                        Message::AdjustSubwordDropout(0.02),
-                    ),
-                    switch_row(
-                        "UTF-8 byte fallback",
-                        "Prevents unknown tokens on unseen characters and emojis.",
-                        tk_cfg.byte_fallback,
-                        Message::ToggleByteFallback,
-                    ),
-                    column![
-                        text("Custom special tokens (comma-separated)").size(12).color(style::GREY),
-                        text_input("<think>,</think>,<tool>", &tk_cfg.custom_special_tokens)
-                            .on_input(Message::EditCustomSpecials)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4),
-                ]
-                .spacing(12),
-            ),
-            card_panel(arena_lines),
+            grouped_card(vec![
+                pill_choice_row(
+                    "Boundaries",
+                    vec![
+                        ("GPT-4", tk_cfg.pre_tokenize == PreTokenizeMode::Gpt4Regex, Message::SelectPreTokenize(PreTokenizeMode::Gpt4Regex)),
+                        ("Words", tk_cfg.pre_tokenize == PreTokenizeMode::WhitespacePunct, Message::SelectPreTokenize(PreTokenizeMode::WhitespacePunct)),
+                        ("Code", tk_cfg.pre_tokenize == PreTokenizeMode::CodeIndentAware, Message::SelectPreTokenize(PreTokenizeMode::CodeIndentAware)),
+                        ("Raw", tk_cfg.pre_tokenize == PreTokenizeMode::RawStream, Message::SelectPreTokenize(PreTokenizeMode::RawStream)),
+                    ],
+                ),
+                pill_choice_row(
+                    "Digits",
+                    vec![
+                        ("Single", tk_cfg.digit_policy == DigitPolicy::IndividualDigits, Message::SelectDigitPolicy(DigitPolicy::IndividualDigits)),
+                        ("3-Digit", tk_cfg.digit_policy == DigitPolicy::ChunksOf3, Message::SelectDigitPolicy(DigitPolicy::ChunksOf3)),
+                        ("Whole", tk_cfg.digit_policy == DigitPolicy::WholeNumbers, Message::SelectDigitPolicy(DigitPolicy::WholeNumbers)),
+                    ],
+                ),
+                pill_choice_row(
+                    "Unicode",
+                    vec![
+                        ("Lossless", tk_cfg.normalization == UnicodeNorm::None, Message::SelectUnicodeNorm(UnicodeNorm::None)),
+                        ("Clean", tk_cfg.normalization == UnicodeNorm::CleanWhitespace, Message::SelectUnicodeNorm(UnicodeNorm::CleanWhitespace)),
+                        ("Lower", tk_cfg.normalization == UnicodeNorm::Lowercase, Message::SelectUnicodeNorm(UnicodeNorm::Lowercase)),
+                    ],
+                ),
+                stepper_row(
+                    "Subword Dropout",
+                    format!("{:.2}", tk_cfg.subword_dropout),
+                    Message::AdjustSubwordDropout(-0.02),
+                    Message::AdjustSubwordDropout(0.02),
+                ),
+                toggle_row("Byte Fallback", tk_cfg.byte_fallback, Message::ToggleByteFallback),
+                input_row(
+                    "Special Tokens",
+                    "<think>,</think>",
+                    &tk_cfg.custom_special_tokens,
+                    220,
+                    Message::EditCustomSpecials,
+                ),
+            ]),
+            column![group_title("Comparison"), grouped_card(arena_rows)].spacing(6),
         ]
         .spacing(16)
         .into()
@@ -628,95 +407,51 @@ fn vocab_section(app: &App) -> Element<'_, Message> {
     };
 
     column![
-        card_panel(
-            column![
-                card_eyebrow("TOKENIZER & VOCABULARY SIZE"),
-                dropdown_picker(
+        column![
+            group_title("Tokenizer"),
+            grouped_card(vec![
+                picker_row(
+                    "Algorithm",
                     OpenPicker::TokenizerKind,
                     app.open_picker,
-                    tk_cfg.kind.label().to_owned(),
+                    tk_cfg.kind.label(),
                     options,
                 ),
-                text(guide.mechanism).size(12.5).color(style::GREY),
-                hairline(),
-                if tk_cfg.kind == TokenizerKind::PretrainedFile {
-                    Element::from(
-                        text_input("/path/to/tokenizer.json", &tk_cfg.pretrained_path)
-                            .on_input(Message::EditPretrainedTokenizerPath)
-                            .padding([9, 11])
-                            .size(13)
-                            .style(style::composer_input),
-                    )
-                } else {
-                    inline_stepper(
-                        "Vocabulary size",
-                        "Total token IDs learned from your dataset.",
-                        tk_cfg.vocab_size.to_string(),
-                        Message::AdjustVocabSize(-64),
-                        Message::AdjustVocabSize(64),
-                    )
-                },
-                switch_row(
-                    "Sequence packing",
-                    "Packs short documents together so training steps never waste compute on padding.",
+                size_or_path,
+                toggle_row(
+                    "Sequence Packing",
                     tk_cfg.sequence_packing,
                     Message::ToggleSequencePacking,
                 ),
-                row![
-                    text(
-                        app.tokenizer
-                            .as_ref()
-                            .map(|t| t.summary().to_owned())
-                            .unwrap_or_else(|| "Not built yet".to_owned())
-                    )
-                    .size(12)
-                    .color(style::DIM)
-                    .width(Fill),
-                    button(text("Rebuild vocabulary").size(12.5).font(style::LABEL))
-                        .padding([8, 14])
-                        .on_press(Message::BuildTokenizer)
-                        .style(style::control_button),
+                action_row("Vocabulary", built_str, "Rebuild", Some(Message::BuildTokenizer)),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Sample"),
+            surface_card(
+                column![
+                    text_input("Sample text…", &app.tokenizer_sample)
+                        .on_input(Message::EditTokenizerSample)
+                        .padding([7, 10])
+                        .size(13)
+                        .style(style::composer_input),
+                    text(tokens_str).size(12).color(style::GREY),
                 ]
-                .align_y(Center),
-            ]
-            .spacing(14),
-        ),
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("SAMPLE TOKEN SPLIT"),
-                    space().width(Fill),
-                    text(format!(
-                        "{} tokens · {:.2} chars/token",
-                        app.tokenizer_preview.tokens.len(),
-                        app.tokenizer_preview.chars_per_token
-                    ))
-                    .size(12)
-                    .color(style::DIM),
-                ]
-                .align_y(Center),
-                text_input("Type a sentence to inspect splits…", &app.tokenizer_sample)
-                    .on_input(Message::EditTokenizerSample)
-                    .padding([9, 11])
-                    .size(13)
-                    .style(style::composer_input),
-                text(preview_str).size(12).color(style::TEXT_2),
-            ]
-            .spacing(10),
-        ),
-        advanced_toggle_bar(
-            app.advanced_open,
-            "Boundary regex rules, math digit policy, Unicode normalization, and 4-tokenizer comparison."
-        ),
-        adv_card,
+                .spacing(10),
+            ),
+        ]
+        .spacing(6),
+        disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
+        adv,
     ]
     .spacing(16)
     .into()
 }
 
-// ── 3. MODEL & SIZE SECTION ──────────────────────────────────────────────────
+// ── 3. MODEL ─────────────────────────────────────────────────────────────────
 
-fn model_size_section(app: &App) -> Element<'_, Message> {
+fn model_tab(app: &App) -> Element<'_, Message> {
     let m = &app.cfg.model;
     let h = &app.cfg.hyper;
     let sz = app.cfg.predict_sizes();
@@ -724,829 +459,571 @@ fn model_size_section(app: &App) -> Element<'_, Message> {
 
     let preset_opts = Preset::ALL
         .into_iter()
-        .map(|p| (p.label().to_owned(), String::new(), app.cfg.preset == p, Message::SelectPreset(p)))
+        .map(|p| {
+            (
+                p.label().to_owned(),
+                String::new(),
+                app.cfg.preset == p,
+                Message::SelectPreset(p),
+            )
+        })
         .collect();
 
     let opt_opts = OptimizerKind::ALL
         .into_iter()
-        .map(|o| (o.label().to_owned(), String::new(), h.optimizer == o, Message::SelectOptimizer(o)))
+        .map(|o| {
+            (
+                o.label().to_owned(),
+                String::new(),
+                h.optimizer == o,
+                Message::SelectOptimizer(o),
+            )
+        })
         .collect();
 
     let sched_opts = LrSchedule::ALL
         .into_iter()
-        .map(|s| (s.label().to_owned(), String::new(), h.lr_schedule == s, Message::SelectLrSchedule(s)))
+        .map(|s| {
+            (
+                s.label().to_owned(),
+                String::new(),
+                h.lr_schedule == s,
+                Message::SelectLrSchedule(s),
+            )
+        })
         .collect();
 
-    let mut ratio_btns = row![].spacing(6);
-    for (r_val, lbl) in [
-        (2.0, "2× Quick"),
-        (10.0, "10× Draft"),
-        (20.0, "20× Optimal"),
-        (40.0, "40× Deep"),
-    ] {
-        let near = (ratio.tokens_per_param - r_val).abs() < (r_val * 0.18).max(0.8);
-        ratio_btns = ratio_btns.push(
-            button(text(lbl).size(11.5))
-                .padding([5, 11])
-                .on_press(Message::ApplyTokensPerParamRatio(r_val))
-                .style(move |t, s| style::mini_toggle(near, t, s)),
-        );
+    let mut arch_rows: Vec<Element<'_, Message>> = vec![
+        picker_row(
+            "Preset",
+            OpenPicker::ModelPreset,
+            app.open_picker,
+            app.cfg.preset.label(),
+            preset_opts,
+        ),
+        toggle_row(
+            "Mixture of Experts",
+            m.routing == Routing::MoE,
+            Message::SelectRouting(if m.routing == Routing::MoE {
+                Routing::Dense
+            } else {
+                Routing::MoE
+            }),
+        ),
+        stepper_row(
+            "Layers",
+            m.n_layers.to_string(),
+            Message::AdjustLayers(-1),
+            Message::AdjustLayers(1),
+        ),
+        stepper_row(
+            "Width",
+            m.d_model.to_string(),
+            Message::AdjustDModel(-1),
+            Message::AdjustDModel(1),
+        ),
+        stepper_row(
+            "Heads",
+            m.n_heads.to_string(),
+            Message::AdjustHeads(-1),
+            Message::AdjustHeads(1),
+        ),
+        stepper_row(
+            "Context",
+            m.seq_len.to_string(),
+            Message::AdjustSeqLen(-32),
+            Message::AdjustSeqLen(32),
+        ),
+    ];
+
+    if m.routing == Routing::MoE {
+        arch_rows.push(stepper_row(
+            "Experts",
+            m.moe.n_experts.to_string(),
+            Message::AdjustExperts(-1),
+            Message::AdjustExperts(1),
+        ));
+        arch_rows.push(stepper_row(
+            "Top-k",
+            m.moe.top_k.to_string(),
+            Message::AdjustTopK(-1),
+            Message::AdjustTopK(1),
+        ));
     }
-    ratio_btns = ratio_btns.push(
-        button(text("Auto-size model to dataset").size(11.5))
-            .padding([5, 12])
-            .on_press(Message::AutoSizeModelToDataset)
-            .style(style::control_button),
-    );
 
-    let moe_rows: Element<'_, Message> = if m.routing == Routing::MoE {
-        column![
-            hairline(),
-            inline_stepper(
-                "Routed experts",
-                "Total specialist FFN experts per layer.",
-                m.moe.n_experts.to_string(),
-                Message::AdjustExperts(-1),
-                Message::AdjustExperts(1),
+    let mut ratio_choices: Vec<(&'static str, bool, Message)> = [
+        (2.0, "2×"),
+        (10.0, "10×"),
+        (20.0, "20×"),
+        (40.0, "40×"),
+    ]
+    .into_iter()
+    .map(|(v, lbl)| {
+        let on = (ratio.tokens_per_param - v).abs() < (v * 0.18).max(0.8);
+        (lbl, on, Message::ApplyTokensPerParamRatio(v))
+    })
+    .collect();
+    ratio_choices.push(("Auto", false, Message::AutoSizeModelToDataset));
+
+    let adv: Element<'_, Message> = if app.advanced_open {
+        grouped_card(vec![
+            stepper_row(
+                "KV Heads",
+                m.n_kv_heads.to_string(),
+                Message::AdjustKvHeads(-1),
+                Message::AdjustKvHeads(1),
             ),
-            inline_stepper(
-                "Active top-k",
-                "Experts activated per token.",
-                m.moe.top_k.to_string(),
-                Message::AdjustTopK(-1),
-                Message::AdjustTopK(1),
+            stepper_row(
+                "FFN Width",
+                m.d_ff.to_string(),
+                Message::AdjustDff(-64),
+                Message::AdjustDff(64),
             ),
-        ]
-        .spacing(12)
-        .into()
-    } else {
-        space().height(0).into()
-    };
-
-    let adv_card: Element<'_, Message> = if app.advanced_open {
-        let pill_bar = |items: Vec<(&'static str, bool, Message)>| -> Element<'static, Message> {
-            let mut r = row![].spacing(6);
-            for (lbl, on, msg) in items {
-                r = r.push(
-                    button(text(lbl).size(11))
-                        .padding([4, 10])
-                        .on_press(msg)
-                        .style(move |t, s| style::mini_toggle(on, t, s)),
-                );
-            }
-            r.into()
-        };
-
-        card_panel(
-            column![
-                card_eyebrow("TRANSFORMER TOPOLOGY, NORMALIZATION, ROPE & REGULARIZATION"),
-                inline_stepper(
-                    "KV heads (GQA / MQA)",
-                    "Grouped-query attention key/value heads.",
-                    format!("{} ({})", m.n_kv_heads, m.attention_mode_label()),
-                    Message::AdjustKvHeads(-1),
-                    Message::AdjustKvHeads(1),
-                ),
-                inline_stepper(
-                    "FFN hidden width (d_ff)",
-                    "Feed-forward intermediate projection width.",
-                    m.d_ff.to_string(),
-                    Message::AdjustDff(-64),
-                    Message::AdjustDff(64),
-                ),
-                hairline(),
-                text("Normalization & placement").size(12).color(style::GREY),
-                pill_bar(
-                    NormKind::ALL
-                        .into_iter()
-                        .map(|n| (n.label(), m.norm == n, Message::SelectNorm(n)))
-                        .collect()
-                ),
-                pill_bar(
-                    NormPlacement::ALL
-                        .into_iter()
-                        .map(|np| (np.label(), m.norm_placement == np, Message::SelectNormPlacement(np)))
-                        .collect()
-                ),
-                text("Activation & positional encoding").size(12).color(style::GREY),
-                pill_bar(
-                    ActivationKind::ALL
-                        .into_iter()
-                        .map(|a| (a.label(), m.activation == a, Message::SelectActivation(a)))
-                        .collect()
-                ),
-                pill_bar(
-                    PosEncoding::ALL
-                        .into_iter()
-                        .map(|pe| (pe.label(), m.pos_encoding == pe, Message::SelectPosEncoding(pe)))
-                        .collect()
-                ),
-                pill_bar(
-                    RopeScalingMode::ALL
-                        .into_iter()
-                        .map(|rs| (rs.label(), m.rope_scaling == rs, Message::SelectRopeScaling(rs)))
-                        .collect()
-                ),
-                text("Embedding, residual & initialization").size(12).color(style::GREY),
-                pill_bar(
-                    EmbedScaleMode::ALL
-                        .into_iter()
-                        .map(|es| (es.label(), m.embed_scale == es, Message::SelectEmbedScale(es)))
-                        .collect()
-                ),
-                pill_bar(
-                    ResidualScaleMode::ALL
-                        .into_iter()
-                        .map(|rm| (rm.label(), m.residual_scale_mode == rm, Message::SelectResidualScaleMode(rm)))
-                        .collect()
-                ),
-                pill_bar(
-                    InitDist::ALL
-                        .into_iter()
-                        .map(|id| (id.label(), m.init_dist == id, Message::SelectInitDist(id)))
-                        .collect()
-                ),
-                switch_row(
-                    "Tie input & output embeddings",
-                    "Shares token embedding matrix with LM head to reduce file size.",
-                    m.tie_embeddings,
-                    Message::ToggleTieEmbeddings,
-                ),
-                switch_row(
-                    "QK-Norm attention",
-                    "Normalizes queries and keys before attention softmax for stability.",
-                    m.qk_norm,
-                    Message::ToggleQkNorm,
-                ),
-                switch_row(
-                    "NaN / Inf automatic rollback",
-                    "Restores previous weights and halves LR if a numerical spike occurs.",
-                    h.nan_rollback,
-                    Message::ToggleNanRollback,
-                ),
-                row![
-                    column![
-                        text("Peak learning rate").size(11.5).color(style::DIM),
-                        text_input("0.0030", &app.lr_input)
-                            .on_input(Message::EditLearningRate)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Weight decay").size(11.5).color(style::DIM),
-                        text_input("0.010", &app.weight_decay_input)
-                            .on_input(Message::EditWeightDecay)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Grad clip norm").size(11.5).color(style::DIM),
-                        text_input("1.00", &app.grad_clip_input)
-                            .on_input(Message::EditGradClip)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                ]
-                .spacing(10),
-            ]
-            .spacing(13),
-        )
+            pill_choice_row(
+                "Norm",
+                NormKind::ALL
+                    .into_iter()
+                    .map(|n| (n.label(), m.norm == n, Message::SelectNorm(n)))
+                    .collect(),
+            ),
+            pill_choice_row(
+                "Placement",
+                vec![
+                    ("Pre", m.norm_placement == NormPlacement::PreNorm, Message::SelectNormPlacement(NormPlacement::PreNorm)),
+                    ("Post", m.norm_placement == NormPlacement::PostNorm, Message::SelectNormPlacement(NormPlacement::PostNorm)),
+                    ("Sandwich", m.norm_placement == NormPlacement::SandwichNorm, Message::SelectNormPlacement(NormPlacement::SandwichNorm)),
+                ],
+            ),
+            pill_choice_row(
+                "Activation",
+                ActivationKind::ALL
+                    .into_iter()
+                    .map(|a| (a.label(), m.activation == a, Message::SelectActivation(a)))
+                    .collect(),
+            ),
+            pill_choice_row(
+                "Position",
+                vec![
+                    ("RoPE", m.pos_encoding == PosEncoding::RoPE, Message::SelectPosEncoding(PosEncoding::RoPE)),
+                    ("Sine", m.pos_encoding == PosEncoding::Sinusoidal, Message::SelectPosEncoding(PosEncoding::Sinusoidal)),
+                    ("Learned", m.pos_encoding == PosEncoding::Learned, Message::SelectPosEncoding(PosEncoding::Learned)),
+                    ("None", m.pos_encoding == PosEncoding::None, Message::SelectPosEncoding(PosEncoding::None)),
+                ],
+            ),
+            pill_choice_row(
+                "RoPE Scale",
+                vec![
+                    ("1×", m.rope_scaling == RopeScalingMode::None, Message::SelectRopeScaling(RopeScalingMode::None)),
+                    ("2×", m.rope_scaling == RopeScalingMode::Linear2x, Message::SelectRopeScaling(RopeScalingMode::Linear2x)),
+                    ("4×", m.rope_scaling == RopeScalingMode::Linear4x, Message::SelectRopeScaling(RopeScalingMode::Linear4x)),
+                    ("NTK", m.rope_scaling == RopeScalingMode::NtkDynamic, Message::SelectRopeScaling(RopeScalingMode::NtkDynamic)),
+                ],
+            ),
+            pill_choice_row(
+                "Init",
+                vec![
+                    ("Normal", m.init_dist == InitDist::Normal, Message::SelectInitDist(InitDist::Normal)),
+                    ("Trunc", m.init_dist == InitDist::TruncatedNormal, Message::SelectInitDist(InitDist::TruncatedNormal)),
+                    ("Xavier", m.init_dist == InitDist::XavierUniform, Message::SelectInitDist(InitDist::XavierUniform)),
+                    ("Kaiming", m.init_dist == InitDist::KaimingNormal, Message::SelectInitDist(InitDist::KaimingNormal)),
+                ],
+            ),
+            pill_choice_row(
+                "Embed Scale",
+                vec![
+                    ("1×", m.embed_scale == EmbedScaleMode::One, Message::SelectEmbedScale(EmbedScaleMode::One)),
+                    ("√d", m.embed_scale == EmbedScaleMode::SqrtDModel, Message::SelectEmbedScale(EmbedScaleMode::SqrtDModel)),
+                ],
+            ),
+            pill_choice_row(
+                "Residual Scale",
+                vec![
+                    ("1×", m.residual_scale_mode == ResidualScaleMode::Standard, Message::SelectResidualScaleMode(ResidualScaleMode::Standard)),
+                    ("1/√2L", m.residual_scale_mode == ResidualScaleMode::Gpt2DepthScaled, Message::SelectResidualScaleMode(ResidualScaleMode::Gpt2DepthScaled)),
+                    ("μP", m.residual_scale_mode == ResidualScaleMode::MuPWidthScaled, Message::SelectResidualScaleMode(ResidualScaleMode::MuPWidthScaled)),
+                ],
+            ),
+            toggle_row("Tie Embeddings", m.tie_embeddings, Message::ToggleTieEmbeddings),
+            toggle_row("QK-Norm", m.qk_norm, Message::ToggleQkNorm),
+            toggle_row("NaN Rollback", h.nan_rollback, Message::ToggleNanRollback),
+            input_row("Learning Rate", "0.0030", &app.lr_input, 110, Message::EditLearningRate),
+            input_row("Weight Decay", "0.010", &app.weight_decay_input, 110, Message::EditWeightDecay),
+            input_row("Grad Clip", "1.00", &app.grad_clip_input, 110, Message::EditGradClip),
+        ])
     } else {
         space().height(0).into()
     };
 
     column![
-        // Card 1: Predicted File Size & Memory
-        card_panel(
-            column![
-                card_eyebrow("PREDICTED MODEL FILE SIZE & MEMORY"),
-                kv_line(
-                    "Total parameters",
-                    format!(
-                        "{} ({} active per token)",
-                        format_count(sz.total_params),
-                        format_count(sz.active_params)
-                    )
-                ),
-                kv_line(
-                    "Exact FP32 .safetensors file",
-                    format_size_mb(sz.fp32_safetensors_mb)
-                ),
-                kv_line(
-                    "Half-precision (BF16 / FP16)",
-                    format_size_mb(sz.fp16_bf16_mb)
-                ),
-                kv_line(
-                    "Quantized estimates (INT8 / INT4)",
-                    format!(
-                        "{} / {}",
-                        format_size_mb(sz.int8_quant_mb),
-                        format_size_mb(sz.int4_quant_mb)
-                    )
-                ),
-                kv_line(
-                    "Full run folder on disk (best + latest + step-0)",
-                    format_size_mb(sz.full_run_folder_mb)
-                ),
-                kv_line(
-                    "Peak training RAM / Chat inference RAM",
-                    format!(
-                        "{} / {}",
-                        format_size_mb(sz.peak_train_ram_mb),
-                        format_size_mb(sz.chat_fp32_ram_mb)
-                    )
-                ),
-            ]
-            .spacing(10),
-        ),
-        // Card 2: Parameter-to-Token Ratio Adjuster
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("PARAMETER-TO-TOKEN RATIO (CHINCHILLA SCALING)"),
-                    space().width(Fill),
-                    text(format!("{:.1} tokens / param · {}", ratio.tokens_per_param, ratio.status_badge))
-                        .size(12)
-                        .color(style::GREY),
-                ]
-                .align_y(Center),
-                text(ratio.plain_advice).size(12.5).color(style::GREY),
-                ratio_btns,
-                hairline(),
-                row![
-                    column![
-                        text("Target tokens / param").size(11.5).color(style::DIM),
-                        text_input("20.0", &app.target_ratio_input)
-                            .on_input(Message::EditTokensPerParamRatio)
-                            .padding([8, 10])
-                            .size(13)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Training steps").size(11.5).color(style::DIM),
-                        text_input("120", &app.steps_input)
-                            .on_input(Message::EditTotalSteps)
-                            .padding([8, 10])
-                            .size(13)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Scheduled tokens").size(11.5).color(style::DIM),
-                        container(
-                            text(format_count(ratio.scheduled_tokens))
-                                .size(13)
-                                .font(style::LABEL)
-                                .color(style::WHITE)
-                        )
-                        .padding([9, 0]),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                ]
-                .spacing(12),
-            ]
-            .spacing(12),
-        ),
-        // Card 3: Dimensions & Optimizer
-        card_panel(
-            column![
-                card_eyebrow("DIMENSIONS & OPTIMIZER"),
-                dropdown_picker(
-                    OpenPicker::ModelPreset,
-                    app.open_picker,
-                    format!("Size preset: {}", app.cfg.preset.label()),
-                    preset_opts,
-                ),
-                switch_row(
-                    "Sparse Mixture-of-Experts (MoE)",
-                    "Routes each token to top-k specialist feed-forward experts instead of one dense block.",
-                    m.routing == Routing::MoE,
-                    Message::SelectRouting(if m.routing == Routing::MoE {
-                        Routing::Dense
-                    } else {
-                        Routing::MoE
-                    }),
-                ),
-                inline_stepper(
-                    "Layers",
-                    "Transformer blocks stacked sequentially.",
-                    m.n_layers.to_string(),
-                    Message::AdjustLayers(-1),
-                    Message::AdjustLayers(1),
-                ),
-                inline_stepper(
-                    "Hidden width (d_model)",
-                    "Embedding and residual stream width.",
-                    m.d_model.to_string(),
-                    Message::AdjustDModel(-1),
-                    Message::AdjustDModel(1),
-                ),
-                inline_stepper(
-                    "Attention heads",
-                    "Query heads per block.",
-                    m.n_heads.to_string(),
-                    Message::AdjustHeads(-1),
-                    Message::AdjustHeads(1),
-                ),
-                inline_stepper(
-                    "Context window",
-                    "Maximum tokens read per training window.",
-                    m.seq_len.to_string(),
-                    Message::AdjustSeqLen(-32),
-                    Message::AdjustSeqLen(32),
-                ),
-                moe_rows,
-                hairline(),
-                dropdown_picker(
+        metric_strip([
+            ("Parameters", format_count(sz.total_params)),
+            ("Safetensors", format_size_mb(sz.fp32_safetensors_mb)),
+            ("4-Bit", format_size_mb(sz.int4_quant_mb)),
+            ("Peak RAM", format_size_mb(sz.peak_train_ram_mb)),
+        ]),
+        column![group_title("Architecture"), grouped_card(arch_rows)].spacing(6),
+        column![
+            group_title("Scale"),
+            grouped_card(vec![
+                pill_choice_row("Tokens / Param", ratio_choices),
+                input_row("Steps", "120", &app.steps_input, 110, Message::EditTotalSteps),
+                picker_row(
+                    "Optimizer",
                     OpenPicker::Optimizer,
                     app.open_picker,
-                    format!("Optimizer: {}", h.optimizer.label()),
+                    h.optimizer.label(),
                     opt_opts,
                 ),
-                dropdown_picker(
+                picker_row(
+                    "Schedule",
                     OpenPicker::LrSchedule,
                     app.open_picker,
-                    format!("Schedule: {}", h.lr_schedule.label()),
+                    h.lr_schedule.label(),
                     sched_opts,
                 ),
-            ]
-            .spacing(13),
-        ),
-        advanced_toggle_bar(
-            app.advanced_open,
-            "Norm placement, RoPE scaling, QK-Norm, weight tying, learning rate, and gradient clipping."
-        ),
-        adv_card,
+            ]),
+            group_footer(format!(
+                "{:.1} tokens/param · {} scheduled tokens · {} FP16",
+                ratio.tokens_per_param,
+                format_count(ratio.scheduled_tokens),
+                format_size_mb(sz.fp16_bf16_mb)
+            )),
+        ]
+        .spacing(6),
+        disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
+        adv,
     ]
     .spacing(16)
     .into()
 }
 
-// ── 4. HARDWARE SECTION ──────────────────────────────────────────────────────
+// ── 4. HARDWARE ──────────────────────────────────────────────────────────────
 
-fn hardware_section(app: &App) -> Element<'_, Message> {
+fn hardware_tab(app: &App) -> Element<'_, Message> {
     let hw = &app.hardware;
     let exec = &app.cfg.hardware_exec;
-    let plan = &app.optimization_plan;
-    let ps = &plan.summary;
+    let ps = &app.optimization_plan.summary;
 
     let preset_options = ReferenceHardwarePreset::ALL
         .into_iter()
         .map(|p| {
-            let kind = if p == ReferenceHardwarePreset::MyDetectedPc {
-                "live probe"
-            } else {
-                "simulator"
-            };
             (
                 p.label().to_owned(),
-                kind.to_owned(),
+                String::new(),
                 app.hw_preset == p,
                 Message::SelectReferenceHardwarePreset(p),
             )
         })
         .collect();
 
-    let mut target_row = row![].spacing(6);
-    for t_opt in ComputeTarget::ALL {
-        let on = exec.target == t_opt;
-        target_row = target_row.push(
-            button(text(t_opt.label()).size(11.5))
-                .padding([6, 12])
-                .on_press(Message::SelectComputeTarget(t_opt))
-                .style(move |t, s| style::mini_toggle(on, t, s)),
-        );
-    }
+    let target_choices = vec![
+        (
+            "Auto",
+            exec.target == ComputeTarget::Auto,
+            Message::SelectComputeTarget(ComputeTarget::Auto),
+        ),
+        (
+            "CPU",
+            exec.target == ComputeTarget::CpuSimd,
+            Message::SelectComputeTarget(ComputeTarget::CpuSimd),
+        ),
+        (
+            "GPU",
+            exec.target == ComputeTarget::GpuWgsl,
+            Message::SelectComputeTarget(ComputeTarget::GpuWgsl),
+        ),
+    ];
 
-    let mut prec_row = row![].spacing(6);
-    for pm in PrecisionMode::ALL {
-        let on = exec.precision == pm;
-        prec_row = prec_row.push(
-            button(text(pm.label()).size(11.5))
-                .padding([6, 12])
-                .on_press(Message::SelectPrecisionMode(pm))
-                .style(move |t, s| style::mini_toggle(on, t, s)),
-        );
-    }
+    let prec_choices = vec![
+        (
+            "FP32",
+            exec.precision == PrecisionMode::Fp32Exact,
+            Message::SelectPrecisionMode(PrecisionMode::Fp32Exact),
+        ),
+        (
+            "BF16",
+            exec.precision == PrecisionMode::Bf16Mixed,
+            Message::SelectPrecisionMode(PrecisionMode::Bf16Mixed),
+        ),
+        (
+            "FP16",
+            exec.precision == PrecisionMode::Fp16WgslMixed,
+            Message::SelectPrecisionMode(PrecisionMode::Fp16WgslMixed),
+        ),
+    ];
 
-    let gpu_desc = hw
-        .best_hardware_gpu()
-        .map(|g| format!("{} ({} · {} MB buffer)", g.name, g.backend, g.max_buffer_mb))
-        .unwrap_or_else(|| "Integrated / CPU SIMD".to_owned());
+    let device_short = if ps.resolved_device_label.starts_with("GPU") {
+        "GPU"
+    } else {
+        "CPU"
+    };
 
-    let adv_card: Element<'_, Message> = if app.advanced_open {
-        let bench_line = match &app.compute_benchmark {
-            Some(b) => format!(
-                "{}×{} SGEMM — CPU: {:.2} ms ({:.1} GFLOP/s) · Winner: {}",
-                b.matrix_dim, b.matrix_dim, b.cpu_ms, b.cpu_gflops, b.recommended_winner
-            ),
-            None => "Run the 256×256 kernel benchmark to measure live CPU SIMD vs WGSL GPU throughput.".to_owned(),
+    let adv: Element<'_, Message> = if app.advanced_open {
+        let bench_val = match &app.compute_benchmark {
+            Some(b) => format!("{:.1} GFLOP/s CPU · {}", b.cpu_gflops, b.recommended_winner),
+            None => "Not run".to_owned(),
         };
-
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("KERNEL BENCHMARK & GENERATED OPTIMIZATION PLAN"),
-                    space().width(Fill),
-                    button(text("Run benchmark").size(11.5))
-                        .padding([4, 10])
-                        .on_press(Message::RunComputeBenchmark)
-                        .style(style::tiny_button),
-                    button(text("Export .toml").size(11.5))
-                        .padding([4, 10])
-                        .on_press(Message::ExportOptimizationScript)
-                        .style(style::tiny_button),
-                ]
-                .spacing(8)
-                .align_y(Center),
-                text(bench_line).size(12.5).color(style::GREY),
-                hairline(),
-                scrollable(
-                    text(plan.custom_script_toml.clone())
-                        .size(11.5)
-                        .color(style::TEXT_2)
-                )
-                .height(150)
-                .style(style::quiet_scroll),
-            ]
-            .spacing(12),
-        )
+        grouped_card(vec![
+            stat_row("CPU", hw.cpu.brand.clone()),
+            stat_row("SIMD", hw.cpu.simd_tier().to_owned()),
+            action_row("Benchmark", bench_val, "Run", Some(Message::RunComputeBenchmark)),
+            action_row(
+                "Plan",
+                "optimization_plan.toml".to_owned(),
+                "Export",
+                Some(Message::ExportOptimizationScript),
+            ),
+        ])
     } else {
         space().height(0).into()
     };
 
     column![
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("ACTIVE HARDWARE OR POPULAR GPU / CPU SIMULATOR"),
-                    space().width(Fill),
-                    button(text("Rescan PC").size(11.5))
-                        .padding([4, 10])
-                        .on_press(Message::RescanHardware)
-                        .style(style::tiny_button),
-                ]
-                .align_y(Center),
-                dropdown_picker(
+        metric_strip([
+            ("Device", device_short.to_owned()),
+            ("Cores", hw.cpu.logical_cores.to_string()),
+            ("Peak RAM", format_size_mb(ps.estimated_peak_mb)),
+            ("Budget", format!("{:.1} GB", ps.device_budget_mb / 1024.0)),
+        ]),
+        column![
+            group_title("Compute"),
+            grouped_card(vec![
+                picker_row(
+                    "Profile",
                     OpenPicker::HardwarePreset,
                     app.open_picker,
-                    app.hw_preset.label().to_owned(),
+                    app.hw_preset.label(),
                     preset_options,
                 ),
-                hairline(),
-                kv_line(
-                    "Processor & SIMD",
-                    format!("{} ({} cores · {})", hw.cpu.brand, hw.cpu.logical_cores, hw.cpu.simd_tier())
-                ),
-                kv_line(
-                    "System memory",
-                    format!(
-                        "{:.1} GB available / {:.1} GB total",
-                        hw.memory.available_ram_mb as f64 / 1024.0,
-                        hw.memory.total_ram_mb as f64 / 1024.0
-                    )
-                ),
-                kv_line("Graphics adapter", gpu_desc),
-                kv_line(
-                    "Memory fit",
-                    format!(
-                        "{} peak / {:.1} GB safe budget ({:.0}% free)",
-                        format_size_mb(ps.estimated_peak_mb),
-                        ps.device_budget_mb / 1024.0,
-                        ps.headroom_pct
-                    )
-                ),
-            ]
-            .spacing(11),
-        ),
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("EXECUTION TARGET & MEMORY OPTIMIZATIONS"),
-                    space().width(Fill),
-                    button(text("Auto-tune for hardware").size(12).font(style::LABEL))
-                        .padding([6, 12])
-                        .on_press(Message::ApplyHardwareOptimizationPlan)
-                        .style(style::control_button),
-                ]
-                .align_y(Center),
-                target_row,
-                prec_row,
-                hairline(),
-                inline_stepper(
-                    "CPU worker threads",
-                    "Parallel Rayon threads used for host tensor ops.",
+                pill_choice_row("Target", target_choices),
+                pill_choice_row("Precision", prec_choices),
+                stepper_row(
+                    "Threads",
                     app.cfg.hyper.compute_threads.to_string(),
                     Message::AdjustComputeThreads(-1),
                     Message::AdjustComputeThreads(1),
                 ),
-                inline_stepper(
-                    "Micro-batch size",
-                    "Sequences processed per forward/backward pass.",
+                stepper_row(
+                    "Batch Size",
                     app.cfg.hyper.batch_size.to_string(),
                     Message::AdjustBatchSize(-1),
                     Message::AdjustBatchSize(1),
                 ),
-                inline_stepper(
-                    "Gradient accumulation",
-                    "Accumulates detached micro-step gradients before updating weights to save RAM.",
+                stepper_row(
+                    "Grad Accum",
                     format!("{}×", app.cfg.hyper.grad_accum_steps),
                     Message::AdjustGradAccum(-1),
                     Message::AdjustGradAccum(1),
                 ),
-                switch_row(
-                    "Low-memory activation slicing",
-                    "Splits micro-batches with immediate backward release to halve peak activation RAM.",
+                toggle_row(
+                    "Activation Slicing",
                     exec.activation_checkpointing,
                     Message::ToggleActivationCheckpointing,
                 ),
-                switch_row(
-                    "Align vocabulary to hardware tiles",
-                    "Pads embedding & LM-head rows to 64× (CPU SIMD) or 128× (GPU tiles).",
+                toggle_row(
+                    "Tile-Align Vocab",
                     exec.pad_vocab_for_hardware,
                     Message::ToggleHardwareVocabPad,
                 ),
-            ]
-            .spacing(13),
-        ),
-        advanced_toggle_bar(
-            app.advanced_open,
-            "256×256 CPU vs WGSL GPU kernel benchmark and generated optimization_plan.toml."
-        ),
-        adv_card,
+                action_row(
+                    "Optimize",
+                    format!("{:.0}% headroom", ps.headroom_pct),
+                    "Auto-Tune",
+                    Some(Message::ApplyHardwareOptimizationPlan),
+                ),
+            ]),
+        ]
+        .spacing(6),
+        disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
+        adv,
     ]
     .spacing(16)
     .into()
 }
 
-// ── 5. REPRODUCIBILITY SECTION ───────────────────────────────────────────────
+// ── 5. SEEDS ─────────────────────────────────────────────────────────────────
 
-fn repro_section(app: &App) -> Element<'_, Message> {
+fn seeds_tab(app: &App) -> Element<'_, Message> {
     let seeds = &app.cfg.seeds;
     let prng_opts = PrngAlgorithm::ALL
         .into_iter()
         .map(|a| {
             (
                 a.label().to_owned(),
-                "portable".to_owned(),
+                String::new(),
                 seeds.algorithm == a,
                 Message::SelectPrngAlgorithm(a),
             )
         })
         .collect();
 
-    let adv_card: Element<'_, Message> = if app.advanced_open {
-        let sha_line = app
+    let adv: Element<'_, Message> = if app.advanced_open {
+        let sha_short = app
             .genesis_report
             .as_ref()
-            .map(|r| {
-                format!(
-                    "Step-0 SHA-256: {}  ({} tensors · μ={:+.4}, σ={:.4})",
-                    r.sha256_hex, r.total_tensors, r.global_mean, r.global_std
-                )
-            })
-            .unwrap_or_else(|| "No step-0 inspection cached yet.".to_owned());
+            .map(|r| r.sha256_hex.chars().take(16).collect::<String>())
+            .unwrap_or_else(|| "—".to_owned());
 
-        card_panel(
-            column![
-                row![
-                    card_eyebrow("SUBSYSTEM SEEDS & STEP-0 TENSOR PROVENANCE"),
-                    space().width(Fill),
-                    button(text("Inspect step-0").size(11.5))
-                        .padding([4, 10])
-                        .on_press(Message::InspectGenesisNow)
-                        .style(style::tiny_button),
-                ]
-                .align_y(Center),
-                dropdown_picker(
-                    OpenPicker::PrngEngine,
-                    app.open_picker,
-                    seeds.algorithm.label().to_owned(),
-                    prng_opts,
-                ),
-                switch_row(
-                    "Derive subsystem seeds from master seed",
-                    "Keeps weight init, data shuffle, MoE jitter, and chat sampling collision-free.",
-                    seeds.lock_subsystems_to_master,
-                    Message::ToggleLockSubsystemsToMaster,
-                ),
-                row![
-                    column![
-                        text("Weight seed").size(11.5).color(style::DIM),
-                        text_input("weight", &app.weight_seed_input)
-                            .on_input(Message::EditWeightSeed)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Data seed").size(11.5).color(style::DIM),
-                        text_input("data", &app.data_seed_input)
-                            .on_input(Message::EditDataSeed)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                    column![
-                        text("Sampling seed").size(11.5).color(style::DIM),
-                        text_input("42", &app.sample_seed_input)
-                            .on_input(Message::EditSampleSeed)
-                            .padding([8, 10])
-                            .size(12.5)
-                            .style(style::composer_input),
-                    ]
-                    .spacing(4)
-                    .width(FillPortion(1)),
-                ]
-                .spacing(10),
-                hairline(),
-                text(sha_line).size(12).color(style::GREY),
-                column![
-                    text("Reload initial random state from saved .safetensors (optional)")
-                        .size(12)
-                        .color(style::GREY),
-                    text_input(
-                        "Leave empty to sample fresh from seed, or paste /path/to/genesis_step0.safetensors",
-                        &seeds.genesis_reload_path
-                    )
-                    .on_input(Message::EditGenesisReloadPath)
-                    .padding([8, 10])
-                    .size(12.5)
-                    .style(style::composer_input),
-                ]
-                .spacing(4),
-            ]
-            .spacing(12),
-        )
+        grouped_card(vec![
+            picker_row(
+                "PRNG",
+                OpenPicker::PrngEngine,
+                app.open_picker,
+                seeds.algorithm.label(),
+                prng_opts,
+            ),
+            toggle_row(
+                "Derive Sub-Seeds",
+                seeds.lock_subsystems_to_master,
+                Message::ToggleLockSubsystemsToMaster,
+            ),
+            input_row("Weight Seed", "42", &app.weight_seed_input, 140, Message::EditWeightSeed),
+            input_row("Data Seed", "42", &app.data_seed_input, 140, Message::EditDataSeed),
+            input_row("Sample Seed", "42", &app.sample_seed_input, 140, Message::EditSampleSeed),
+            action_row("Step-0 Hash", sha_short, "Verify", Some(Message::InspectGenesisNow)),
+            input_row(
+                "Reload File",
+                "genesis_step0.safetensors",
+                &seeds.genesis_reload_path,
+                240,
+                Message::EditGenesisReloadPath,
+            ),
+        ])
     } else {
         space().height(0).into()
     };
 
     column![
-        card_panel(
-            column![
-                card_eyebrow("SEED & PROVENANCE ARCHIVE"),
-                text("Keeping the same seed produces the exact same starting weights across Windows, macOS, and Linux.")
-                    .size(12.5)
-                    .color(style::GREY),
-                row![
-                    text_input("42", &app.seed_input)
-                        .on_input(Message::EditMasterSeed)
-                        .padding([9, 11])
-                        .size(13)
-                        .width(220)
-                        .style(style::composer_input),
-                    button(text("Randomize seed").size(12.5))
-                        .padding([8, 14])
-                        .on_press(Message::RandomizeSeed)
-                        .style(style::control_button),
-                ]
-                .spacing(8)
-                .align_y(Center),
-                hairline(),
-                switch_row(
-                    "Save starting random weights (genesis_step0.safetensors)",
-                    "Archives the untouched step-0 brain before training begins so any experiment can be audited or replayed.",
+        column![
+            group_title("Reproducibility"),
+            grouped_card(vec![
+                container(
+                    row![
+                        text("Master Seed").size(13.5).color(style::WHITE).width(Fill),
+                        text_input("42", &app.seed_input)
+                            .on_input(Message::EditMasterSeed)
+                            .padding([6, 10])
+                            .size(13)
+                            .width(120)
+                            .style(style::composer_input),
+                        button(text("Random").size(12))
+                            .padding([5, 10])
+                            .on_press(Message::RandomizeSeed)
+                            .style(style::tiny_button),
+                    ]
+                    .spacing(8)
+                    .align_y(Center),
+                )
+                .width(Fill)
+                .padding([8, 16])
+                .into(),
+                toggle_row(
+                    "Save Initial Weights",
                     seeds.auto_export_genesis_init,
                     Message::ToggleAutoExportGenesis,
                 ),
-                row![
-                    button(text("Export setup & hardware JSON").size(12.5))
-                        .padding([8, 14])
-                        .on_press(Message::ExportProvenanceBundle {
-                            include_genesis_weights: false
-                        })
-                        .style(style::control_button),
-                    button(text("Export setup + starting weights").size(12.5))
-                        .padding([8, 14])
-                        .on_press(Message::ExportProvenanceBundle {
-                            include_genesis_weights: true
-                        })
-                        .style(style::control_button),
-                ]
-                .spacing(8),
-            ]
-            .spacing(14),
-        ),
-        advanced_toggle_bar(
-            app.advanced_open,
-            "PRNG algorithm selector, independent subsystem seeds, step-0 SHA-256 hash, and genesis reload."
-        ),
-        adv_card,
+                action_row(
+                    "Provenance",
+                    "JSON + step-0 weights".to_owned(),
+                    "Export",
+                    Some(Message::ExportProvenanceBundle {
+                        include_genesis_weights: true,
+                    }),
+                ),
+            ]),
+        ]
+        .spacing(6),
+        disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
+        adv,
     ]
     .spacing(16)
     .into()
 }
 
-// ── 6. STORAGE & VAULT SECTION ───────────────────────────────────────────────
+// ── 6. VAULT ─────────────────────────────────────────────────────────────────
 
-fn storage_section(app: &App) -> Element<'_, Message> {
+fn vault_tab(app: &App) -> Element<'_, Message> {
     let dir_str = storage::app_dir(APP_ID)
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "(unavailable)".to_owned());
+        .unwrap_or_else(|| "—".to_owned());
+
+    let secret_row = |label: &'static str,
+                      draft: &str,
+                      on_in: fn(RedactedInput) -> Message,
+                      save_msg: Message,
+                      clear_msg: Message|
+     -> Element<'_, Message> {
+        container(
+            row![
+                text(label).size(13.5).color(style::WHITE).width(120),
+                text_input("Token…", draft)
+                    .secure(true)
+                    .on_input(move |s| on_in(RedactedInput(Zeroizing::new(s))))
+                    .padding([6, 10])
+                    .size(13)
+                    .width(Fill)
+                    .style(style::composer_input),
+                button(text("Save").size(12))
+                    .padding([5, 10])
+                    .on_press(save_msg)
+                    .style(style::control_button),
+                button(text("Clear").size(12))
+                    .padding([5, 8])
+                    .on_press(clear_msg)
+                    .style(style::ghost_button),
+            ]
+            .spacing(8)
+            .align_y(Center),
+        )
+        .width(Fill)
+        .padding([8, 16])
+        .into()
+    };
 
     column![
-        card_panel(
-            column![
-                card_eyebrow("RUN NAME & LOCAL STORAGE"),
-                text("Run name").size(12).color(style::GREY),
-                text_input("Run name…", &app.cfg.name)
-                    .on_input(Message::EditRunName)
-                    .padding([9, 11])
-                    .size(13)
-                    .style(style::composer_input),
-                kv_line("Storage folder", dir_str),
-            ]
-            .spacing(10),
-        ),
-        card_panel(
-            column![
-                card_eyebrow("OS CREDENTIAL VAULT (OPTIONAL REMOTE DATASETS)"),
-                text("Tokens are stored in your OS credential store and never written to JSON or logs.")
-                    .size(12.5)
-                    .color(style::GREY),
-                row![
-                    text_input("Paste Hugging Face token…", &app.hf_secret_draft.0)
-                        .secure(true)
-                        .on_input(|s| Message::EditHfSecretInput(RedactedInput(Zeroizing::new(s))))
-                        .padding([9, 11])
-                        .size(13)
-                        .width(Fill)
-                        .style(style::composer_input),
-                    button(text("Save").size(12))
-                        .padding([8, 14])
-                        .on_press(Message::SaveHfSecretToVault)
-                        .style(style::control_button),
-                    button(text("Clear").size(12))
-                        .padding([8, 12])
-                        .on_press(Message::ClearHfSecretFromVault)
-                        .style(style::tiny_button),
-                ]
-                .spacing(8)
-                .align_y(Center),
-                row![
-                    text_input("Paste Kaggle API token…", &app.kaggle_secret_draft.0)
-                        .secure(true)
-                        .on_input(|s| Message::EditKaggleSecretInput(RedactedInput(Zeroizing::new(s))))
-                        .padding([9, 11])
-                        .size(13)
-                        .width(Fill)
-                        .style(style::composer_input),
-                    button(text("Save").size(12))
-                        .padding([8, 14])
-                        .on_press(Message::SaveKaggleSecretToVault)
-                        .style(style::control_button),
-                    button(text("Clear").size(12))
-                        .padding([8, 12])
-                        .on_press(Message::ClearKaggleSecretFromVault)
-                        .style(style::tiny_button),
-                ]
-                .spacing(8)
-                .align_y(Center),
-            ]
-            .spacing(12),
-        ),
-        card_panel(
-            column![
-                card_eyebrow("DATA WIPE"),
-                text("Clears local Archx Training state only; Archx Agent files are never touched.")
-                    .size(12.5)
-                    .color(style::GREY),
-                row![
-                    button(text("Wipe saved runs").size(12))
-                        .padding([7, 12])
-                        .on_press(Message::WipeArea(AREA_RUNS))
-                        .style(style::tiny_button),
-                    button(text("Wipe journal").size(12))
-                        .padding([7, 12])
-                        .on_press(Message::WipeArea(AREA_JOURNAL))
-                        .style(style::tiny_button),
-                    button(text("Wipe preferences").size(12))
-                        .padding([7, 12])
-                        .on_press(Message::WipeArea(AREA_SETTINGS))
-                        .style(style::tiny_button),
-                ]
-                .spacing(8),
-            ]
-            .spacing(10),
-        ),
+        column![
+            group_title("Run"),
+            grouped_card(vec![
+                input_row("Name", "Run name…", &app.cfg.name, 220, Message::EditRunName),
+                stat_row("Storage", dir_str),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Credentials"),
+            grouped_card(vec![
+                secret_row(
+                    "Hugging Face",
+                    &app.hf_secret_draft.0,
+                    Message::EditHfSecretInput,
+                    Message::SaveHfSecretToVault,
+                    Message::ClearHfSecretFromVault,
+                ),
+                secret_row(
+                    "Kaggle",
+                    &app.kaggle_secret_draft.0,
+                    Message::EditKaggleSecretInput,
+                    Message::SaveKaggleSecretToVault,
+                    Message::ClearKaggleSecretFromVault,
+                ),
+            ]),
+            group_footer("Stored in your OS keychain."),
+        ]
+        .spacing(6),
+        column![
+            group_title("Reset"),
+            grouped_card(vec![
+                action_row("Saved Runs", String::new(), "Clear", Some(Message::WipeArea(AREA_RUNS))),
+                action_row("Journal", String::new(), "Clear", Some(Message::WipeArea(AREA_JOURNAL))),
+                action_row(
+                    "Preferences",
+                    String::new(),
+                    "Reset",
+                    Some(Message::WipeArea(AREA_SETTINGS)),
+                ),
+            ]),
+        ]
+        .spacing(6),
     ]
     .spacing(16)
     .into()

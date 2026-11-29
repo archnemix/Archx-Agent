@@ -1,4 +1,4 @@
-# Purpose: Compiles, tests, screenshots the Archx-Agent-aligned clean UI, and packages the standalone Windows archx-training.exe.
+# Purpose: Compiles, tests, screenshots the Apple-minimalist Training UI, and packages the standalone Windows archx-training.exe.
 name: Training Studio Standalone Build & GUI Review
 
 on:
@@ -27,7 +27,7 @@ jobs:
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Test workspace, build standalone binary, and capture clean UI screenshots
+      - name: Test workspace, build standalone binary, and capture Apple-minimalist UI screenshots
         shell: bash
         run: |
           set -euo pipefail
@@ -39,22 +39,23 @@ jobs:
             cargo test --workspace --locked
             echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
             CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
-          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/linux-clean-ui.log
+          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/linux-apple-ui.log
 
           xvfb-run -a env \
             ARCHX_SNAPSHOT_SIZE=wide \
             ARCHX_SNAPSHOT_EMPTY=1 \
             ARCHX_TRAINING_SURFACE=pipeline \
             ARCHX_TRAINING_STAGE=train \
-            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/clean-01-train-launch.png" \
-            ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-clean-ui.log 2>&1
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/apple-01-train-launch.png" \
+            ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
 
           for spec in \
-            "clean-02-train-chart:pipeline:train:normal" \
-            "clean-03-setup-model-size:pipeline:architecture:normal" \
-            "clean-04-setup-hardware:pipeline:hardware:normal" \
-            "clean-05-setup-vocab:pipeline:tokenizer:normal" \
-            "clean-06-playground:playground:train:normal"; do
+            "apple-02-train-chart:pipeline:train:normal" \
+            "apple-03-setup-model:pipeline:architecture:normal" \
+            "apple-04-setup-hardware:pipeline:hardware:normal" \
+            "apple-05-setup-vocab:pipeline:tokenizer:normal" \
+            "apple-06-playground:playground:train:normal" \
+            "apple-07-monitor:neural:train:normal"; do
             IFS=":" read -r slug surf stg mode <<< "$spec"
             out="apps/training/docs/Test_Results/visual/${slug}.png"
             xvfb-run -a env \
@@ -63,7 +64,7 @@ jobs:
               ARCHX_TRAINING_SURFACE="$surf" \
               ARCHX_TRAINING_STAGE="$stg" \
               ARCHX_SNAPSHOT="$out" \
-              ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-clean-ui.log 2>&1
+              ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
             test -s "$out"
           done
       - name: Commit Linux test logs and screenshots
@@ -72,7 +73,7 @@ jobs:
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/
-          git diff --cached --quiet || (git commit -m 'Record clean Archx-Agent-style Training UI screenshots (Linux)' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
+          git diff --cached --quiet || (git commit -m 'Record Apple-minimalist Training UI screenshots (Linux)' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
 
   windows:
     needs: linux
@@ -94,23 +95,23 @@ jobs:
             cargo test -p archx-training --locked
             echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
             CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
-          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/windows-clean-ui.log
+          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/windows-apple-ui.log
 
-          python -c 'import pathlib,struct; data=pathlib.Path("target/release/archx-training.exe").read_bytes(); pe=struct.unpack_from("<I",data,0x3c)[0]; subsystem=struct.unpack_from("<H",data,pe+92)[0]; assert subsystem==2, f"Expected GUI subsystem 2, found {subsystem}"; print("PASS: Windows GUI subsystem 2 (no console)")' >> apps/training/docs/Test_Results/non_visual/windows-clean-ui.log 2>&1
-          powershell.exe -NoProfile -Command '$info=(Get-Item "target/release/archx-training.exe").VersionInfo; if ($info.CompanyName -ne "Archnemix" -or $info.ProductName -ne "Archx AI Lab - Model Training") { throw "Incorrect PE product metadata: $($info.CompanyName) / $($info.ProductName)" }; Write-Output "PASS: Archnemix Windows product metadata verified"' >> apps/training/docs/Test_Results/non_visual/windows-clean-ui.log 2>&1
+          python -c 'import pathlib,struct; data=pathlib.Path("target/release/archx-training.exe").read_bytes(); pe=struct.unpack_from("<I",data,0x3c)[0]; subsystem=struct.unpack_from("<H",data,pe+92)[0]; assert subsystem==2, f"Expected GUI subsystem 2, found {subsystem}"; print("PASS: Windows GUI subsystem 2 (no console)")' >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          powershell.exe -NoProfile -Command '$info=(Get-Item "target/release/archx-training.exe").VersionInfo; if ($info.CompanyName -ne "Archnemix" -or $info.ProductName -ne "Archx AI Lab - Model Training") { throw "Incorrect PE product metadata: $($info.CompanyName) / $($info.ProductName)" }; Write-Output "PASS: Archnemix Windows product metadata verified"' >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
 
           ARCHX_SNAPSHOT_SIZE=wide \
             ARCHX_SNAPSHOT_EMPTY=1 \
             ARCHX_TRAINING_SURFACE=pipeline \
             ARCHX_TRAINING_STAGE=train \
-            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/win-clean-01-train-launch.png" \
-            ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-clean-ui.log 2>&1
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/win-apple-01-train-launch.png" \
+            ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
 
           for spec in \
-            "win-clean-02-train-chart:pipeline:train:normal" \
-            "win-clean-03-setup-model-size:pipeline:architecture:normal" \
-            "win-clean-04-setup-hardware:pipeline:hardware:normal" \
-            "win-clean-06-playground:playground:train:normal"; do
+            "win-apple-02-train-chart:pipeline:train:normal" \
+            "win-apple-03-setup-model:pipeline:architecture:normal" \
+            "win-apple-04-setup-hardware:pipeline:hardware:normal" \
+            "win-apple-06-playground:playground:train:normal"; do
             IFS=":" read -r slug surf stg mode <<< "$spec"
             out="apps/training/docs/Test_Results/visual/${slug}.png"
             ARCHX_SNAPSHOT_SIZE=wide \
@@ -118,7 +119,7 @@ jobs:
               ARCHX_TRAINING_SURFACE="$surf" \
               ARCHX_TRAINING_STAGE="$stg" \
               ARCHX_SNAPSHOT="$out" \
-              ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-clean-ui.log 2>&1
+              ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
             test -s "$out"
           done
 
@@ -136,4 +137,4 @@ jobs:
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/ apps/training/deliverables/windows/
-          git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe with clean Archx-Agent UI' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
+          git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe with Apple-minimalist UI' && git pull --rebase origin arena/0cc2c3bf-archx-agent && git push origin HEAD:arena/0cc2c3bf-archx-agent)
