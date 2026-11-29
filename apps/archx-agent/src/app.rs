@@ -827,7 +827,9 @@ impl App {
     pub(crate) fn apply_memory_stage(&mut self) {
         use archx_shared::memory::Item;
         let stage = self.memory_stage();
-        for item in [Item::ChatBodies, Item::ModelCatalog, Item::ModelMeta] {
+        // Catalogs share the transcript document. Releasing them here would
+        // cause a later chat save to overwrite the persisted catalog.
+        for item in [Item::ChatBodies, Item::ModelMeta] {
             if !self.memory_budget.keeps(stage, item) { self.release(item); }
         }
         // A visible conversation needs its parsed Markdown. If it was dropped,

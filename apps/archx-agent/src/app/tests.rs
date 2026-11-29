@@ -555,7 +555,7 @@ fn key_rate_limits_do_not_disable_the_tested_model() {
 }
 
 #[test]
-fn runtime_stage_releases_both_catalog_copies_but_keeps_saved_models() {
+fn runtime_stage_keeps_catalog_safe_for_future_chat_saves() {
     use archx_shared::memory::{Item, Stage};
     let _dir = ConfigDir::new("stage-catalog");
     let mut app = configured();
@@ -569,8 +569,10 @@ fn runtime_stage_releases_both_catalog_copies_but_keeps_saved_models() {
     assert_eq!(app.store.catalogs[provider.index()].len(), 1);
     assert_eq!(app.settings.catalog[provider.index()].len(), 1);
     app.enter_surface("agent");
-    assert!(app.store.catalogs[provider.index()].is_empty());
-    assert!(app.settings.catalog[provider.index()].is_empty());
+    assert_eq!(app.store.catalogs[provider.index()].len(), 1);
+    assert_eq!(app.settings.catalog[provider.index()].len(), 1);
+    app.persist_chats_store();
+    assert_eq!(archx_shared::transcripts::ChatStore::load().unwrap().catalogs[provider.index()].len(), 1);
     assert_eq!(app.settings.models[provider.index()].len(), 2);
 }
 
@@ -605,5 +607,5 @@ fn changing_a_different_stage_does_not_release_the_current_cache() {
     let _ = app.update(Message::ToggleRuntime(Stage::Launcher, Item::ModelCatalog));
     assert_eq!(app.store.catalogs[provider.index()].len(), 1);
     let _ = app.leave_app();
-    assert!(app.store.catalogs[provider.index()].is_empty());
+    assert_eq!(app.store.catalogs[provider.index()].len(), 1);
 }

@@ -21,7 +21,7 @@ Existing open context caps, summarization, request pacing, and runtime-memory wo
 
 - Model-test failures are deselected; an HTTP key-rate-limit is no longer misclassified as a model failure. Automated coverage exists; a live provider retest is still needed.
 - The provider picker can show vault key counts. Chat now refreshes an empty key list before sending and preserves the draft on lookup failure; the live Windows vault journey still needs checking.
-- Memory now has a Runtime memory subpage with stage labels. Stage transitions now apply supported cache decisions, with regression tests; GUI and live behavior still need verification.
+- Memory now has a Runtime memory subpage with stage labels. Stage transitions apply supported cache decisions, with regression tests; catalog release is disabled because catalogs share the chat storage document, and GUI and live behavior still need verification.
 - Free-tier models are grouped by provider with search and a detail dialog. Source and staleness are shown; verify against live provider data before relying on limits.
 - App-specific scale, Agent scope, and chat wipe controls were removed from launcher settings. General → Personalisation now contains optional names and Agent display controls; names are sent to the selected provider with chat requests.
 - The Debug export reports its destination, and About identifies Archnemix and the public repository. Full request/response capture with safe credential redaction is not implemented.

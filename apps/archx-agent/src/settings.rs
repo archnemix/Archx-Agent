@@ -854,7 +854,7 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
         ].spacing(8).align_y(Center);
         for stage in archx_shared::memory::Stage::ALL {
             let keep = budget.keeps(stage, item);
-            let supported = !matches!(item, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal);
+            let supported = !matches!(item, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal | archx_shared::memory::Item::ModelCatalog);
             row = row.push(button(text(if !supported { "fixed" } else if keep { "keep" } else { "drop" }).size(10)
                 .color(if keep { style::WHITE } else { style::DIM }))
                 .width(60).padding([5, 8]).on_press_maybe(supported.then_some(Message::ToggleRuntime(stage, item)))
@@ -880,7 +880,7 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
             ].spacing(8),
             matrix,
             space().height(8),
-            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. The choice applies when the stage begins. A visible chat may re-parse its text when needed. Fixed rows cannot safely be released here.")
+            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. The choice applies when the stage begins. A visible chat may re-parse its text when needed. Catalog, journal and key-rotation rows are fixed until they can be unloaded safely.")
                 .size(10.5).color(style::DIM)
         ].width(Fill)),
         surface(column![

@@ -551,7 +551,7 @@ impl App {
                 self.settings.saved_run = Some(run);
                 self.persist_tests();
             }
-            Message::ToggleRuntime(_, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal) => {}
+            Message::ToggleRuntime(_, archx_shared::memory::Item::KeyHealth | archx_shared::memory::Item::DebugJournal | archx_shared::memory::Item::ModelCatalog) => {}
             Message::ToggleRuntime(stage, item) => {
                 self.memory_budget.toggle(stage, item);
                 if stage == self.memory_stage() { self.apply_memory_stage(); }
