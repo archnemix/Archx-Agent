@@ -138,21 +138,18 @@ fn node_style(hovered: bool, blocked: bool) -> button::Style {
 /// The full ribbon: six nodes, chevron separators, and the run label with its
 /// step cursor pinned at the right edge.
 pub fn ribbon<'a>(
-    state: &'a PipelineState,
+    state: PipelineState,
     running: Option<Stage>,
-    run_label: &str,
+    run_label: &'a str,
     step_cursor: Option<usize>,
 ) -> Element<'a, Message> {
-    let focus = state.focus;
     let mut nodes = row![].spacing(2);
     for (i, stage) in Stage::ORDER.iter().enumerate() {
         if i > 0 {
             nodes = nodes.push(text("▸").size(11).color(style::MUTED_2));
         }
-        // The focused node renders with its Active status; node_status already
-        // reads state.focus, so nothing extra is needed.
-        let _ = focus;
-        nodes = nodes.push(node(state, running, *stage, (i + 1) as u8).into());
+        // node_status already reads state.focus for the Active status.
+        nodes = nodes.push(node(&state, running, *stage, (i + 1) as u8));
     }
 
     let label = if run_label.is_empty() { "no active run" } else { run_label };

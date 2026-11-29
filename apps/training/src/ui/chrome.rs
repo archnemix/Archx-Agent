@@ -750,7 +750,7 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
             .map(|r| r.slug.clone())
             .unwrap_or_default();
         let step_cursor = app.history.last().map(|p| p.step);
-        let ribbon = crate::ui::pipeline_canvas::ribbon(&pipeline, running, &run_label, step_cursor);
+        let ribbon = crate::ui::pipeline_canvas::ribbon(pipeline, running, &run_label, step_cursor);
         column![
             container(ribbon)
                 .width(Fill)
