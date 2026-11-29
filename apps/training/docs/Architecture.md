@@ -89,7 +89,7 @@ context:
 - `pipeline/stages.rs` holds the GUI-free four-step contracts + verdicts;
   `labs/` holds the per-lab descriptors (corpus priority, defaults, metrics).
 
-**R2 status (Training Studio — in progress).**
+**R2 status (Training Studio — complete).**
 - ✅ **Saveable run report** (user-requested): `engine/report.rs` builds a
   `RunReport` (meta: preset/architecture/routing/batch/steps/optimizer/LR/
   seed/data label+sha256+tokens/hardware line/workload; steps: every
@@ -103,9 +103,19 @@ context:
   latest `NeuralSnapshot` — 16×16 weight & gradient heatmaps with peaks
   plus the MoE expert-load strip — so the parameters are visibly changing
   while the model learns.
-- ⏳ Stage 02 Architecture & Ratio Sizing → stage screen with Live Spec
-  Card inspector; stage 03 Compute & Benchmark polish (one-time calibration
-  + recommended max size + time estimator surfacing).
+- ✅ **Stage 02 Architecture — Live Spec inspector**: a read-only card at
+  the top of the Model tab renders the selected architecture as one human
+  line (`{L}L × {d}d × {H}H ({head_dim}) · seq · activation · pos-encoding ·
+  norm placement · FFN · tie-embeddings`) plus Routing / Context / KV-heads /
+  Parameters / Per-layer / Safetensors rows — re-derived from `RunConfig` on
+  every render, so every knob update resizes the readout live.
+- ✅ **Stage 03 Compute — Capacity & Time Estimator**: card on the Hardware
+  tab surfacing the trainable-max parameter count for the probed host
+  (≈60% of available RAM ÷ 16 B/param fp32+grads+Adam working set), current
+  model size, headroom ratio (with a "consider a smaller model" cue when
+  over limit), and the active workload setup's ETA + planned tokens @
+  tokens/s — complementing the existing one-time calibration (Run
+  Benchmark) and per-tier detail lines.
 
 ```
 src/
