@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use candle_core::{Device, Tensor};
 use candle_nn::VarMap;
 
-use crate::config::{ComputeTarget, RunConfig, SamplingConfig};
+use serde::{Deserialize, Serialize};
+
+use crate::config::{ComputeTarget, RunConfig, SamplingConfig, WorkloadMode};
 use crate::dataset::PreparedDataset;
 use crate::hardware::{HardwareProfile, OptimizationPlan, run_wgsl_tiled_sgemm};
 use crate::optim::{StepOptimizer, scheduled_lr};
@@ -19,14 +21,43 @@ use crate::telemetry::{NeuralSnapshot, StepPoint, TelemetryMode, capture_neural_
 use crate::tokenizer::{ASSISTANT_ID, EOS_ID, LabTokenizer, PAD_ID, USER_ID};
 use crate::transformer::TransformerModel;
 
-/// Shared lock-free flags allowing the UI to pause, resume, snapshot, save, or stop a live run.
+/// Disk-persisted checkpoint metadata enabling "Pause tonight, Resume tomorrow" across restarts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResumeStateMeta {
+    pub completed_step: usize,
+    pub total_steps: usize,
+    pub best_loss: Option<f32>,
+    pub lr_backoff: f64,
+    pub cursor: usize,
+    pub order: Vec<usize>,
+    pub history: Vec<StepPoint>,
+    pub saved_at_unix: u64,
+}
+
+pub fn load_resume_state(run_dir: &Path) -> Option<ResumeStateMeta> {
+    let r_dir = run_dir.join("resume");
+    if !r_dir.join("model.safetensors").is_file() || !r_dir.join("optimizer.safetensors").is_file()
+    {
+        return None;
+    }
+    let bytes = std::fs::read(r_dir.join("resume_state.json")).ok()?;
+    serde_json::from_slice::<ResumeStateMeta>(&bytes).ok()
+}
+
+pub fn clear_resume_state(run_dir: &Path) {
+    let _ = std::fs::remove_dir_all(run_dir.join("resume"));
+}
+
+/// Shared lock-free flags allowing the UI to pause, resume, snapshot, save, throttle, or stop a live run.
 pub struct TrainControl {
     pub stop: AtomicBool,
     pub paused: AtomicBool,
     pub save_now: AtomicBool,
+    pub save_resume_on_pause: AtomicBool,
     pub snapshot_now: AtomicBool,
     pub telemetry_mode: AtomicU8,
     pub inspected_layer: AtomicUsize,
+    pub pacing_sleep_ms: AtomicUsize,
 }
 
 impl TrainControl {
@@ -35,10 +66,21 @@ impl TrainControl {
             stop: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             save_now: AtomicBool::new(false),
+            save_resume_on_pause: AtomicBool::new(false),
             snapshot_now: AtomicBool::new(false),
             telemetry_mode: AtomicU8::new(mode as u8),
             inspected_layer: AtomicUsize::new(inspected_layer),
+            pacing_sleep_ms: AtomicUsize::new(0),
         })
+    }
+
+    pub fn set_workload_pacing(&self, mode: WorkloadMode) {
+        let ms = match mode {
+            WorkloadMode::Idle | WorkloadMode::Custom => 0,
+            WorkloadMode::LightWork => 3,
+            WorkloadMode::HeavyWork => 12,
+        };
+        self.pacing_sleep_ms.store(ms, Ordering::Relaxed);
     }
 }
 
@@ -58,6 +100,11 @@ pub enum TrainEvent {
         tag: String,
         step: usize,
         loss: f32,
+        path: PathBuf,
+    },
+    ResumeSaved {
+        step: usize,
+        total_steps: usize,
         path: PathBuf,
     },
     Journal(String),
@@ -84,14 +131,31 @@ pub enum GenerationEvent {
     },
 }
 
-/// Runs the complete hardware-aware training pipeline on a dedicated Rayon pool, invoking `emit`
-/// as each step, genesis export, checkpoint, or sampled neural snapshot completes.
+/// Runs the complete hardware-aware training pipeline from scratch (`resume_from_disk = false`).
 pub fn execute_training_pipeline<F>(
+    run_cfg: RunConfig,
+    dataset: PreparedDataset,
+    tokenizer: LabTokenizer,
+    run_dir: PathBuf,
+    control: Arc<TrainControl>,
+    emit: F,
+) -> Result<(), String>
+where
+    F: FnMut(TrainEvent) + Send,
+{
+    execute_training_pipeline_with_resume(run_cfg, dataset, tokenizer, run_dir, control, false, emit)
+}
+
+/// Runs or resumes the hardware-aware training pipeline on a dedicated Rayon pool.
+/// When `resume_from_disk == true`, restores exact weights, AdamW/Muon/Lion moments, batch cursor,
+/// and loss curve from `run_dir/resume/` so users can pause tonight and continue tomorrow seamlessly.
+pub fn execute_training_pipeline_with_resume<F>(
     mut run_cfg: RunConfig,
     dataset: PreparedDataset,
     tokenizer: LabTokenizer,
     run_dir: PathBuf,
     control: Arc<TrainControl>,
+    resume_from_disk: bool,
     mut emit: F,
 ) -> Result<(), String>
 where
@@ -270,18 +334,9 @@ where
         let mut optimizer = StepOptimizer::new(&model.varmap, &run_cfg.hyper)
             .map_err(|e| format!("Failed initializing optimizer: {e}"))?;
 
-        let mut data_rng = Rng::with_algorithm(data_seed, prng_algo);
-        let mut stoch_rng = Rng::with_algorithm(stochastic_seed, prng_algo);
-        let mut best_loss = f32::INFINITY;
-        let mut healthy_backup = snapshot_varmap(&model.varmap);
-        let mut lr_backoff = 1.0f64;
-
         let total_steps = run_cfg.hyper.total_steps.max(1);
         let raw_batch_size = run_cfg.hyper.batch_size.max(1);
         let raw_accum_steps = run_cfg.hyper.grad_accum_steps.max(1);
-        // When Activation Checkpointing / Low-Memory Micro-Slicing is enabled and batch_size >= 2,
-        // split each micro-batch into 2 smaller sub-passes with immediate per-sub-pass backward()
-        // so live activation RAM drops by ~2× while preserving exact mathematical gradients!
         let (batch_size, accum_steps) =
             if run_cfg.hardware_exec.activation_checkpointing && raw_batch_size >= 2 {
                 let half = (raw_batch_size / 2).max(1);
@@ -293,12 +348,85 @@ where
         let ce_chunk = run_cfg.hardware_exec.fused_ce_chunk_tokens;
         let seq_len = model_cfg.seq_len;
 
+        let mut data_rng = Rng::with_algorithm(data_seed, prng_algo);
+        let mut stoch_rng = Rng::with_algorithm(stochastic_seed, prng_algo);
+        let mut best_loss = f32::INFINITY;
+        let mut lr_backoff = 1.0f64;
         let mut order: Vec<usize> = (0..train_windows.len()).collect();
         data_rng.shuffle(&mut order);
         let mut cursor = 0usize;
+        let mut start_step = 1usize;
+        let mut history_log: Vec<StepPoint> = Vec::with_capacity(total_steps);
 
-        for step in 1..=total_steps {
+        if resume_from_disk {
+            if let Some(meta) = load_resume_state(&run_dir) {
+                let resume_dir = run_dir.join("resume");
+                if meta.completed_step < total_steps
+                    && model
+                        .load_weights_safetensors(&resume_dir.join("model.safetensors"))
+                        .is_ok()
+                    && optimizer
+                        .load_state_safetensors(&resume_dir.join("optimizer.safetensors"))
+                        .is_ok()
+                {
+                    start_step = meta.completed_step + 1;
+                    if let Some(bl) = meta.best_loss {
+                        best_loss = bl;
+                    }
+                    lr_backoff = meta.lr_backoff.clamp(0.05, 1.0);
+                    if meta.order.len() == train_windows.len() {
+                        order = meta.order;
+                        cursor = meta.cursor.min(order.len());
+                    }
+                    history_log = meta.history;
+                    data_rng = Rng::with_algorithm(
+                        data_seed.wrapping_add((meta.completed_step as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)),
+                        prng_algo,
+                    );
+                    stoch_rng = Rng::with_algorithm(
+                        stochastic_seed.wrapping_add((meta.completed_step as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9)),
+                        prng_algo,
+                    );
+                    emit(TrainEvent::Journal(format!(
+                        "Resumed saved run from step {} / {} with exact optimizer momentum.",
+                        meta.completed_step, total_steps
+                    )));
+                }
+            }
+        } else {
+            clear_resume_state(&run_dir);
+        }
+
+        let mut healthy_backup = snapshot_varmap(&model.varmap);
+        control.set_workload_pacing(run_cfg.hardware_exec.workload_mode);
+
+        for step in start_step..=total_steps {
             while control.paused.load(Ordering::Relaxed) && !control.stop.load(Ordering::Relaxed) {
+                if control.save_resume_on_pause.swap(false, Ordering::Relaxed) {
+                    let done = step.saturating_sub(1);
+                    if done > 0 {
+                        if let Ok(r_dir) = save_resume_bundle(
+                            &run_dir,
+                            &model,
+                            &optimizer,
+                            &tokenizer,
+                            &run_cfg,
+                            done,
+                            total_steps,
+                            best_loss,
+                            lr_backoff,
+                            cursor,
+                            &order,
+                            &history_log,
+                        ) {
+                            emit(TrainEvent::ResumeSaved {
+                                step: done,
+                                total_steps,
+                                path: r_dir,
+                            });
+                        }
+                    }
+                }
                 if control.snapshot_now.swap(false, Ordering::Relaxed) {
                     let inspected = control.inspected_layer.load(Ordering::Relaxed);
                     let snap = capture_neural_snapshot(
@@ -325,8 +453,31 @@ where
                 std::thread::sleep(Duration::from_millis(60));
             }
             if control.stop.load(Ordering::Relaxed) {
+                let done = step.saturating_sub(1);
                 let latest_dir = run_dir.join("latest");
                 let _ = save_bundle(&model, &tokenizer, &run_cfg, &latest_dir);
+                if done > 0 && done < total_steps {
+                    if let Ok(r_dir) = save_resume_bundle(
+                        &run_dir,
+                        &model,
+                        &optimizer,
+                        &tokenizer,
+                        &run_cfg,
+                        done,
+                        total_steps,
+                        best_loss,
+                        lr_backoff,
+                        cursor,
+                        &order,
+                        &history_log,
+                    ) {
+                        emit(TrainEvent::ResumeSaved {
+                            step: done,
+                            total_steps,
+                            path: r_dir,
+                        });
+                    }
+                }
                 write_provenance_file(
                     &run_dir,
                     &run_cfg,
@@ -335,7 +486,7 @@ where
                     &tokenizer,
                     dataset.train_docs.len(),
                     dataset.val_docs.len(),
-                    step.saturating_sub(1),
+                    done,
                     best_loss.is_finite().then_some(best_loss),
                     &genesis_report.sha256_hex,
                     &genesis_source,
@@ -343,7 +494,7 @@ where
                     genesis_rel_file,
                 );
                 emit(TrainEvent::Finished {
-                    final_step: step.saturating_sub(1),
+                    final_step: done,
                     best_loss,
                     stopped_early: true,
                     run_dir: run_dir.clone(),
@@ -508,20 +659,46 @@ where
             };
 
             let ppl = ce_sum.min(12.0).exp();
-            emit(TrainEvent::Step {
-                point: StepPoint {
+            let step_point = StepPoint {
+                step,
+                train_loss: ce_sum,
+                val_loss,
+                perplexity: ppl,
+                lr,
+                grad_norm,
+                tokens_per_sec,
+            };
+            history_log.push(step_point.clone());
+
+            if (want_periodic || manual_save) && step < total_steps {
+                let _ = save_resume_bundle(
+                    &run_dir,
+                    &model,
+                    &optimizer,
+                    &tokenizer,
+                    &run_cfg,
                     step,
-                    train_loss: ce_sum,
-                    val_loss,
-                    perplexity: ppl,
-                    lr,
-                    grad_norm,
-                    tokens_per_sec,
-                },
+                    total_steps,
+                    best_loss,
+                    lr_backoff,
+                    cursor,
+                    &order,
+                    &history_log,
+                );
+            }
+
+            emit(TrainEvent::Step {
+                point: step_point,
                 neural,
             });
+
+            let pace_ms = control.pacing_sleep_ms.load(Ordering::Relaxed);
+            if pace_ms > 0 && !control.stop.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(pace_ms as u64));
+            }
         }
 
+        clear_resume_state(&run_dir);
         write_provenance_file(
             &run_dir,
             &run_cfg,
@@ -602,6 +779,47 @@ fn save_bundle(
         let _ = std::fs::write(dir.join("run_config.json"), meta);
     }
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn save_resume_bundle(
+    run_dir: &Path,
+    model: &TransformerModel,
+    optimizer: &StepOptimizer,
+    tokenizer: &LabTokenizer,
+    run_cfg: &RunConfig,
+    completed_step: usize,
+    total_steps: usize,
+    best_loss: f32,
+    lr_backoff: f64,
+    cursor: usize,
+    order: &[usize],
+    history: &[StepPoint],
+) -> Result<PathBuf, String> {
+    let r_dir = run_dir.join("resume");
+    std::fs::create_dir_all(&r_dir)
+        .map_err(|_| format!("Could not create resume folder {}", r_dir.display()))?;
+    save_bundle(model, tokenizer, run_cfg, &r_dir)?;
+    optimizer.save_state_safetensors(&r_dir.join("optimizer.safetensors"))?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let meta = ResumeStateMeta {
+        completed_step,
+        total_steps,
+        best_loss: best_loss.is_finite().then_some(best_loss),
+        lr_backoff,
+        cursor,
+        order: order.to_vec(),
+        history: history.to_vec(),
+        saved_at_unix: now,
+    };
+    let json_bytes = serde_json::to_vec_pretty(&meta)
+        .map_err(|e| format!("Failed serializing resume_state.json: {e}"))?;
+    std::fs::write(r_dir.join("resume_state.json"), json_bytes)
+        .map_err(|e| format!("Failed writing resume_state.json: {e}"))?;
+    Ok(r_dir)
 }
 
 fn next_batch(
@@ -708,18 +926,35 @@ where
     let tokenizer = LabTokenizer::load_from_path(&tk_path)?;
 
     let mut context = tokenizer.encode_chat_turns(turns, prompt);
+    let max_ctx = model.cfg.seq_len.max(16);
+    if context.len() > max_ctx {
+        context = context[context.len() - max_ctx..].to_vec();
+    }
     let mut generated: Vec<u32> = Vec::new();
     let mut rng = Rng::with_algorithm(sampling.seed, model.cfg.prng_algorithm);
     let max_new = sampling.max_new_tokens.clamp(1, 512);
     let started = Instant::now();
+    let mut kv_cache = model.new_kv_cache();
 
-    for _ in 0..max_new {
+    for step_idx in 0..max_new {
         if stop_flag.load(Ordering::Relaxed) {
             break;
         }
-        let mut logits = model
-            .next_token_logits(&context)
-            .map_err(|e| format!("Inference error: {e}"))?;
+        let mut logits = if step_idx == 0 {
+            model
+                .forward_cached_next_logits(&context, &mut kv_cache)
+                .map_err(|e| format!("Inference error: {e}"))?
+        } else if kv_cache.seq_offset < max_ctx {
+            let last_tok = *context.last().unwrap_or(&PAD_ID);
+            model
+                .forward_cached_next_logits(&[last_tok], &mut kv_cache)
+                .map_err(|e| format!("Inference error: {e}"))?
+        } else {
+            // Context window rolled past `seq_len`: fall back cleanly to sliding-window trunk.
+            model
+                .next_token_logits(&context)
+                .map_err(|e| format!("Inference error: {e}"))?
+        };
         logits.truncate(tokenizer.vocab_size());
         if let Some(p) = logits.get_mut(PAD_ID as usize) {
             *p = -1e9;
@@ -977,6 +1212,81 @@ mod tests {
         assert!(
             out.contains("ARCHX42"),
             "Expected trained model to generate learned 'ARCHX42', got {out:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn pause_and_resume_tomorrow_continues_training_across_restart() {
+        let mut cfg = RunConfig::default();
+        cfg.tokenizer.kind = TokenizerKind::CharLevel;
+        cfg.tokenizer.vocab_size = 96;
+        cfg.model.n_layers = 2;
+        cfg.model.d_model = 32;
+        cfg.model.n_heads = 4;
+        cfg.model.n_kv_heads = 2;
+        cfg.model.d_ff = 64;
+        cfg.model.seq_len = 24;
+        cfg.hyper.batch_size = 4;
+        cfg.hyper.total_steps = 12;
+        cfg.hyper.checkpoint_every = 4;
+        cfg.hyper.compute_threads = 2;
+
+        let ds = load_local_or_builtin(&cfg.dataset).expect("dataset");
+        let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tokenizer");
+
+        let dir = std::env::temp_dir().join(format!("archx-resume-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Day 1: Train 6 steps, then stop/save for tomorrow!
+        let control_day1 = TrainControl::new(TelemetryMode::Off, 0);
+        let ctl_ref = Arc::clone(&control_day1);
+        let mut day1_steps = Vec::new();
+        execute_training_pipeline_with_resume(
+            cfg.clone(),
+            ds.clone(),
+            tk.clone(),
+            dir.clone(),
+            control_day1,
+            false,
+            |ev| {
+                if let TrainEvent::Step { point, .. } = ev {
+                    day1_steps.push(point.step);
+                    if point.step == 6 {
+                        ctl_ref.stop.store(true, Ordering::Relaxed);
+                    }
+                }
+            },
+        )
+        .expect("day 1 stop-and-save succeeds");
+
+        assert_eq!(day1_steps, vec![1, 2, 3, 4, 5, 6]);
+        let saved = load_resume_state(&dir).expect("resume_state.json written on stop");
+        assert_eq!(saved.completed_step, 6);
+        assert_eq!(saved.history.len(), 6);
+
+        // Day 2 ("Tomorrow"): Reopen and resume from step 7..=12!
+        let control_day2 = TrainControl::new(TelemetryMode::Off, 0);
+        let mut day2_steps = Vec::new();
+        execute_training_pipeline_with_resume(
+            cfg,
+            ds,
+            tk,
+            dir.clone(),
+            control_day2,
+            true,
+            |ev| {
+                if let TrainEvent::Step { point, .. } = ev {
+                    day2_steps.push(point.step);
+                }
+            },
+        )
+        .expect("day 2 resume succeeds");
+
+        assert_eq!(day2_steps, vec![7, 8, 9, 10, 11, 12]);
+        assert!(
+            load_resume_state(&dir).is_none(),
+            "resume state cleared once all steps complete"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

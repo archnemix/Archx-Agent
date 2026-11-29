@@ -1,37 +1,46 @@
-//! Purpose: Apple-minimalist `Train` workspace — zero paragraphs, one primary action, and clickable `FormStyle.grouped` rows that speak for themselves.
+//! Purpose: Apple-minimalist `Train` workspace — shows active Model Category -> Subcategory, combined dataset scale, live 3-tier workload switcher, and Pause-Tonight / Resume-Tomorrow controls while keeping configuration cleanly separated on `Setup`.
 
 use iced::widget::{button, column, container, row, scrollable, space, stack, svg, text};
-use iced::{Center, Element, Fill};
+use iced::{Border, Center, Color, Element, Fill};
 
 use archx_shared::style;
 
-use crate::app::{App, Message, OpenPicker, PipelineStage, Surface};
+use crate::app::{App, DocsTopic, Message, OpenPicker, PipelineStage, Surface};
 use crate::charts::loss_chart_svg;
-use crate::config::{DatasetSource, Preset, format_count, format_size_mb};
-use crate::views::{
-     banner_notice, grouped_card, hairline, metric_strip, nav_row, surface_card,
+use crate::config::{
+    ComputeTarget, ModelCategory, ModelSubcategory, WorkloadMode, format_count, format_size_mb,
 };
+use crate::dataset::format_dataset_bytes;
+use crate::views::{banner_notice, grouped_card, hairline, metric_strip, nav_row, surface_card};
 
 pub fn view(app: &App) -> Element<'_, Message> {
     let sz = app.cfg.predict_sizes();
-    let ratio = app.cfg.token_param_ratio(app.estimated_corpus_tokens());
+    let resumable = app.active_run().and_then(|r| r.resumable_step);
 
-    let preset_short = app
-        .cfg
-        .preset
-        .label()
-        .split(' ')
-        .next()
-        .unwrap_or("Custom");
+    let mut workload_pills = row![].spacing(4).align_y(Center);
+    for mode in WorkloadMode::THREE {
+        let active = app.cfg.hardware_exec.workload_mode == mode;
+        workload_pills = workload_pills.push(
+            button(text(mode.label()).size(11.5))
+                .padding([4, 9])
+                .on_press(Message::SelectWorkloadMode(mode))
+                .style(move |t, s| style::mini_toggle(active, t, s)),
+        );
+    }
 
     let topbar = container(
         row![
             button(
                 row![
-                    text(format!("{preset_short} · {}", format_count(sz.total_params)))
-                        .size(13)
-                        .font(style::LABEL)
-                        .color(style::WHITE),
+                    text(format!(
+                        "{} · {} · {}",
+                        app.cfg.model_category.label(),
+                        app.cfg.model_subcategory.short_label(),
+                        format_count(sz.total_params)
+                    ))
+                    .size(13)
+                    .font(style::LABEL)
+                    .color(style::WHITE),
                     text("▾").size(11).color(style::DIM),
                 ]
                 .spacing(7)
@@ -41,16 +50,18 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .on_press(Message::TogglePicker(Some(OpenPicker::TopbarPreset)))
             .style(style::topbar_pill),
             space().width(Fill),
+            workload_pills,
         ]
+        .spacing(12)
         .align_y(Center),
     )
     .width(Fill)
     .padding([12, 22]);
 
     let body: Element<'_, Message> = if app.history.is_empty() && !app.training_busy {
-        launch_state(app, &sz, &ratio)
+        launch_state(app, &sz)
     } else {
-        active_state(app)
+        active_state(app, resumable)
     };
 
     let page = column![
@@ -64,7 +75,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     .height(Fill);
 
     if app.open_picker == Some(OpenPicker::TopbarPreset) {
-        stack![page, preset_popover(app)]
+        stack![page, model_hierarchy_popover(app)]
             .width(Fill)
             .height(Fill)
             .into()
@@ -73,60 +84,74 @@ pub fn view(app: &App) -> Element<'_, Message> {
     }
 }
 
-fn short_source_name(src: DatasetSource) -> &'static str {
-    match src {
-        DatasetSource::BuiltinTinyDialogues => "Tiny Dialogues",
-        DatasetSource::BuiltinRustCode => "Rust & Algorithms",
-        DatasetSource::BuiltinLogicQa => "Logic Q&A",
-        DatasetSource::BuiltinClassicVerse => "Classic Verse",
-        DatasetSource::LocalPath => "Local Files",
-        DatasetSource::HuggingFaceHub => "Hugging Face",
-        DatasetSource::KaggleDataset => "Kaggle",
-        DatasetSource::CustomUrl => "Custom URL",
+fn dataset_summary_line(app: &App) -> String {
+    match &app.dataset {
+        Some(ds) => {
+            let count_lbl = if ds.active_sources <= 1 {
+                "1 dataset".to_owned()
+            } else {
+                format!("{} combined", ds.active_sources)
+            };
+            format!(
+                "{count_lbl} · {} ({} tok)",
+                format_dataset_bytes(ds.total_bytes),
+                format_count(app.estimated_corpus_tokens().unwrap_or(0))
+            )
+        }
+        None => "Configure in Setup".to_owned(),
     }
 }
 
-fn launch_state<'a>(
-    app: &'a App,
-    sz: &crate::config::SizePrediction,
-    ratio: &crate::config::TokenParamRatioSummary,
-) -> Element<'a, Message> {
-    let preset_short = app
-        .cfg
-        .preset
-        .label()
-        .split(' ')
-        .next()
-        .unwrap_or("Custom");
-
-    let compute_val = if app
-        .optimization_plan
-        .summary
-        .resolved_device_label
-        .starts_with("GPU")
-    {
-        "GPU".to_owned()
+fn hardware_summary_line(app: &App) -> String {
+    let mode_lbl = app.cfg.hardware_exec.workload_mode.label();
+    let using_real_gpu = app.live_hardware.has_real_gpu()
+        && (app.cfg.hardware_exec.target == ComputeTarget::Gpu
+            || app
+                .optimization_plan
+                .summary
+                .resolved_device_label
+                .starts_with("GPU"));
+    if using_real_gpu {
+        format!("{mode_lbl} · GPU")
     } else {
-        format!("CPU · {} threads", app.cfg.hyper.compute_threads)
-    };
+        format!("{mode_lbl} · CPU {}T", app.cfg.hyper.compute_threads)
+    }
+}
 
-    column![
-        banner_notice(app),
-        space().height(64),
-        text(app.cfg.name.clone())
-            .size(28)
-            .font(style::STRONG)
-            .color(style::WHITE),
-        space().height(6),
-        text(format!(
-            "{} params  ·  {}  ·  {} RAM",
-            format_count(sz.total_params),
-            format_size_mb(sz.fp32_safetensors_mb),
-            format_size_mb(sz.peak_train_ram_mb)
-        ))
-        .size(13.5)
-        .color(style::GREY),
-        space().height(24),
+fn launch_state<'a>(app: &'a App, sz: &crate::config::SizePrediction) -> Element<'a, Message> {
+    let resumable = app.active_run().and_then(|r| r.resumable_step);
+
+    let cta_area: Element<'a, Message> = if let Some(saved_step) = resumable {
+        column![
+            button(
+                text(format!(
+                    "Resume Training · Step {saved_step} / {}",
+                    app.cfg.hyper.total_steps
+                ))
+                .size(14)
+                .font(style::STRONG)
+                .color(style::BLACK),
+            )
+            .padding([10, 26])
+            .on_press(Message::ResumeTraining)
+            .style(style::primary_button),
+            row![
+                button(text("Start Over").size(12.5).color(style::GREY))
+                    .padding([5, 12])
+                    .on_press(Message::RestartTrainingFromZero)
+                    .style(style::ghost_button),
+                button(text("Open Playground").size(12.5).color(style::GREY))
+                    .padding([5, 12])
+                    .on_press(Message::OpenSurface(Surface::Playground))
+                    .style(style::ghost_button),
+            ]
+            .spacing(8)
+            .align_y(Center),
+        ]
+        .spacing(10)
+        .align_x(Center)
+        .into()
+    } else {
         button(
             text("Start Training")
                 .size(14)
@@ -135,41 +160,87 @@ fn launch_state<'a>(
         )
         .padding([10, 26])
         .on_press(Message::StartTraining)
-        .style(style::primary_button),
-        space().height(40),
+        .style(style::primary_button)
+        .into()
+    };
+
+    let scale_mode = if app.cfg.auto_size_from_ratio {
+        format!(
+            "{:.0}× ratio · {} steps",
+            app.cfg.target_tokens_per_param, app.cfg.hyper.total_steps
+        )
+    } else {
+        format!("Manual · {} steps", app.cfg.hyper.total_steps)
+    };
+
+    column![
+        banner_notice(app),
+        space().height(54),
+        text(app.cfg.name.clone())
+            .size(28)
+            .font(style::STRONG)
+            .color(style::WHITE),
+        space().height(6),
+        text(format!(
+            "{} · {}  ·  {} params  ·  {}",
+            app.cfg.model_category.label(),
+            app.cfg.model_subcategory.label(),
+            format_count(sz.total_params),
+            format_size_mb(sz.fp32_safetensors_mb),
+        ))
+        .size(13.5)
+        .color(style::GREY),
+        space().height(24),
+        cta_area,
+        space().height(36),
         grouped_card(vec![
             nav_row(
-                "Data",
-                short_source_name(app.cfg.dataset.source),
+                "Model",
+                format!(
+                    "{} › {} · {}L × {}d",
+                    app.cfg.model_category.label(),
+                    app.cfg.model_subcategory.short_label(),
+                    app.cfg.model.n_layers,
+                    app.cfg.model.d_model
+                ),
+                Message::SelectStage(PipelineStage::Architecture),
+            ),
+            nav_row(
+                "Datasets",
+                dataset_summary_line(app),
                 Message::SelectStage(PipelineStage::Data),
             ),
             nav_row(
-                "Model",
-                format!("{preset_short} · {} layers", app.cfg.model.n_layers),
-                Message::SelectStage(PipelineStage::Architecture),
-            ),
-            nav_row(
                 "Scale",
-                format!("{} steps · {:.1}×", app.cfg.hyper.total_steps, ratio.tokens_per_param),
+                scale_mode,
                 Message::SelectStage(PipelineStage::Architecture),
             ),
             nav_row(
-                "Compute",
-                compute_val,
+                "Hardware",
+                hardware_summary_line(app),
                 Message::SelectStage(PipelineStage::Hardware),
             ),
         ]),
-        space().height(40),
+        space().height(10),
+        button(
+            text("How configuration settings affect training ›")
+                .size(12)
+                .color(style::DIM),
+        )
+        .padding([4, 10])
+        .on_press(Message::OpenDocsTopic(DocsTopic::QuickStart))
+        .style(style::ghost_button),
+        space().height(36),
     ]
     .align_x(Center)
-    .max_width(500)
+    .max_width(520)
     .padding([12, 24])
     .into()
 }
 
-fn active_state(app: &App) -> Element<'_, Message> {
+fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Message> {
     let last = app.history.last();
-    let step_now = last.map(|p| p.step).unwrap_or(0);
+    let step_now = last.map(|p| p.step).or(resumable).unwrap_or(0);
     let loss_str = last
         .map(|p| format!("{:.3}", p.train_loss))
         .unwrap_or_else(|| "—".to_owned());
@@ -181,12 +252,16 @@ fn active_state(app: &App) -> Element<'_, Message> {
         .map(|p| format!("{:.0}/s", p.tokens_per_sec))
         .unwrap_or_else(|| "—".to_owned());
 
-    let actions: Element<'_, Message> = if app.training_busy {
+    let actions: Element<'a, Message> = if app.training_busy {
         row![
             button(
-                text(if app.training_paused { "Resume" } else { "Pause" })
-                    .size(13)
-                    .font(style::LABEL),
+                text(if app.training_paused {
+                    "Resume"
+                } else {
+                    "Pause & Save"
+                })
+                .size(13)
+                .font(style::LABEL),
             )
             .padding([8, 14])
             .on_press(Message::TogglePauseTraining)
@@ -203,11 +278,37 @@ fn active_state(app: &App) -> Element<'_, Message> {
         .spacing(8)
         .align_y(Center)
         .into()
+    } else if let Some(saved_step) = resumable {
+        row![
+            button(text("Start Over").size(13).font(style::LABEL))
+                .padding([8, 12])
+                .on_press(Message::RestartTrainingFromZero)
+                .style(style::ghost_button),
+            button(text("Playground").size(13).font(style::LABEL))
+                .padding([8, 14])
+                .on_press(Message::OpenSurface(Surface::Playground))
+                .style(style::control_button),
+            button(
+                text(format!(
+                    "Resume · {saved_step} / {}",
+                    app.cfg.hyper.total_steps
+                ))
+                .size(13)
+                .font(style::STRONG)
+                .color(style::BLACK),
+            )
+            .padding([8, 16])
+            .on_press(Message::ResumeTraining)
+            .style(style::primary_button),
+        ]
+        .spacing(8)
+        .align_y(Center)
+        .into()
     } else {
         row![
             button(text("Train Again").size(13).font(style::LABEL))
                 .padding([8, 14])
-                .on_press(Message::StartTraining)
+                .on_press(Message::RestartTrainingFromZero)
                 .style(style::control_button),
             button(
                 text("Open Playground")
@@ -224,20 +325,65 @@ fn active_state(app: &App) -> Element<'_, Message> {
         .into()
     };
 
+    let sz = app.cfg.predict_sizes();
+    let resume_bar: Element<'a, Message> = if app.training_paused {
+        container(
+            text(format!(
+                "Paused at step {step_now} / {} — weights and optimizer state saved to disk. Safe to close and resume tomorrow.",
+                app.cfg.hyper.total_steps
+            ))
+            .size(12.5)
+            .color(style::TEXT_2),
+        )
+        .width(Fill)
+        .padding([10, 14])
+        .style(style::card)
+        .into()
+    } else if let Some(saved_step) = resumable {
+        container(
+            text(format!(
+                "Saved session ready at step {saved_step} / {} — click Resume to continue without restarting.",
+                app.cfg.hyper.total_steps
+            ))
+            .size(12.5)
+            .color(style::TEXT_2),
+        )
+        .width(Fill)
+        .padding([10, 14])
+        .style(style::card)
+        .into()
+    } else {
+        space().height(0).into()
+    };
+
     column![
         banner_notice(app),
-        space().height(20),
+        space().height(16),
         row![
-            text(app.cfg.name.clone())
-                .size(22)
-                .font(style::STRONG)
-                .color(style::WHITE)
-                .width(Fill),
+            column![
+                text(app.cfg.name.clone())
+                    .size(22)
+                    .font(style::STRONG)
+                    .color(style::WHITE),
+                text(format!(
+                    "{} › {}  ·  {} params  ·  {}",
+                    app.cfg.model_category.label(),
+                    app.cfg.model_subcategory.label(),
+                    format_count(sz.total_params),
+                    hardware_summary_line(app)
+                ))
+                .size(12.5)
+                .color(style::GREY),
+            ]
+            .spacing(3)
+            .width(Fill),
             actions,
         ]
         .spacing(12)
         .align_y(Center),
-        space().height(18),
+        space().height(14),
+        resume_bar,
+        space().height(12),
         metric_strip([
             ("Step", format!("{step_now} / {}", app.cfg.hyper.total_steps)),
             ("Loss", loss_str),
@@ -245,28 +391,24 @@ fn active_state(app: &App) -> Element<'_, Message> {
             ("Tokens", speed_str),
         ]),
         space().height(16),
-        surface_card(
-            column![
-                row![
-                    text("Loss")
-                        .size(13)
-                        .font(style::LABEL)
-                        .color(style::GREY)
-                        .width(Fill),
-                    button(
-                        text(if app.log_loss_chart { "Log" } else { "Linear" }).size(11.5),
-                    )
+        surface_card(column![
+            row![
+                text("Loss")
+                    .size(13)
+                    .font(style::LABEL)
+                    .color(style::GREY)
+                    .width(Fill),
+                button(text(if app.log_loss_chart { "Log" } else { "Linear" }).size(11.5))
                     .padding([3, 10])
                     .on_press(Message::ToggleLossLogScale)
                     .style(style::tiny_button),
-                ]
-                .align_y(Center),
-                space().height(10),
-                svg(loss_chart_svg(&app.history, app.log_loss_chart))
-                    .width(Fill)
-                    .height(220),
-            ],
-        ),
+            ]
+            .align_y(Center),
+            space().height(10),
+            svg(loss_chart_svg(&app.history, app.log_loss_chart))
+                .width(Fill)
+                .height(220),
+        ]),
         space().height(36),
     ]
     .max_width(680)
@@ -274,28 +416,106 @@ fn active_state(app: &App) -> Element<'_, Message> {
     .into()
 }
 
-fn preset_popover(app: &App) -> Element<'_, Message> {
+fn model_hierarchy_popover(app: &App) -> Element<'_, Message> {
     let mut items = column![].spacing(2);
-    for p in [Preset::Nano, Preset::Micro, Preset::Small, Preset::Base] {
-        let active = app.cfg.preset == p;
+    items = items.push(
+        container(text("Category").size(11).color(style::DIM)).padding([4, 10]),
+    );
+    for cat in ModelCategory::ALL {
+        let enabled = cat.is_enabled();
+        let active = app.cfg.model_category == cat;
         items = items.push(
-            button(text(p.label()).size(13))
-                .width(Fill)
-                .padding([7, 10])
-                .on_press(Message::SelectPreset(p))
-                .style(move |t, s| style::provider_choice(active, t, s)),
+            button(
+                row![
+                    text(cat.label())
+                        .size(12.5)
+                        .color(if enabled { style::WHITE } else { style::DIM })
+                        .width(Fill),
+                    text(if active {
+                        "✓"
+                    } else if enabled {
+                        ""
+                    } else {
+                        "Upcoming"
+                    })
+                    .size(11)
+                    .color(if active { style::WHITE } else { style::DIM }),
+                ]
+                .spacing(8)
+                .align_y(Center),
+            )
+            .width(Fill)
+            .padding([6, 10])
+            .on_press_maybe(enabled.then_some(Message::SelectModelCategory(cat)))
+            .style(move |t, s| {
+                if enabled {
+                    style::provider_choice(active, t, s)
+                } else {
+                    button::Style {
+                        background: Some(Color::TRANSPARENT.into()),
+                        text_color: style::DIM,
+                        border: Border {
+                            radius: 8.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                }
+            }),
         );
     }
+
     items = items.push(hairline());
     items = items.push(
-        button(text("Auto-Size to Data").size(12.5))
-            .width(Fill)
-            .padding([7, 10])
-            .on_press(Message::AutoSizeModelToDataset)
-            .style(style::ghost_button),
+        container(text("Transformer Subcategory").size(11).color(style::DIM)).padding([4, 10]),
     );
+    for sub in ModelSubcategory::TRANSFORMER_ALL {
+        let enabled = sub.is_enabled();
+        let active = app.cfg.model_subcategory == sub;
+        items = items.push(
+            button(
+                row![
+                    text(sub.label())
+                        .size(12.5)
+                        .color(if enabled { style::WHITE } else { style::DIM })
+                        .width(Fill),
+                    text(if active {
+                        "✓"
+                    } else if enabled {
+                        ""
+                    } else {
+                        "Upcoming"
+                    })
+                    .size(11)
+                    .color(if active { style::WHITE } else { style::DIM }),
+                ]
+                .spacing(8)
+                .align_y(Center),
+            )
+            .width(Fill)
+            .padding([6, 10])
+            .on_press_maybe(enabled.then_some(Message::SelectModelSubcategory(sub)))
+            .style(move |t, s| {
+                if enabled {
+                    style::provider_choice(active, t, s)
+                } else {
+                    button::Style {
+                        background: Some(Color::TRANSPARENT.into()),
+                        text_color: style::DIM,
+                        border: Border {
+                            radius: 8.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                }
+            }),
+        );
+    }
+
+    items = items.push(hairline());
     items = items.push(
-        button(text("Customize…").size(12.5))
+        button(text("Open Model Setup ›").size(12.5))
             .width(Fill)
             .padding([7, 10])
             .on_press(Message::SelectStage(PipelineStage::Architecture))
@@ -305,7 +525,7 @@ fn preset_popover(app: &App) -> Element<'_, Message> {
     container(
         row![
             container(items)
-                .width(220)
+                .width(268)
                 .padding(8)
                 .style(style::chat_panel),
             space().width(Fill),

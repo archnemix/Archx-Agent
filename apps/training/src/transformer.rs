@@ -138,21 +138,48 @@ impl RotaryCache {
             }
         }
         Ok(Self {
-            cos: Tensor::from_vec(cos_vals, (max_seq, half), device)?,
-            sin: Tensor::from_vec(sin_vals, (max_seq, half), device)?,
+            cos: Tensor::from_vec(cos_vals, (1, 1, max_seq, half), device)?,
+            sin: Tensor::from_vec(sin_vals, (1, 1, max_seq, half), device)?,
         })
     }
 
-    fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
+    fn apply_at(&self, x: &Tensor, pos_offset: usize, seq_len: usize) -> CandleResult<Tensor> {
         let half = x.dim(3)? / 2;
         let x1 = x.narrow(3, 0, half)?;
         let x2 = x.narrow(3, half, half)?;
-        let cos = self.cos.narrow(0, 0, seq_len)?.unsqueeze(0)?.unsqueeze(0)?;
-        let sin = self.sin.narrow(0, 0, seq_len)?.unsqueeze(0)?.unsqueeze(0)?;
+        let cos = self.cos.narrow(2, pos_offset, seq_len)?;
+        let sin = self.sin.narrow(2, pos_offset, seq_len)?;
 
         let rot1 = (x1.broadcast_mul(&cos)? - x2.broadcast_mul(&sin)?)?;
         let rot2 = (x1.broadcast_mul(&sin)? + x2.broadcast_mul(&cos)?)?;
         Tensor::cat(&[&rot1, &rot2], 3)
+    }
+
+    fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
+        self.apply_at(x, 0, seq_len)
+    }
+}
+
+/// Per-layer Key/Value cache enabling O(1) incremental token decoding in Playground chat.
+#[derive(Default, Clone)]
+pub struct KvCache {
+    pub layers: Vec<Option<(Tensor, Tensor)>>,
+    pub seq_offset: usize,
+}
+
+impl KvCache {
+    pub fn with_layers(n_layers: usize) -> Self {
+        Self {
+            layers: vec![None; n_layers],
+            seq_offset: 0,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        for slot in &mut self.layers {
+            *slot = None;
+        }
+        self.seq_offset = 0;
     }
 }
 
@@ -263,7 +290,76 @@ impl CausalSelfAttention {
         let scores = capped_scores.broadcast_add(causal_mask)?;
         let probs = ops::softmax(&scores, D::Minus1)?;
         let ctx = probs
-            .matmul(&v.contiguous()?)?
+            .matmul(&v)?
+            .transpose(1, 2)?
+            .contiguous()?
+            .reshape((b, seq, self.n_heads * self.head_dim))?;
+        self.wo.forward(&ctx)
+    }
+
+    fn forward_cached(
+        &self,
+        x: &Tensor,
+        pos_offset: usize,
+        kv_slot: &mut Option<(Tensor, Tensor)>,
+        causal_mask: Option<&Tensor>,
+    ) -> CandleResult<Tensor> {
+        let (b, seq, _) = x.dims3()?;
+        let mut q = self
+            .wq
+            .forward(x)?
+            .reshape((b, seq, self.n_heads, self.head_dim))?
+            .transpose(1, 2)?
+            .contiguous()?;
+        let mut k_new = self
+            .wk
+            .forward(x)?
+            .reshape((b, seq, self.n_kv_heads, self.head_dim))?
+            .transpose(1, 2)?
+            .contiguous()?;
+        let v_new = self
+            .wv
+            .forward(x)?
+            .reshape((b, seq, self.n_kv_heads, self.head_dim))?
+            .transpose(1, 2)?
+            .contiguous()?;
+
+        if let (Some(qn), Some(kn)) = (&self.q_norm, &self.k_norm) {
+            q = qn.forward(&q)?;
+            k_new = kn.forward(&k_new)?;
+        }
+
+        if let Some(rope) = &self.rope {
+            q = rope.apply_at(&q, pos_offset, seq)?;
+            k_new = rope.apply_at(&k_new, pos_offset, seq)?;
+        }
+
+        let (k_full, v_full) = match kv_slot.take() {
+            Some((k_prev, v_prev)) => (
+                Tensor::cat(&[&k_prev, &k_new], 2)?,
+                Tensor::cat(&[&v_prev, &v_new], 2)?,
+            ),
+            None => (k_new, v_new),
+        };
+        *kv_slot = Some((k_full.clone(), v_full.clone()));
+
+        let groups = self.n_heads / self.n_kv_heads;
+        let k = repeat_kv(k_full, groups)?;
+        let v = repeat_kv(v_full, groups)?;
+
+        let scale = 1.0 / (self.head_dim as f64).sqrt();
+        let raw_scores = q
+            .matmul(&k.transpose(2, 3)?.contiguous()?)?
+            .affine(scale, 0.0)?;
+        let capped = apply_logit_softcap(raw_scores, self.attn_softcap)?;
+        let scores = if let Some(mask) = causal_mask {
+            capped.broadcast_add(mask)?
+        } else {
+            capped
+        };
+        let probs = ops::softmax(&scores, D::Minus1)?;
+        let ctx = probs
+            .matmul(&v)?
             .transpose(1, 2)?
             .contiguous()?
             .reshape((b, seq, self.n_heads * self.head_dim))?;
@@ -703,12 +799,103 @@ impl TransformerModel {
     fn project_2d_hidden_to_logits(&self, h_2d: &Tensor) -> CandleResult<Tensor> {
         let raw = match &self.lm_head {
             Some(head) => head.forward(h_2d)?,
-            None => {
-                let w_t = self.tok_embeddings.embeddings().t()?.contiguous()?;
-                h_2d.matmul(&w_t)?
-            }
+            None => Linear::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
         };
         apply_logit_softcap(raw, self.cfg.final_logit_softcap)
+    }
+
+    pub fn new_kv_cache(&self) -> KvCache {
+        KvCache::with_layers(self.layers.len())
+    }
+
+    /// O(1)-per-token KV-cached autoregressive inference step:
+    /// On the first call (`cache.seq_offset == 0`), prefills `new_tokens` with a causal mask;
+    /// on subsequent single-token calls (`new_tokens.len() == 1`), appends to `KvCache` with zero mask overhead!
+    pub fn forward_cached_next_logits(
+        &self,
+        new_tokens: &[u32],
+        cache: &mut KvCache,
+    ) -> CandleResult<Vec<f32>> {
+        let max_ctx = self.cfg.seq_len.max(16) * 2;
+        if cache.seq_offset + new_tokens.len() >= max_ctx {
+            cache.clear();
+        }
+        let seq = new_tokens.len().max(1);
+        let offset = cache.seq_offset;
+        let input = Tensor::from_vec(new_tokens.to_vec(), (1, seq), &self.device)?;
+        let mut h = self.tok_embeddings.forward(&input)?;
+        if self.cfg.embed_scale == EmbedScaleMode::SqrtDModel {
+            h = h.affine((self.cfg.d_model as f64).sqrt(), 0.0)?;
+        }
+        if let Some(pos_table) = &self.pos_embeddings {
+            let pos = pos_table.narrow(0, offset, seq)?.unsqueeze(0)?;
+            h = h.broadcast_add(&pos)?;
+        }
+
+        let prefill_mask = if seq > 1 && offset == 0 {
+            Some(self.causal_mask_slice(seq)?)
+        } else {
+            None
+        };
+
+        for (l_idx, block) in self.layers.iter().enumerate() {
+            let kv_slot = &mut cache.layers[l_idx];
+            h = match block.placement {
+                NormPlacement::PreNorm => {
+                    let attn_out = block.attn.forward_cached(
+                        &block.attn_norm.forward(&h)?,
+                        offset,
+                        kv_slot,
+                        prefill_mask.as_ref(),
+                    )?;
+                    (&h + &attn_out)?
+                }
+                NormPlacement::PostNorm => {
+                    let attn_out =
+                        block
+                            .attn
+                            .forward_cached(&h, offset, kv_slot, prefill_mask.as_ref())?;
+                    block.attn_norm.forward(&(&h + &attn_out)?)?
+                }
+                NormPlacement::SandwichNorm => {
+                    let mut attn_out = block.attn.forward_cached(
+                        &block.attn_norm.forward(&h)?,
+                        offset,
+                        kv_slot,
+                        prefill_mask.as_ref(),
+                    )?;
+                    if let Some(pn) = &block.post_attn_norm {
+                        attn_out = pn.forward(&attn_out)?;
+                    }
+                    (&h + &attn_out)?
+                }
+            };
+
+            let ffn_in = match block.placement {
+                NormPlacement::PreNorm | NormPlacement::SandwichNorm => block.ffn_norm.forward(&h)?,
+                NormPlacement::PostNorm => h.clone(),
+            };
+            let mut ffn_out = match &block.ffn {
+                BlockFfn::Dense(mlp) => mlp.forward(&ffn_in)?,
+                BlockFfn::MoE(moe) => moe.forward(&ffn_in, None)?.0,
+            };
+            h = match block.placement {
+                NormPlacement::PreNorm => (&h + &ffn_out)?,
+                NormPlacement::PostNorm => block.ffn_norm.forward(&(&h + &ffn_out)?)?,
+                NormPlacement::SandwichNorm => {
+                    if let Some(pn) = &block.post_ffn_norm {
+                        ffn_out = pn.forward(&ffn_out)?;
+                    }
+                    (&h + &ffn_out)?
+                }
+            };
+        }
+
+        cache.seq_offset += seq;
+        let h = self.final_norm.forward(&h)?;
+        let last_h = h.narrow(1, seq - 1, 1)?.reshape((1, self.cfg.d_model))?;
+        let last_logits = self.project_2d_hidden_to_logits(&last_h)?.squeeze(0)?;
+        last_logits.to_vec1::<f32>()
     }
 
     fn forward_trunk(

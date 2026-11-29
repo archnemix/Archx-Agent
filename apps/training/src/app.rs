@@ -15,22 +15,27 @@ use archx_shared::persist::{DisplaySettings, PersistedSettings};
 use archx_shared::storage;
 
 use crate::config::{
-    ActivationKind, Backbone, ComputeTarget, DatasetSource, DigitPolicy, EmbedScaleMode, InitDist,
-    LrSchedule, Mechanism, Modality, NormKind, NormPlacement, OptimizerKind, PosEncoding,
-    PreTokenizeMode, PrecisionMode, Preset, ResidualScaleMode, RopeScalingMode, Routing, RunConfig,
-    TokenizerKind, UiComplexity, UnicodeNorm,
+    ActivationKind, Backbone, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
+    EmbedScaleMode, InitDist, LrSchedule, Mechanism, Modality, ModelCategory, ModelSubcategory,
+    NormKind, NormPlacement, OptimizerKind, PosEncoding, PreTokenizeMode, PrecisionMode, Preset,
+    ResidualScaleMode, RopeScalingMode, Routing, RunConfig, TokenizerKind, UiComplexity,
+    UnicodeNorm, WorkloadMode,
 };
-use crate::dataset::{PreparedDataset, fetch_remote_dataset, load_local_or_builtin};
+use crate::dataset::{
+    PreparedDataset, fetch_entry_remote_docs, fetch_remote_dataset, load_combined_dataset,
+    load_local_or_builtin,
+};
 use crate::hardware::{
     ComputeBenchmarkReport, HardwareProfile, OptimizationPlan, ReferenceHardwarePreset,
-    run_live_compute_benchmark,
+    apply_workload_mode, run_live_compute_benchmark,
 };
 use crate::repro::{GenesisStateReport, build_and_inspect_genesis, export_provenance_and_genesis};
 use crate::rng::{PrngAlgorithm, roll_os_entropy_seed};
 use crate::telemetry::{NeuralSnapshot, StepPoint, TelemetryMode};
 use crate::tokenizer::{LabTokenizer, TokenPreview, TokenizerArenaRow, run_tokenizer_arena};
 use crate::trainer::{
-    GenerationEvent, TrainControl, TrainEvent, execute_training_pipeline, generate_from_checkpoint,
+    GenerationEvent, TrainControl, TrainEvent, clear_resume_state,
+    execute_training_pipeline_with_resume, generate_from_checkpoint, load_resume_state,
 };
 
 pub const APP_ID: &str = "training";
@@ -45,6 +50,43 @@ pub enum Surface {
     Playground,
     Settings,
     Journal,
+    Docs,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum DocsTopic {
+    #[default]
+    QuickStart,
+    Datasets,
+    ModelScaling,
+    Tokenizers,
+    HardwareModes,
+    PauseResume,
+    Troubleshooting,
+}
+
+impl DocsTopic {
+    pub const ALL: [Self; 7] = [
+        Self::QuickStart,
+        Self::Datasets,
+        Self::ModelScaling,
+        Self::Tokenizers,
+        Self::HardwareModes,
+        Self::PauseResume,
+        Self::Troubleshooting,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::QuickStart => "Quick Start",
+            Self::Datasets => "Datasets",
+            Self::ModelScaling => "Model & Ratio",
+            Self::Tokenizers => "Tokenizers",
+            Self::HardwareModes => "Hardware",
+            Self::PauseResume => "Pause & Resume",
+            Self::Troubleshooting => "Fixes",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,6 +163,8 @@ pub struct SavedRun {
     pub best_loss: Option<f32>,
     pub has_best_ckpt: bool,
     pub has_latest_ckpt: bool,
+    #[serde(default)]
+    pub resumable_step: Option<usize>,
     pub updated_secs: u64,
 }
 
@@ -161,6 +205,8 @@ struct StoredSettingsDoc {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenPicker {
     TopbarPreset,
+    ModelCategory,
+    ModelSubcategory,
     DatasetSource,
     TokenizerKind,
     ModelPreset,
@@ -175,6 +221,7 @@ pub enum OpenPicker {
 pub enum Message {
     // Navigation, UI Experience Tier & host
     OpenSurface(Surface),
+    OpenDocsTopic(DocsTopic),
     SelectStage(PipelineStage),
     SelectUiComplexity(UiComplexity),
     TogglePicker(Option<OpenPicker>),
@@ -188,8 +235,14 @@ pub enum Message {
     DeleteRun(u32),
     EditRunName(String),
 
-    // Stage 01: Data
+    // Stage 01: Multi-Dataset Combiner & Sources
     SelectDatasetSource(DatasetSource),
+    ToggleDatasetEntry(u32),
+    FocusDatasetEntry(u32),
+    AdjustDatasetEntryWeight(u32, i8),
+    RemoveDatasetEntry(u32),
+    AddDatasetSourceToMix,
+    RemoteEntryFetched(Result<(u32, String, Vec<String>), String>),
     EditLocalPath(String),
     EditHfRepo(String),
     EditHfConfig(String),
@@ -232,7 +285,11 @@ pub enum Message {
     RunTokenizerArena,
     EditTokenizerSample(String),
 
-    // Stage 03: Architecture (Engine #1 Transformer)
+    // Stage 03: Architecture (Model Category -> Subcategory + Active Ratio Sizing)
+    SelectModelCategory(ModelCategory),
+    SelectModelSubcategory(ModelSubcategory),
+    ToggleAutoSizeFromRatio,
+    ApplyEpochSteps(f64),
     SelectModality(Modality),
     SelectMechanism(Mechanism),
     SelectBackbone(Backbone),
@@ -292,8 +349,9 @@ pub enum Message {
     EditTokensPerParamRatio(String),
     AutoSizeModelToDataset,
 
-    // Stage 04: Hardware Inspector, CPU vs GPU Selector, & Custom Optimization Plan
+    // Stage 04: Hardware Inspector, Real-GPU Detection, Benchmark & 3 Workload Modes
     RescanHardware,
+    SelectWorkloadMode(WorkloadMode),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),
@@ -315,8 +373,10 @@ pub enum Message {
     InspectGenesisNow,
     ExportProvenanceBundle { include_genesis_weights: bool },
 
-    // Stage 06: Train & Telemetry
+    // Stage 06: Train, Pause-and-Save, Resume Tomorrow & Telemetry
     StartTraining,
+    ResumeTraining,
+    RestartTrainingFromZero,
     TogglePauseTraining,
     RequestCheckpointSave,
     StopTraining,
@@ -361,6 +421,7 @@ pub struct App {
     pub left_for_launcher: bool,
     pub display: DisplaySettings,
     pub surface: Surface,
+    pub docs_topic: DocsTopic,
     pub stage: PipelineStage,
     pub ui_complexity: UiComplexity,
     pub banner: Option<(bool, String)>,
@@ -413,7 +474,10 @@ pub struct App {
     pub genesis_report: Option<GenesisStateReport>,
 
     // Prepared pipeline artifacts in memory
+    pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
     pub dataset: Option<PreparedDataset>,
+    pub corpus_train_tokens: usize,
+    pub corpus_val_tokens: usize,
     pub dataset_busy: bool,
     pub dataset_handle: Option<Handle>,
     pub tokenizer: Option<LabTokenizer>,
@@ -484,17 +548,26 @@ impl App {
         };
 
         let hardware = if snapshot_mode {
-            HardwareProfile::snapshot_fixture()
+            if std::env::var_os("ARCHX_SNAPSHOT_GPU").is_some() {
+                HardwareProfile::snapshot_fixture()
+            } else {
+                HardwareProfile::snapshot_cpu_only_fixture()
+            }
         } else {
             HardwareProfile::probe()
         };
 
         if runs.is_empty() {
             let mut default_cfg = RunConfig::default();
-            default_cfg.hyper.compute_threads = stored_settings
-                .default_threads
-                .unwrap_or(hardware.cpu.recommended_threads)
-                .clamp(1, 32);
+            apply_workload_mode(
+                &hardware,
+                &mut default_cfg,
+                None,
+                WorkloadMode::LightWork,
+            );
+            if let Some(t) = stored_settings.default_threads {
+                default_cfg.hyper.compute_threads = t.clamp(1, 32);
+            }
             runs.push(SavedRun {
                 id: 1,
                 slug: "run-01-tiny-transformer".to_owned(),
@@ -503,20 +576,42 @@ impl App {
                 best_loss: None,
                 has_best_ckpt: false,
                 has_latest_ckpt: false,
+                resumable_step: None,
                 updated_secs: storage::now_secs(),
             });
         }
 
         let next_run_id = runs.iter().map(|r| r.id).max().unwrap_or(1) + 1;
-        let active = runs[0].clone();
+        let mut active = runs[0].clone();
+        active.config.dataset.ensure_entries();
+        if !hardware.has_real_gpu() && active.config.hardware_exec.target == ComputeTarget::Gpu {
+            active.config.hardware_exec.target = ComputeTarget::Cpu;
+        }
         let sample_text =
             "<user> Compute 2026 * 4 in Rust! <assistant> <think>4 * 2026 = 8104</think> let ans = 8104;"
                 .to_owned();
 
-        let initial_ds = load_local_or_builtin(&active.config.dataset).ok();
+        let remote_entry_cache = std::collections::HashMap::new();
+        let initial_ds = load_combined_dataset(&active.config.dataset, &remote_entry_cache)
+            .or_else(|_| load_local_or_builtin(&active.config.dataset))
+            .ok();
         let initial_tk = initial_ds
             .as_ref()
             .and_then(|ds| LabTokenizer::train_or_load(&active.config.tokenizer, &ds.train_docs).ok());
+        let initial_train_tokens = match (&initial_ds, &initial_tk) {
+            (Some(ds), Some(tk)) => tk.count_corpus_tokens(&ds.train_docs, active.config.tokenizer.add_bos_eos),
+            _ => 0,
+        };
+        let initial_val_tokens = match (&initial_ds, &initial_tk) {
+            (Some(ds), Some(tk)) => tk.count_corpus_tokens(&ds.val_docs, active.config.tokenizer.add_bos_eos),
+            _ => 0,
+        };
+        if active.config.auto_size_from_ratio && initial_train_tokens > 0 {
+            let r = active.config.target_tokens_per_param;
+            active
+                .config
+                .fit_architecture_to_dataset_tokens(initial_train_tokens, r);
+        }
         let initial_preview = initial_tk
             .as_ref()
             .map(|tk| tk.preview_text(&sample_text))
@@ -543,6 +638,7 @@ impl App {
             left_for_launcher: false,
             display,
             surface: Surface::Pipeline,
+            docs_topic: DocsTopic::QuickStart,
             stage: PipelineStage::Train,
             ui_complexity: stored_settings.ui_complexity,
             banner: None,
@@ -585,7 +681,10 @@ impl App {
             compute_benchmark: None,
             tokenizer_arena: initial_arena,
             genesis_report: initial_genesis,
+            remote_entry_cache,
             dataset: initial_ds,
+            corpus_train_tokens: initial_train_tokens,
+            corpus_val_tokens: initial_val_tokens,
             dataset_busy: false,
             dataset_handle: None,
             tokenizer: initial_tk,
@@ -625,6 +724,7 @@ impl App {
     pub fn enter_surface(&mut self, surface: &str) {
         match surface {
             "settings" => self.surface = Surface::Settings,
+            "docs" | "guide" | "help" => self.surface = Surface::Docs,
             "debug" | "journal" => self.surface = Surface::Journal,
             "neural" => self.surface = Surface::NeuralLive,
             "playground" | "chat" => self.surface = Surface::Playground,
@@ -666,8 +766,12 @@ impl App {
     pub fn prepare_snapshot(&mut self, surface: &str) {
         self.snapshot_mode = true;
         self.banner = None;
-        self.live_hardware = HardwareProfile::snapshot_fixture();
-        self.hardware = self.hw_preset.resolve_profile(&self.live_hardware);
+        self.live_hardware = if std::env::var_os("ARCHX_SNAPSHOT_GPU").is_some() {
+            HardwareProfile::snapshot_fixture()
+        } else {
+            HardwareProfile::snapshot_cpu_only_fixture()
+        };
+        self.hardware = self.live_hardware.clone();
         if let Ok(mode_str) = std::env::var("ARCHX_UI_MODE") {
             let lower = mode_str.trim().to_ascii_lowercase();
             self.ui_complexity = match lower.as_str() {
@@ -686,20 +790,57 @@ impl App {
             }
         }
         self.optimization_plan = OptimizationPlan::compile(&self.hardware, &self.cfg);
+        let has_gpu = self.hardware.has_real_gpu();
         self.compute_benchmark = Some(ComputeBenchmarkReport {
             matrix_dim: 256,
             cpu_threads: 14,
             cpu_ms: 0.92,
             cpu_gflops: 36.4,
-            gpu_adapter_name: Some("Discrete Vulkan / DX12 Compute Adapter".to_owned()),
-            gpu_backend: Some("Vulkan / DX12".to_owned()),
-            gpu_ms: Some(0.18),
-            gpu_gflops: Some(186.5),
-            max_abs_diff: Some(1.19e-6),
-            recommended_winner: "GPU (Discrete Vulkan / DX12 Compute Adapter · 186.5 GFLOP/s)"
-                .to_owned(),
-            note: "Verified 256×256 tiled SGEMM: max |CPU − GPU| = 1.19e-6. Hardware GPU WGSL compute pipeline validated.".to_owned(),
+            idle_threads: 15,
+            light_threads: 8,
+            heavy_threads: 4,
+            idle_gflops: 38.6,
+            light_gflops: 23.8,
+            heavy_gflops: 13.4,
+            gpu_adapter_name: has_gpu.then(|| "Discrete Vulkan / DX12 Compute Adapter".to_owned()),
+            gpu_backend: has_gpu.then(|| "Vulkan / DX12".to_owned()),
+            gpu_ms: has_gpu.then_some(0.18),
+            gpu_gflops: has_gpu.then_some(186.5),
+            max_abs_diff: has_gpu.then_some(1.19e-6),
+            recommended_winner: if has_gpu {
+                "GPU (Discrete Vulkan / DX12 Compute Adapter · 186.5 GFLOP/s)".to_owned()
+            } else {
+                "CPU (15T 38.6 GF/s · 8T 23.8 GF/s · 4T 13.4 GF/s)".to_owned()
+            },
+            note: "Benchmarked 3 CPU workload setups (Idle 15T / Light 8T / Heavy 4T).".to_owned(),
         });
+        if std::env::var_os("ARCHX_SNAPSHOT_MULTI_DATA").is_some() {
+            self.cfg.dataset.ensure_entries();
+            for entry in &mut self.cfg.dataset.entries {
+                if entry.id == 1 || entry.id == 2 {
+                    entry.enabled = true;
+                }
+            }
+            self.cfg.dataset.focused_entry_id = 2;
+            let _ = self.rebuild_combined_dataset_and_resize();
+        }
+        if let Ok(topic_str) = std::env::var("ARCHX_DOCS_TOPIC") {
+            self.docs_topic = match topic_str.trim().to_ascii_lowercase().as_str() {
+                "datasets" | "data" => DocsTopic::Datasets,
+                "model" | "scaling" => DocsTopic::ModelScaling,
+                "tokenizers" | "vocab" => DocsTopic::Tokenizers,
+                "hardware" => DocsTopic::HardwareModes,
+                "resume" | "pause" => DocsTopic::PauseResume,
+                "fixes" => DocsTopic::Troubleshooting,
+                _ => DocsTopic::QuickStart,
+            };
+        }
+        if std::env::var_os("ARCHX_SNAPSHOT_RESUMABLE").is_some() {
+            if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
+                run.resumable_step = Some(60);
+                run.completed_steps = 60;
+            }
+        }
         if std::env::var_os("ARCHX_SNAPSHOT_EMPTY").is_some() {
             self.history.clear();
         } else {
@@ -776,11 +917,7 @@ impl App {
         self.vocab_input = self.cfg.tokenizer.vocab_size.to_string();
         self.lr_input = format!("{:.4}", self.cfg.hyper.lr);
         self.steps_input = self.cfg.hyper.total_steps.to_string();
-        let cur_ratio = self
-            .cfg
-            .token_param_ratio(self.estimated_corpus_tokens())
-            .tokens_per_param;
-        self.target_ratio_input = format!("{cur_ratio:.1}");
+        self.target_ratio_input = format!("{:.0}", self.cfg.target_tokens_per_param);
         self.min_chars_input = self.cfg.dataset.min_chars.to_string();
         self.max_chars_input = self.cfg.dataset.max_chars.to_string();
         self.max_rows_input = self.cfg.dataset.max_remote_rows.to_string();
@@ -796,6 +933,9 @@ impl App {
     }
 
     pub fn estimated_corpus_tokens(&self) -> Option<usize> {
+        if self.corpus_train_tokens > 0 {
+            return Some(self.corpus_train_tokens);
+        }
         let ds = self.dataset.as_ref()?;
         let cpt = f64::from(self.tokenizer_preview.chars_per_token).clamp(1.2, 6.0);
         Some(((ds.total_chars as f64) / cpt).round() as usize)
@@ -820,11 +960,171 @@ impl App {
         let base = storage::app_dir(APP_ID)
             .unwrap_or_else(|| std::env::temp_dir().join("archx-training"))
             .join("checkpoints");
+        let active_id = self.active_run_id;
+        let mut active_resume_history = None;
         for run in &mut self.runs {
             let dir = base.join(&run.slug);
             run.has_best_ckpt = dir.join("best/model.safetensors").is_file();
             run.has_latest_ckpt = dir.join("latest/model.safetensors").is_file();
+            if let Some(meta) = load_resume_state(&dir) {
+                if meta.completed_step > 0 && meta.completed_step < run.config.hyper.total_steps {
+                    run.resumable_step = Some(meta.completed_step);
+                    run.completed_steps = meta.completed_step;
+                    if let Some(bl) = meta.best_loss {
+                        run.best_loss = Some(bl);
+                    }
+                    if run.id == active_id {
+                        active_resume_history = Some(meta.history);
+                    }
+                } else {
+                    run.resumable_step = None;
+                }
+            } else {
+                run.resumable_step = None;
+            }
         }
+        if !self.snapshot_mode && !self.training_busy && self.history.is_empty() {
+            if let Some(hist) = active_resume_history {
+                self.history = hist;
+            }
+        }
+    }
+
+    /// Rebuilds the combined dataset from `cfg.dataset.entries`, updates exact token counts,
+    /// and actively resizes the Transformer architecture if `auto_size_from_ratio` is enabled.
+    fn rebuild_combined_dataset_and_resize(&mut self) -> Result<(), String> {
+        self.cfg.dataset.ensure_entries();
+        let ds = load_combined_dataset(&self.cfg.dataset, &self.remote_entry_cache)?;
+        if let Ok(tk) = LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs) {
+            self.cfg.model.vocab_size = tk.vocab_size();
+            self.corpus_train_tokens =
+                tk.count_corpus_tokens(&ds.train_docs, self.cfg.tokenizer.add_bos_eos);
+            self.corpus_val_tokens =
+                tk.count_corpus_tokens(&ds.val_docs, self.cfg.tokenizer.add_bos_eos);
+            self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
+            self.tokenizer = Some(tk);
+        }
+        self.dataset = Some(ds);
+        if self.cfg.auto_size_from_ratio && self.corpus_train_tokens > 0 {
+            let ratio = self.cfg.target_tokens_per_param;
+            self.cfg
+                .fit_architecture_to_dataset_tokens(self.corpus_train_tokens, ratio);
+        }
+        if self.cfg.hardware_exec.workload_mode != WorkloadMode::Custom {
+            apply_workload_mode(
+                &self.live_hardware,
+                &mut self.cfg,
+                self.compute_benchmark.as_ref(),
+                self.cfg.hardware_exec.workload_mode,
+            );
+        }
+        self.sync_text_inputs();
+        self.sync_active_run_record();
+        Ok(())
+    }
+
+    fn launch_training_task(&mut self, resume_from_disk: bool) -> Task<Message> {
+        if self.training_busy {
+            return Task::none();
+        }
+        if self.dataset.is_none() {
+            if let Err(err) = self.rebuild_combined_dataset_and_resize() {
+                self.banner = Some((false, err));
+                return Task::none();
+            }
+        }
+        let Some(dataset) = self.dataset.clone() else {
+            self.banner = Some((false, "Enable or add a dataset first.".into()));
+            return Task::none();
+        };
+        let tokenizer = match &self.tokenizer {
+            Some(tk) => tk.clone(),
+            None => match LabTokenizer::train_or_load(&self.cfg.tokenizer, &dataset.train_docs) {
+                Ok(tk) => {
+                    self.tokenizer = Some(tk.clone());
+                    tk
+                }
+                Err(err) => {
+                    self.banner = Some((false, err));
+                    return Task::none();
+                }
+            },
+        };
+
+        self.cfg.model.vocab_size = tokenizer.vocab_size();
+        self.sync_active_run_record();
+
+        let run_dir = self.active_run_dir();
+        if resume_from_disk {
+            if let Some(meta) = load_resume_state(&run_dir) {
+                self.history = meta.history;
+            }
+        } else {
+            clear_resume_state(&run_dir);
+            self.history.clear();
+            if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
+                run.completed_steps = 0;
+                run.resumable_step = None;
+            }
+        }
+
+        self.training_busy = true;
+        self.training_paused = false;
+        self.surface = Surface::Pipeline;
+        self.stage = PipelineStage::Train;
+
+        let control = TrainControl::new(self.telemetry_mode, self.inspected_layer);
+        control.set_workload_pacing(self.cfg.hardware_exec.workload_mode);
+        self.train_control = Some(control.clone());
+        let run_cfg = self.cfg.clone();
+
+        self.log_event(
+            if resume_from_disk {
+                "train-resume"
+            } else {
+                "train-start"
+            },
+            format!(
+                "{} {} ({} -> {}, {} layers, mode={})",
+                if resume_from_disk { "Resumed" } else { "Started" },
+                run_cfg.name,
+                run_cfg.model_category.label(),
+                run_cfg.model_subcategory.label(),
+                run_cfg.model.n_layers,
+                run_cfg.hardware_exec.workload_mode.label()
+            ),
+        );
+
+        let task = Task::sip(
+            sipper(async move |mut sender| {
+                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<TrainEvent>();
+                let worker = tokio::task::spawn_blocking(move || {
+                    execute_training_pipeline_with_resume(
+                        run_cfg,
+                        dataset,
+                        tokenizer,
+                        run_dir,
+                        control,
+                        resume_from_disk,
+                        move |ev| {
+                            let _ = tx.send(ev);
+                        },
+                    )
+                });
+                while let Some(ev) = rx.recv().await {
+                    sender.send(ev).await;
+                }
+                match worker.await {
+                    Ok(res) => res,
+                    Err(e) => Err(format!("Training thread panicked: {e}")),
+                }
+            }),
+            Message::TrainProgress,
+            Message::TrainDone,
+        );
+        let (task, handle) = task.abortable();
+        self.train_handle = Some(handle);
+        task
     }
 
     fn recompute_plan(&mut self) {
@@ -904,6 +1204,10 @@ impl App {
                 self.surface = s;
                 self.refresh_checkpoint_flags();
             }
+            Message::OpenDocsTopic(topic) => {
+                self.docs_topic = topic;
+                self.surface = Surface::Docs;
+            }
             Message::SelectStage(st) => {
                 self.surface = Surface::Pipeline;
                 self.stage = st;
@@ -956,6 +1260,7 @@ impl App {
                     best_loss: None,
                     has_best_ckpt: false,
                     has_latest_ckpt: false,
+                    resumable_step: None,
                     updated_secs: storage::now_secs(),
                 });
                 self.active_run_id = id;
@@ -963,12 +1268,11 @@ impl App {
                 self.history.clear();
                 self.latest_neural = None;
                 self.playground_turns.clear();
-                self.sync_text_inputs();
-                self.recompute_plan();
+                let _ = self.rebuild_combined_dataset_and_resize();
                 self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
                 self.persist_runs();
                 self.surface = Surface::Pipeline;
-                self.stage = PipelineStage::Data;
+                self.stage = PipelineStage::Train;
             }
             Message::SelectRun(id) => {
                 if self.training_busy {
@@ -978,23 +1282,13 @@ impl App {
                 if let Some(found) = self.runs.iter().find(|r| r.id == id).cloned() {
                     self.active_run_id = id;
                     self.cfg = found.config;
+                    self.cfg.dataset.ensure_entries();
                     self.history.clear();
                     self.latest_neural = None;
                     self.playground_turns.clear();
-                    self.sync_text_inputs();
-                    self.recompute_plan();
+                    let _ = self.rebuild_combined_dataset_and_resize();
                     self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
                     self.refresh_checkpoint_flags();
-                    if self.cfg.dataset.source.is_builtin() {
-                        if let Ok(ds) = load_local_or_builtin(&self.cfg.dataset) {
-                            if let Ok(tk) = LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs)
-                            {
-                                self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
-                                self.tokenizer = Some(tk);
-                            }
-                            self.dataset = Some(ds);
-                        }
-                    }
                 }
             }
             Message::DeleteRun(id) => {
@@ -1026,15 +1320,180 @@ impl App {
                 self.sync_active_run_record();
             }
 
-            // Stage 01: Data
+            // Stage 01: Multi-Dataset Combiner & Data
             Message::SelectDatasetSource(src) => {
                 self.cfg.dataset.source = src;
                 if src.is_builtin() {
-                    if let Ok(ds) = load_local_or_builtin(&self.cfg.dataset) {
-                        self.dataset = Some(ds);
+                    self.cfg.dataset.ensure_entries();
+                    for e in &mut self.cfg.dataset.entries {
+                        if e.source == src {
+                            e.enabled = true;
+                            self.cfg.dataset.focused_entry_id = e.id;
+                        }
+                    }
+                    let _ = self.rebuild_combined_dataset_and_resize();
+                } else {
+                    self.sync_active_run_record();
+                }
+            }
+            Message::ToggleDatasetEntry(entry_id) => {
+                self.cfg.dataset.ensure_entries();
+                let cur_enabled = self.cfg.dataset.enabled_count();
+                if let Some(e) = self
+                    .cfg
+                    .dataset
+                    .entries
+                    .iter_mut()
+                    .find(|e| e.id == entry_id)
+                {
+                    if e.enabled && cur_enabled <= 1 {
+                        self.banner =
+                            Some((false, "Keep at least one dataset enabled in the mix.".into()));
+                        return Task::none();
+                    }
+                    e.enabled = !e.enabled;
+                    self.cfg.dataset.focused_entry_id = entry_id;
+                }
+                if let Err(err) = self.rebuild_combined_dataset_and_resize() {
+                    self.banner = Some((false, err));
+                }
+            }
+            Message::FocusDatasetEntry(entry_id) => {
+                self.cfg.dataset.focused_entry_id = entry_id;
+                self.sync_active_run_record();
+            }
+            Message::AdjustDatasetEntryWeight(entry_id, delta) => {
+                self.cfg.dataset.ensure_entries();
+                if let Some(e) = self
+                    .cfg
+                    .dataset
+                    .entries
+                    .iter_mut()
+                    .find(|e| e.id == entry_id)
+                {
+                    let next = (i16::from(e.repeat_weight) + i16::from(delta)).clamp(1, 5) as u8;
+                    e.repeat_weight = next;
+                }
+                let _ = self.rebuild_combined_dataset_and_resize();
+            }
+            Message::RemoveDatasetEntry(entry_id) => {
+                if entry_id <= 4 {
+                    return Task::none();
+                }
+                self.cfg.dataset.entries.retain(|e| e.id != entry_id);
+                self.remote_entry_cache.remove(&entry_id);
+                if self.cfg.dataset.enabled_count() == 0 {
+                    if let Some(first) = self.cfg.dataset.entries.first_mut() {
+                        first.enabled = true;
                     }
                 }
-                self.sync_active_run_record();
+                let _ = self.rebuild_combined_dataset_and_resize();
+            }
+            Message::AddDatasetSourceToMix => {
+                self.cfg.dataset.ensure_entries();
+                let next_id = self
+                    .cfg
+                    .dataset
+                    .entries
+                    .iter()
+                    .map(|e| e.id)
+                    .max()
+                    .unwrap_or(4)
+                    + 1;
+                let src = if self.cfg.dataset.source.is_builtin() {
+                    DatasetSource::LocalPath
+                } else {
+                    self.cfg.dataset.source
+                };
+                let entry = DatasetEntry {
+                    id: next_id,
+                    enabled: true,
+                    source: src,
+                    custom_label: String::new(),
+                    local_path: self.cfg.dataset.local_path.clone(),
+                    hf_repo: self.cfg.dataset.hf_repo.clone(),
+                    hf_split: self.cfg.dataset.hf_split.clone(),
+                    hf_config: self.cfg.dataset.hf_config.clone(),
+                    kaggle_slug: self.cfg.dataset.kaggle_slug.clone(),
+                    kaggle_file: self.cfg.dataset.kaggle_file.clone(),
+                    custom_url: self.cfg.dataset.custom_url.clone(),
+                    repeat_weight: 1,
+                };
+
+                if src == DatasetSource::LocalPath {
+                    match crate::dataset::load_entry_raw_docs(
+                        &entry,
+                        &self.cfg.dataset,
+                        &self.remote_entry_cache,
+                    ) {
+                        Ok(docs) if !docs.is_empty() => {
+                            let label = entry.display_name();
+                            self.cfg.dataset.entries.push(entry);
+                            self.cfg.dataset.focused_entry_id = next_id;
+                            let _ = self.rebuild_combined_dataset_and_resize();
+                            self.banner =
+                                Some((true, format!("Added {label} ({} docs) to dataset mix.", docs.len())));
+                        }
+                        Ok(_) => {
+                            self.banner = Some((false, "Local file had 0 matching records.".into()));
+                        }
+                        Err(err) => {
+                            self.banner = Some((false, err));
+                        }
+                    }
+                    return Task::none();
+                }
+
+                // Remote HF / Kaggle / URL source: fetch asynchronously and add to mix!
+                if let Some(h) = self.dataset_handle.take() {
+                    h.abort();
+                }
+                self.cfg.dataset.entries.push(entry.clone());
+                self.cfg.dataset.focused_entry_id = next_id;
+                self.dataset_busy = true;
+                let ds_cfg = self.cfg.dataset.clone();
+                let secret = match src {
+                    DatasetSource::HuggingFaceHub | DatasetSource::CustomUrl => {
+                        Self::read_vault_slot(self.hf_vault_slot)
+                    }
+                    DatasetSource::KaggleDataset => Self::read_vault_slot(self.kaggle_vault_slot),
+                    _ => None,
+                };
+                let task = Task::perform(
+                    async move { fetch_entry_remote_docs(entry, ds_cfg, secret).await },
+                    Message::RemoteEntryFetched,
+                );
+                let (task, handle) = task.abortable();
+                self.dataset_handle = Some(handle);
+                return task;
+            }
+            Message::RemoteEntryFetched(res) => {
+                self.dataset_busy = false;
+                self.dataset_handle = None;
+                match res {
+                    Ok((entry_id, label, docs)) => {
+                        let count = docs.len();
+                        if let Some(e) = self
+                            .cfg
+                            .dataset
+                            .entries
+                            .iter_mut()
+                            .find(|e| e.id == entry_id)
+                        {
+                            e.custom_label = label.clone();
+                            e.enabled = true;
+                        }
+                        self.remote_entry_cache.insert(entry_id, docs);
+                        let _ = self.rebuild_combined_dataset_and_resize();
+                        self.banner = Some((
+                            true,
+                            format!("Combined {label} ({count} rows) into training mix."),
+                        ));
+                    }
+                    Err(err) => {
+                        self.banner = Some((false, err));
+                    }
+                }
             }
             Message::EditLocalPath(v) => {
                 self.cfg.dataset.local_path = v;
@@ -1125,17 +1584,20 @@ impl App {
             Message::PrepareDataset => {
                 let ds_cfg = self.cfg.dataset.clone();
                 if ds_cfg.source.is_builtin() || ds_cfg.source == DatasetSource::LocalPath {
-                    match load_local_or_builtin(&ds_cfg) {
-                        Ok(ds) => {
-                            let summary = format!(
-                                "Prepared {}: {} train / {} val documents.",
-                                ds.source_label,
-                                ds.train_docs.len(),
-                                ds.val_docs.len()
-                            );
-                            self.log_event("dataset", &summary);
-                            self.banner = Some((true, summary));
-                            self.dataset = Some(ds);
+                    match self.rebuild_combined_dataset_and_resize() {
+                        Ok(()) => {
+                            if let Some(ds) = &self.dataset {
+                                let summary = format!(
+                                    "Prepared {} ({} · {} train / {} val docs · {} train tokens).",
+                                    ds.source_label,
+                                    crate::dataset::format_dataset_bytes(ds.total_bytes),
+                                    ds.train_docs.len(),
+                                    ds.val_docs.len(),
+                                    crate::config::format_count(self.corpus_train_tokens)
+                                );
+                                self.log_event("dataset", &summary);
+                                self.banner = Some((true, summary));
+                            }
                         }
                         Err(err) => {
                             self.log_event("dataset-error", &err);
@@ -1143,24 +1605,8 @@ impl App {
                         }
                     }
                 } else {
-                    if let Some(h) = self.dataset_handle.take() {
-                        h.abort();
-                    }
-                    self.dataset_busy = true;
-                    let secret = match ds_cfg.source {
-                        DatasetSource::HuggingFaceHub | DatasetSource::CustomUrl => {
-                            Self::read_vault_slot(self.hf_vault_slot)
-                        }
-                        DatasetSource::KaggleDataset => Self::read_vault_slot(self.kaggle_vault_slot),
-                        _ => None,
-                    };
-                    let task = Task::perform(
-                        async move { fetch_remote_dataset(ds_cfg, secret).await },
-                        Message::RemoteDatasetLoaded,
-                    );
-                    let (task, handle) = task.abortable();
-                    self.dataset_handle = Some(handle);
-                    return task;
+                    // Add/fetch remote dataset directly into the combiner mix!
+                    return self.update(Message::AddDatasetSourceToMix);
                 }
             }
             Message::RemoteDatasetLoaded(res) => {
@@ -1168,6 +1614,16 @@ impl App {
                 self.dataset_handle = None;
                 match res {
                     Ok(ds) => {
+                        if let Ok(tk) =
+                            LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs)
+                        {
+                            self.cfg.model.vocab_size = tk.vocab_size();
+                            self.corpus_train_tokens =
+                                tk.count_corpus_tokens(&ds.train_docs, self.cfg.tokenizer.add_bos_eos);
+                            self.corpus_val_tokens =
+                                tk.count_corpus_tokens(&ds.val_docs, self.cfg.tokenizer.add_bos_eos);
+                            self.tokenizer = Some(tk);
+                        }
                         let msg = format!(
                             "Fetched {}: {} train / {} val rows.",
                             ds.source_label,
@@ -1177,6 +1633,13 @@ impl App {
                         self.log_event("dataset", &msg);
                         self.banner = Some((true, msg));
                         self.dataset = Some(ds);
+                        if self.cfg.auto_size_from_ratio && self.corpus_train_tokens > 0 {
+                            let r = self.cfg.target_tokens_per_param;
+                            self.cfg
+                                .fit_architecture_to_dataset_tokens(self.corpus_train_tokens, r);
+                        }
+                        self.sync_text_inputs();
+                        self.sync_active_run_record();
                     }
                     Err(err) => {
                         self.log_event("dataset-error", &err);
@@ -1289,11 +1752,27 @@ impl App {
                 match LabTokenizer::train_or_load(&self.cfg.tokenizer, docs) {
                     Ok(tk) => {
                         self.cfg.model.vocab_size = tk.vocab_size();
+                        if let Some(ds) = &self.dataset {
+                            self.corpus_train_tokens =
+                                tk.count_corpus_tokens(&ds.train_docs, self.cfg.tokenizer.add_bos_eos);
+                            self.corpus_val_tokens =
+                                tk.count_corpus_tokens(&ds.val_docs, self.cfg.tokenizer.add_bos_eos);
+                        }
                         self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
-                        let summary = format!("Tokenizer ready: {}.", tk.summary());
+                        let summary = format!(
+                            "Tokenizer ready: {} · {} train tokens.",
+                            tk.summary(),
+                            crate::config::format_count(self.corpus_train_tokens)
+                        );
                         self.tokenizer = Some(tk);
+                        if self.cfg.auto_size_from_ratio && self.corpus_train_tokens > 0 {
+                            let r = self.cfg.target_tokens_per_param;
+                            self.cfg
+                                .fit_architecture_to_dataset_tokens(self.corpus_train_tokens, r);
+                        }
                         self.log_event("tokenizer", &summary);
                         self.banner = Some((true, summary));
+                        self.sync_text_inputs();
                         self.sync_active_run_record();
                     }
                     Err(err) => {
@@ -1341,7 +1820,62 @@ impl App {
                 }
             }
 
-            // Stage 03: Architecture
+            // Stage 03: Architecture (Model Category -> Subcategory + Active Ratio Sizing)
+            Message::SelectModelCategory(cat) => {
+                if cat.is_enabled() {
+                    self.cfg.model_category = cat;
+                    self.sync_active_run_record();
+                } else {
+                    self.banner = Some((
+                        false,
+                        format!(
+                            "{} is disabled in this release — Transformer is enabled right now.",
+                            cat.label()
+                        ),
+                    ));
+                }
+            }
+            Message::SelectModelSubcategory(sub) => {
+                if sub.is_enabled() {
+                    self.cfg.model_subcategory = sub;
+                    self.cfg.model.routing = sub.to_routing();
+                    if self.cfg.auto_size_from_ratio {
+                        let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                        let r = self.cfg.target_tokens_per_param;
+                        self.cfg.fit_architecture_to_dataset_tokens(corpus_tok, r);
+                    }
+                    self.sync_text_inputs();
+                    self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
+                    self.sync_active_run_record();
+                } else {
+                    self.banner = Some((
+                        false,
+                        format!(
+                            "{} arrives in an upcoming Transformer release — Dense Decoder and Sparse MoE Decoder are enabled now.",
+                            sub.label()
+                        ),
+                    ));
+                }
+            }
+            Message::ToggleAutoSizeFromRatio => {
+                self.cfg.auto_size_from_ratio = !self.cfg.auto_size_from_ratio;
+                if self.cfg.auto_size_from_ratio {
+                    let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                    let r = self.cfg.target_tokens_per_param;
+                    self.cfg.fit_architecture_to_dataset_tokens(corpus_tok, r);
+                }
+                self.sync_text_inputs();
+                self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
+                self.sync_active_run_record();
+            }
+            Message::ApplyEpochSteps(epochs) => {
+                let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                let steps = self.cfg.steps_for_epochs(corpus_tok, epochs);
+                self.cfg.hyper.total_steps = steps;
+                self.cfg.hyper.warmup_steps = (steps / 10).clamp(5, 250);
+                self.steps_input = steps.to_string();
+                self.sync_active_run_record();
+            }
             Message::SelectModality(m) => {
                 if m.is_live_in_slice() {
                     self.cfg.modality = m;
@@ -1386,9 +1920,17 @@ impl App {
             }
             Message::SelectRouting(r) => {
                 self.cfg.model.routing = r;
+                self.cfg.model_subcategory = ModelSubcategory::from_routing(r);
+                if self.cfg.auto_size_from_ratio {
+                    let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                    let ratio = self.cfg.target_tokens_per_param;
+                    self.cfg
+                        .fit_architecture_to_dataset_tokens(corpus_tok, ratio);
+                }
                 self.sync_active_run_record();
             }
             Message::SelectPreset(preset) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = preset;
                 if preset != Preset::Custom {
                     let keep_vocab = self.cfg.model.vocab_size;
@@ -1406,6 +1948,7 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::AdjustLayers(delta) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = Preset::Custom;
                 self.cfg.model.n_layers =
                     (self.cfg.model.n_layers as isize + delta).clamp(1, 32) as usize;
@@ -1415,6 +1958,7 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::AdjustDModel(delta) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = Preset::Custom;
                 let step = (self.cfg.model.n_heads * 2).max(8) as isize;
                 self.cfg.model.d_model =
@@ -1423,6 +1967,7 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::AdjustHeads(delta) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = Preset::Custom;
                 self.cfg.model.n_heads =
                     (self.cfg.model.n_heads as isize + delta).clamp(1, 32) as usize;
@@ -1430,6 +1975,7 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::AdjustKvHeads(delta) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = Preset::Custom;
                 let cur = self.cfg.model.n_kv_heads as isize;
                 let mut cand = (cur + delta).clamp(1, self.cfg.model.n_heads as isize) as usize;
@@ -1445,6 +1991,7 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::AdjustDff(delta) => {
+                self.cfg.auto_size_from_ratio = false;
                 self.cfg.preset = Preset::Custom;
                 self.cfg.model.d_ff =
                     (self.cfg.model.d_ff as isize + delta).clamp(64, 8192) as usize;
@@ -1703,43 +2250,11 @@ impl App {
                 self.sync_active_run_record();
             }
             Message::ApplyTokensPerParamRatio(target) => {
-                self.cfg.apply_target_tokens_per_param(target);
-                self.sync_text_inputs();
-                self.sync_active_run_record();
-                let rep = self.cfg.token_param_ratio(self.estimated_corpus_tokens());
-                self.banner = Some((
-                    true,
-                    format!(
-                        "Matched steps to {:.1} tokens/param -> {} steps ({} total tokens).",
-                        rep.tokens_per_param,
-                        self.cfg.hyper.total_steps,
-                        crate::config::format_count(rep.scheduled_tokens)
-                    ),
-                ));
-            }
-            Message::AdjustTokensPerParamRatio(delta) => {
-                let cur = self
-                    .cfg
-                    .token_param_ratio(self.estimated_corpus_tokens())
-                    .tokens_per_param;
-                let next = (cur + delta).clamp(1.0, 200.0);
-                self.cfg.apply_target_tokens_per_param(next);
-                self.sync_text_inputs();
-                self.sync_active_run_record();
-            }
-            Message::EditTokensPerParamRatio(s) => {
-                if let Ok(v) = s.trim().parse::<f64>() {
-                    if (0.5..=200.0).contains(&v) {
-                        self.cfg.apply_target_tokens_per_param(v);
-                        self.steps_input = self.cfg.hyper.total_steps.to_string();
-                        self.sync_active_run_record();
-                    }
-                }
-                self.target_ratio_input = s;
-            }
-            Message::AutoSizeModelToDataset => {
+                let clamped = target.clamp(1.0, 200.0);
+                self.cfg.auto_size_from_ratio = true;
                 let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
-                self.cfg.auto_size_model_for_dataset(corpus_tok, 20.0, 3.0);
+                self.cfg
+                    .fit_architecture_to_dataset_tokens(corpus_tok, clamped);
                 self.sync_text_inputs();
                 self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
                 self.sync_active_run_record();
@@ -1747,39 +2262,122 @@ impl App {
                 self.banner = Some((
                     true,
                     format!(
-                        "Sized model to active dataset (~{} tokens): {} params ({}) · {} steps (~20 tok/param).",
+                        "Resized model for {:.0}× ratio on {} dataset tokens -> {} params ({}) · {}L × {}d. Steps stay user-controlled ({}).",
+                        clamped,
                         crate::config::format_count(corpus_tok),
                         crate::config::format_count(sz.total_params),
                         crate::config::format_size_mb(sz.fp32_safetensors_mb),
+                        self.cfg.model.n_layers,
+                        self.cfg.model.d_model,
                         self.cfg.hyper.total_steps
                     ),
                 ));
             }
+            Message::AdjustTokensPerParamRatio(delta) => {
+                let next = (self.cfg.target_tokens_per_param + delta).clamp(1.0, 200.0);
+                self.cfg.auto_size_from_ratio = true;
+                let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                self.cfg.fit_architecture_to_dataset_tokens(corpus_tok, next);
+                self.sync_text_inputs();
+                self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
+                self.sync_active_run_record();
+            }
+            Message::EditTokensPerParamRatio(s) => {
+                if let Ok(v) = s.trim().parse::<f64>() {
+                    if (0.5..=200.0).contains(&v) {
+                        self.cfg.auto_size_from_ratio = true;
+                        let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                        self.cfg.fit_architecture_to_dataset_tokens(corpus_tok, v);
+                        self.genesis_report =
+                            build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
+                        self.sync_active_run_record();
+                    }
+                }
+                self.target_ratio_input = s;
+            }
+            Message::AutoSizeModelToDataset => {
+                let corpus_tok = self.estimated_corpus_tokens().unwrap_or(20_000);
+                self.cfg.auto_size_from_ratio = true;
+                let r = self.cfg.target_tokens_per_param;
+                self.cfg.fit_architecture_to_dataset_tokens(corpus_tok, r);
+                self.sync_text_inputs();
+                self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
+                self.sync_active_run_record();
+                let sz = self.cfg.predict_sizes();
+                self.banner = Some((
+                    true,
+                    format!(
+                        "Sized model to combined dataset ({} tokens at {:.0}× ratio): {} params ({}) · {}L × {}d.",
+                        crate::config::format_count(corpus_tok),
+                        r,
+                        crate::config::format_count(sz.total_params),
+                        crate::config::format_size_mb(sz.fp32_safetensors_mb),
+                        self.cfg.model.n_layers,
+                        self.cfg.model.d_model
+                    ),
+                ));
+            }
 
-            // Stage 04: Hardware & Custom Optimization Plan
+            // Stage 04: Hardware, Real-GPU Guard & 3 Workload Setups
             Message::RescanHardware => {
                 self.live_hardware = HardwareProfile::probe();
                 self.hw_preset = ReferenceHardwarePreset::MyDetectedPc;
                 self.hardware = self.live_hardware.clone();
+                if !self.hardware.has_real_gpu()
+                    && self.cfg.hardware_exec.target == ComputeTarget::Gpu
+                {
+                    self.cfg.hardware_exec.target = ComputeTarget::Cpu;
+                }
+                if self.cfg.hardware_exec.workload_mode != WorkloadMode::Custom {
+                    apply_workload_mode(
+                        &self.live_hardware,
+                        &mut self.cfg,
+                        self.compute_benchmark.as_ref(),
+                        self.cfg.hardware_exec.workload_mode,
+                    );
+                }
                 self.recompute_plan();
-                let gpu_count = self.hardware.gpus.len();
+                let hw_gpus = self.hardware.hardware_gpus().len();
+                let gpu_summary = if hw_gpus > 0 {
+                    format!("{hw_gpus} hardware GPU(s)")
+                } else {
+                    "CPU-only host".to_owned()
+                };
                 let msg = format!(
-                    "Probed host: {} ({} cores, {}), {} MB RAM, {gpu_count} WGPU adapter(s).",
+                    "Detected {} ({} cores, {}), {:.1} GB RAM · {gpu_summary}.",
                     self.hardware.cpu.brand,
                     self.hardware.cpu.logical_cores,
                     self.hardware.cpu.simd_tier(),
-                    self.hardware.memory.total_ram_mb
+                    self.hardware.memory.total_ram_mb as f64 / 1024.0
                 );
                 self.log_event("hardware", &msg);
                 self.banner = Some((true, msg));
             }
-            Message::SelectReferenceHardwarePreset(preset) => {
-                self.hw_preset = preset;
-                self.hardware = preset.resolve_profile(&self.live_hardware);
+            Message::SelectWorkloadMode(mode) => {
+                apply_workload_mode(
+                    &self.live_hardware,
+                    &mut self.cfg,
+                    self.compute_benchmark.as_ref(),
+                    mode,
+                );
+                if let Some(ctrl) = &self.train_control {
+                    ctrl.set_workload_pacing(mode);
+                }
+                self.sync_active_run_record();
+            }
+            Message::SelectReferenceHardwarePreset(_preset) => {
+                // Real hardware only — never simulate fake GPUs in user UI.
+                self.hw_preset = ReferenceHardwarePreset::MyDetectedPc;
+                self.hardware = self.live_hardware.clone();
                 self.recompute_plan();
             }
             Message::SelectComputeTarget(target) => {
-                self.cfg.hardware_exec.target = target;
+                if target == ComputeTarget::Gpu && !self.live_hardware.has_real_gpu() {
+                    self.cfg.hardware_exec.target = ComputeTarget::Cpu;
+                } else {
+                    self.cfg.hardware_exec.target = target;
+                    self.cfg.hardware_exec.workload_mode = WorkloadMode::Custom;
+                }
                 self.sync_active_run_record();
             }
             Message::SelectPreferredGpu(idx) => {
@@ -1850,16 +2448,28 @@ impl App {
             }
             Message::RunComputeBenchmark => {
                 let rep = run_live_compute_benchmark(
-                    &self.hardware,
+                    &self.live_hardware,
                     self.cfg.hardware_exec.preferred_gpu_index,
                     self.cfg.hyper.compute_threads,
                     256,
                 );
                 let msg = format!(
-                    "SGEMM 256×256 Benchmark — Winner: {} ({})",
-                    rep.recommended_winner, rep.note
+                    "Benchmark complete — {} · 3 workload setups calibrated (Idle / Light Work / Heavy Work).",
+                    rep.recommended_winner
                 );
                 self.compute_benchmark = Some(rep);
+                let active_mode = if self.cfg.hardware_exec.workload_mode == WorkloadMode::Custom {
+                    WorkloadMode::LightWork
+                } else {
+                    self.cfg.hardware_exec.workload_mode
+                };
+                apply_workload_mode(
+                    &self.live_hardware,
+                    &mut self.cfg,
+                    self.compute_benchmark.as_ref(),
+                    active_mode,
+                );
+                self.sync_active_run_record();
                 self.log_event("benchmark", &msg);
                 self.banner = Some((true, msg));
             }
@@ -1980,104 +2590,29 @@ impl App {
                 }
             }
 
-            // Stage 06: Training execution
+            // Stage 06: Training execution, Pause-Tonight & Resume-Tomorrow
             Message::StartTraining => {
-                if self.training_busy {
-                    return Task::none();
-                }
-                if self.dataset.is_none() {
-                    match load_local_or_builtin(&self.cfg.dataset) {
-                        Ok(ds) => self.dataset = Some(ds),
-                        Err(err) => {
-                            self.banner = Some((false, err));
-                            return Task::none();
-                        }
-                    }
-                }
-                let Some(dataset) = self.dataset.clone() else {
-                    self.banner = Some((false, "Load or fetch a dataset first.".into()));
-                    return Task::none();
-                };
-                let tokenizer = match &self.tokenizer {
-                    Some(tk) => tk.clone(),
-                    None => {
-                        match LabTokenizer::train_or_load(&self.cfg.tokenizer, &dataset.train_docs)
-                        {
-                            Ok(tk) => {
-                                self.tokenizer = Some(tk.clone());
-                                tk
-                            }
-                            Err(err) => {
-                                self.banner = Some((false, err));
-                                return Task::none();
-                            }
-                        }
-                    }
-                };
-
-                self.cfg.model.vocab_size = tokenizer.vocab_size();
-                self.sync_active_run_record();
-
-                self.history.clear();
-                self.training_busy = true;
-                self.training_paused = false;
-                self.surface = Surface::Pipeline;
-                self.stage = PipelineStage::Train;
-
-                let control = TrainControl::new(self.telemetry_mode, self.inspected_layer);
-                self.train_control = Some(control.clone());
-                let run_cfg = self.cfg.clone();
-                let run_dir = self.active_run_dir();
-
-                self.log_event(
-                    "train-start",
-                    format!(
-                        "Started {} ({}, {} layers, PRNG={}, seed={}, target={})",
-                        run_cfg.name,
-                        run_cfg.model.routing.label(),
-                        run_cfg.model.n_layers,
-                        run_cfg.seeds.algorithm.label(),
-                        run_cfg.hyper.master_seed,
-                        self.optimization_plan.summary.resolved_device_label
-                    ),
-                );
-
-                let task = Task::sip(
-                    sipper(async move |mut sender| {
-                        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<TrainEvent>();
-                        let worker = tokio::task::spawn_blocking(move || {
-                            execute_training_pipeline(
-                                run_cfg,
-                                dataset,
-                                tokenizer,
-                                run_dir,
-                                control,
-                                move |ev| {
-                                    let _ = tx.send(ev);
-                                },
-                            )
-                        });
-                        while let Some(ev) = rx.recv().await {
-                            sender.send(ev).await;
-                        }
-                        match worker.await {
-                            Ok(res) => res,
-                            Err(e) => Err(format!("Training thread panicked: {e}")),
-                        }
-                    }),
-                    Message::TrainProgress,
-                    Message::TrainDone,
-                );
-                let (task, handle) = task.abortable();
-                self.train_handle = Some(handle);
-                return task;
+                let can_resume = self
+                    .active_run()
+                    .and_then(|r| r.resumable_step)
+                    .is_some();
+                return self.launch_training_task(can_resume);
+            }
+            Message::ResumeTraining => {
+                return self.launch_training_task(true);
+            }
+            Message::RestartTrainingFromZero => {
+                return self.launch_training_task(false);
             }
             Message::TogglePauseTraining => {
                 if let Some(ctrl) = &self.train_control {
                     self.training_paused = !self.training_paused;
+                    if self.training_paused {
+                        ctrl.save_resume_on_pause.store(true, Ordering::Relaxed);
+                    }
                     ctrl.paused.store(self.training_paused, Ordering::Relaxed);
                     let status = if self.training_paused {
-                        "Paused training run."
+                        "Paused training — saving exact resume state so you can continue now or tomorrow."
                     } else {
                         "Resumed training run."
                     };
@@ -2089,7 +2624,7 @@ impl App {
                     ctrl.save_now.store(true, Ordering::Relaxed);
                     self.banner = Some((
                         true,
-                        "Queued checkpoint write at the end of the current step.".into(),
+                        "Queued checkpoint + resume snapshot at the end of the current step.".into(),
                     ));
                 }
             }
@@ -2144,6 +2679,21 @@ impl App {
                             path.display()
                         ),
                     );
+                }
+                TrainEvent::ResumeSaved {
+                    step,
+                    total_steps,
+                    path,
+                } => {
+                    self.refresh_checkpoint_flags();
+                    self.persist_runs();
+                    let note = format!(
+                        "Saved resume state at step {step} / {total_steps} — safe to close and continue tomorrow."
+                    );
+                    self.log_event("resume-save", format!("{note} ({})", path.display()));
+                    if self.training_paused {
+                        self.banner = Some((true, note));
+                    }
                 }
                 TrainEvent::Journal(note) => {
                     self.log_event("runtime", note);
@@ -2516,6 +3066,7 @@ impl App {
                             best_loss: None,
                             has_best_ckpt: false,
                             has_latest_ckpt: false,
+                            resumable_step: None,
                             updated_secs: storage::now_secs(),
                         });
                         self.active_run_id = 1;

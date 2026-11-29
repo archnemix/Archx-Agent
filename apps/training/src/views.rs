@@ -15,6 +15,7 @@ const ICON_PLUS: &[u8] = include_bytes!("../../../shared/assets/icons/plus.svg")
 const ICON_SEND: &[u8] = include_bytes!("../../../shared/assets/icons/send.svg");
 const ICON_STOP: &[u8] = include_bytes!("../../../shared/assets/icons/stop.svg");
 const ICON_ACTIVITY: &[u8] = include_bytes!("../../../shared/assets/icons/info.svg");
+const ICON_DOCS: &[u8] = include_bytes!("../../../shared/assets/icons/file.svg");
 
 #[derive(Clone, Copy)]
 pub enum Glyph {
@@ -26,6 +27,7 @@ pub enum Glyph {
     Send,
     Stop,
     Activity,
+    Docs,
 }
 
 pub fn icon(glyph: Glyph, size: u32, color: Color) -> Element<'static, Message> {
@@ -38,6 +40,7 @@ pub fn icon(glyph: Glyph, size: u32, color: Color) -> Element<'static, Message> 
         Glyph::Send => ICON_SEND,
         Glyph::Stop => ICON_STOP,
         Glyph::Activity => ICON_ACTIVITY,
+        Glyph::Docs => ICON_DOCS,
     };
     svg(svg::Handle::from_memory(bytes))
         .width(size)
@@ -392,6 +395,95 @@ pub fn picker_row<'a>(
     .into()
 }
 
+/// Picker row supporting both enabled (`Some(Message)`) and upcoming/disabled (`None`) options.
+pub fn picker_row_gated<'a>(
+    label: &'static str,
+    picker_id: OpenPicker,
+    current_open: Option<OpenPicker>,
+    selected_label: impl Into<String>,
+    options: Vec<(String, String, bool, Option<Message>)>,
+) -> Element<'a, Message> {
+    let is_open = current_open == Some(picker_id);
+    let next_state = if is_open { None } else { Some(picker_id) };
+
+    let trigger_row = container(
+        row![
+            text(label).size(13.5).color(style::WHITE).width(Fill),
+            button(
+                row![
+                    text(selected_label.into()).size(13).color(style::GREY),
+                    text(if is_open { "▴" } else { "▾" })
+                        .size(11)
+                        .color(style::DIM),
+                ]
+                .spacing(6)
+                .align_y(Center),
+            )
+            .padding([5, 10])
+            .on_press(Message::TogglePicker(next_state))
+            .style(style::ghost_button),
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([7, 12]);
+
+    if !is_open {
+        return trigger_row.into();
+    }
+
+    let mut menu = column![].spacing(2).width(Fill);
+    for (opt_title, opt_meta, active, maybe_msg) in options {
+        let enabled = maybe_msg.is_some();
+        let title_col = if enabled { style::WHITE } else { style::DIM };
+        let right_str = if active {
+            "✓".to_owned()
+        } else {
+            opt_meta
+        };
+        let right_col = if active { style::WHITE } else { style::DIM };
+        menu = menu.push(
+            button(
+                row![
+                    text(opt_title).size(13).color(title_col).width(Fill),
+                    text(right_str).size(11.5).color(right_col),
+                ]
+                .spacing(8)
+                .align_y(Center),
+            )
+            .width(Fill)
+            .padding([7, 12])
+            .on_press_maybe(maybe_msg)
+            .style(move |t, s| {
+                if enabled {
+                    style::provider_choice(active, t, s)
+                } else {
+                    button::Style {
+                        background: Some(Color::TRANSPARENT.into()),
+                        text_color: style::DIM,
+                        border: Border {
+                            radius: 8.0.into(),
+                            ..Border::default()
+                        },
+                        ..button::Style::default()
+                    }
+                }
+            }),
+        );
+    }
+
+    column![
+        trigger_row,
+        container(menu)
+            .width(Fill)
+            .padding([4, 10])
+            .style(|_| container::Style::default().background(style::BLACK)),
+    ]
+    .width(Fill)
+    .into()
+}
+
 /// Compact inline segmented pill row inside a form card (`Label` left, 2–4 small pills right).
 pub fn pill_choice_row(
     label: &'static str,
@@ -498,6 +590,7 @@ pub fn left_rail(app: &App) -> Element<'_, Message> {
         || app.surface == Surface::Settings;
     let on_playground = app.surface == Surface::Playground;
     let on_monitor = matches!(app.surface, Surface::NeuralLive | Surface::Journal);
+    let on_docs = app.surface == Surface::Docs;
 
     let nav_item = |glyph: Glyph,
                     label: &'static str,
@@ -523,11 +616,20 @@ pub fn left_rail(app: &App) -> Element<'_, Message> {
     let mut runs_list = column![].spacing(2);
     for run in &app.runs {
         let selected = run.id == app.active_run_id;
-        let ready = run.has_best_ckpt || run.completed_steps > 0;
+        let ready = run.has_best_ckpt || run.completed_steps > 0 || run.resumable_step.is_some();
+        let right_badge: Element<'_, Message> = if let Some(s) = run.resumable_step {
+            text(format!("{s}/{}", run.config.hyper.total_steps))
+                .size(10.5)
+                .color(style::DIM)
+                .into()
+        } else {
+            space().width(0).into()
+        };
         let item = button(
             row![
                 container(space().width(6).height(6)).style(move |t| style::status_dot(ready, t)),
                 text(run.config.name.clone()).size(12.5).width(Fill),
+                right_badge,
             ]
             .spacing(8)
             .align_y(Center),
@@ -586,22 +688,28 @@ pub fn left_rail(app: &App) -> Element<'_, Message> {
                     Message::SelectStage(PipelineStage::Train)
                 ),
                 nav_item(
+                    Glyph::Sliders,
+                    "Setup",
+                    on_setup,
+                    Message::SelectStage(PipelineStage::Data)
+                ),
+                nav_item(
                     Glyph::Chat,
                     "Playground",
                     on_playground,
                     Message::OpenSurface(Surface::Playground)
                 ),
                 nav_item(
-                    Glyph::Sliders,
-                    "Setup",
-                    on_setup,
-                    Message::SelectStage(PipelineStage::Architecture)
-                ),
-                nav_item(
                     Glyph::Activity,
                     "Monitor",
                     on_monitor,
                     Message::OpenSurface(Surface::NeuralLive)
+                ),
+                nav_item(
+                    Glyph::Docs,
+                    "Docs",
+                    on_docs,
+                    Message::OpenSurface(Surface::Docs)
                 ),
             ]
             .spacing(2),
@@ -629,6 +737,7 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
         Surface::Pipeline | Surface::Settings => crate::view_setup::view(app),
         Surface::Playground => crate::view_playground::view(app),
         Surface::NeuralLive | Surface::Journal => crate::view_monitor::view(app),
+        Surface::Docs => crate::view_docs::view(app),
     };
 
     row![
@@ -649,6 +758,7 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::DocsTopic;
     use crate::config::{Routing, UiComplexity};
 
     #[test]
@@ -671,8 +781,14 @@ mod tests {
                     Surface::NeuralLive,
                     Surface::Journal,
                     Surface::Settings,
+                    Surface::Docs,
                 ] {
                     app.surface = surface;
+                    let _ = root_view(&app);
+                }
+                for topic in DocsTopic::ALL {
+                    app.surface = Surface::Docs;
+                    app.docs_topic = topic;
                     let _ = root_view(&app);
                 }
             }

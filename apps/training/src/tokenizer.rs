@@ -963,6 +963,31 @@ impl LabTokenizer {
             windows
         }
     }
+
+    /// Computes corpus token count across `docs` (exact for <= 256 docs; stratified fast estimate for huge corpora).
+    pub fn count_corpus_tokens(&self, docs: &[String], add_bos_eos: bool) -> usize {
+        if docs.is_empty() {
+            return 0;
+        }
+        if docs.len() <= 256 {
+            return docs
+                .iter()
+                .map(|d| self.encode(d, add_bos_eos).len())
+                .sum();
+        }
+        let stride = (docs.len() / 192).max(1);
+        let mut sampled_tokens = 0usize;
+        let mut sampled_bytes = 0usize;
+        for doc in docs.iter().step_by(stride) {
+            sampled_tokens += self.encode(doc, add_bos_eos).len();
+            sampled_bytes += doc.len().max(1);
+        }
+        let total_bytes: usize = docs.iter().map(|d| d.len().max(1)).sum();
+        if sampled_bytes == 0 {
+            return sampled_tokens;
+        }
+        ((sampled_tokens as f64) * (total_bytes as f64 / sampled_bytes as f64)).round() as usize
+    }
 }
 
 enum Segment<'a> {

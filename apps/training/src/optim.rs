@@ -158,6 +158,54 @@ impl StepOptimizer {
         self.step_accumulated(lr, max_grad_norm)
     }
 
+    /// Saves exact optimizer state (`step_num` + `m`/`v` moments) to `.safetensors` for Pause & Resume Tomorrow.
+    pub fn save_state_safetensors(&self, path: &std::path::Path) -> Result<(), String> {
+        let mut map = std::collections::HashMap::with_capacity(self.params.len() * 2 + 1);
+        let step_t = Tensor::from_vec(
+            vec![self.step_num as f32],
+            (1,),
+            &candle_core::Device::Cpu,
+        )
+        .map_err(|e| format!("Failed encoding optimizer step: {e}"))?;
+        map.insert("__meta.step_num".to_owned(), step_t);
+        for p in &self.params {
+            map.insert(format!("m.{}", p.name), p.m.clone());
+            if let Some(v) = &p.v {
+                map.insert(format!("v.{}", p.name), v.clone());
+            }
+        }
+        candle_core::safetensors::save(&map, path)
+            .map_err(|e| format!("Failed saving optimizer state: {e}"))
+    }
+
+    /// Restores exact optimizer moments (`step_num` + `m`/`v`) from `.safetensors` when resuming a paused run.
+    pub fn load_state_safetensors(&mut self, path: &std::path::Path) -> Result<usize, String> {
+        let loaded = candle_core::safetensors::load(path, &candle_core::Device::Cpu)
+            .map_err(|e| format!("Failed loading optimizer state: {e}"))?;
+        if let Some(st) = loaded.get("__meta.step_num") {
+            if let Ok(vals) = st.to_vec1::<f32>() {
+                if let Some(&first) = vals.first() {
+                    self.step_num = (first.round() as isize).max(0) as usize;
+                }
+            }
+        }
+        for p in &mut self.params {
+            if let Some(m_t) = loaded.get(&format!("m.{}", p.name)) {
+                if m_t.dims() == p.m.dims() {
+                    p.m = m_t.clone();
+                }
+            }
+            if let Some(v_slot) = &mut p.v {
+                if let Some(v_t) = loaded.get(&format!("v.{}", p.name)) {
+                    if v_t.dims() == v_slot.dims() {
+                        *v_slot = v_t.clone();
+                    }
+                }
+            }
+        }
+        Ok(self.step_num)
+    }
+
     /// When mixed precision (`BF16` or `FP16` weights + `FP32` accumulator) is selected,
     /// projects hidden weights onto the target IEEE reduced-precision mantissa grid while
     /// keeping norms/embeddings and optimizer moments in full `FP32`.

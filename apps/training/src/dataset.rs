@@ -1,6 +1,6 @@
 //! Purpose: Loads, filters, deduplicates, and splits text datasets from built-in corpora, local files/folders, Hugging Face Hub, Kaggle, and HTTPS URLs.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -8,8 +8,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use zeroize::Zeroizing;
 
-use crate::config::{DatasetConfig, DatasetSource};
+use crate::config::{DatasetConfig, DatasetEntry, DatasetSource};
 use crate::rng::Rng;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct EntryDatasetStats {
+    pub entry_id: u32,
+    pub name: String,
+    pub enabled: bool,
+    pub raw_docs: usize,
+    pub raw_bytes: usize,
+    pub raw_chars: usize,
+    pub sample_preview: String,
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PreparedDataset {
@@ -21,6 +32,16 @@ pub struct PreparedDataset {
     pub dropped_length: usize,
     pub total_chars: usize,
     pub avg_chars: usize,
+    #[serde(default)]
+    pub total_bytes: usize,
+    #[serde(default)]
+    pub train_bytes: usize,
+    #[serde(default)]
+    pub val_bytes: usize,
+    #[serde(default)]
+    pub active_sources: usize,
+    #[serde(default)]
+    pub entry_stats: Vec<EntryDatasetStats>,
 }
 
 impl PreparedDataset {
@@ -35,6 +56,141 @@ impl PreparedDataset {
     pub fn preview_samples(&self, count: usize) -> Vec<String> {
         self.train_docs.iter().take(count).cloned().collect()
     }
+
+    pub fn entry_stat(&self, id: u32) -> Option<&EntryDatasetStats> {
+        self.entry_stats.iter().find(|s| s.entry_id == id)
+    }
+}
+
+pub fn format_dataset_bytes(bytes: usize) -> String {
+    if bytes >= 1024 * 1024 * 1024 {
+        format!("{:.2} GB", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
+    } else if bytes >= 1024 * 1024 {
+        format!("{:.2} MB", bytes as f64 / (1024.0 * 1024.0))
+    } else if bytes >= 1024 {
+        format!("{:.0} KB", (bytes as f64 / 1024.0).max(1.0))
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+/// Loads raw documents for a single `DatasetEntry` (built-in, local path, or cached remote rows).
+pub fn load_entry_raw_docs(
+    entry: &DatasetEntry,
+    cfg: &DatasetConfig,
+    remote_cache: &HashMap<u32, Vec<String>>,
+) -> Result<Vec<String>, String> {
+    match entry.source {
+        DatasetSource::BuiltinTinyDialogues => Ok(builtin_tiny_dialogues()),
+        DatasetSource::BuiltinRustCode => Ok(builtin_rust_code()),
+        DatasetSource::BuiltinLogicQa => Ok(builtin_logic_qa()),
+        DatasetSource::BuiltinClassicVerse => Ok(builtin_classic_verse()),
+        DatasetSource::LocalPath => {
+            let trimmed = entry.local_path.trim();
+            if trimmed.is_empty() {
+                return Err("Enter a local file or folder path first.".to_owned());
+            }
+            let path = Path::new(trimmed);
+            if !path.exists() {
+                return Err(format!("Local path does not exist: {}", path.display()));
+            }
+            read_path_records(path, cfg)
+        }
+        DatasetSource::HuggingFaceHub
+        | DatasetSource::KaggleDataset
+        | DatasetSource::CustomUrl => {
+            if let Some(cached) = remote_cache.get(&entry.id) {
+                Ok(cached.clone())
+            } else {
+                Ok(Vec::new())
+            }
+        }
+    }
+}
+
+/// Combines all enabled `DatasetEntry` items in `cfg.entries`, computes individual `EntryDatasetStats`
+/// (Current Dataset Size) AND deduplicated/split `PreparedDataset` (Final Combined Dataset Size).
+pub fn load_combined_dataset(
+    raw_cfg: &DatasetConfig,
+    remote_cache: &HashMap<u32, Vec<String>>,
+) -> Result<PreparedDataset, String> {
+    let mut cfg = raw_cfg.clone();
+    cfg.ensure_entries();
+
+    let mut entry_stats = Vec::with_capacity(cfg.entries.len());
+    let mut combined_docs = Vec::new();
+    let mut active_names = Vec::new();
+
+    for entry in &cfg.entries {
+        let docs = load_entry_raw_docs(entry, &cfg, remote_cache).unwrap_or_default();
+        let raw_bytes: usize = docs.iter().map(|d| d.len()).sum();
+        let raw_chars: usize = docs.iter().map(|d| d.chars().count()).sum();
+        let preview = docs.first().cloned().unwrap_or_default();
+
+        entry_stats.push(EntryDatasetStats {
+            entry_id: entry.id,
+            name: entry.display_name(),
+            enabled: entry.enabled,
+            raw_docs: docs.len(),
+            raw_bytes,
+            raw_chars,
+            sample_preview: preview,
+        });
+
+        if entry.enabled && !docs.is_empty() {
+            active_names.push(entry.display_name());
+            let repeats = entry.repeat_weight.clamp(1, 5) as usize;
+            combined_docs.push((docs, repeats));
+        }
+    }
+
+    if combined_docs.is_empty() {
+        return Err("Enable at least one dataset with non-empty records.".to_owned());
+    }
+
+    let label = if active_names.len() == 1 {
+        active_names[0].clone()
+    } else {
+        format!("{} combined ({})", active_names.len(), active_names.join(" + "))
+    };
+
+    let mut prepared = finalize_weighted_groups(label, combined_docs, &cfg)?;
+    prepared.active_sources = active_names.len();
+    prepared.entry_stats = entry_stats;
+    Ok(prepared)
+}
+
+/// Fetches remote rows for a single `DatasetEntry` (`HuggingFaceHub`, `KaggleDataset`, or `CustomUrl`).
+pub async fn fetch_entry_remote_docs(
+    entry: DatasetEntry,
+    mut cfg: DatasetConfig,
+    bearer_token: Option<Zeroizing<String>>,
+) -> Result<(u32, String, Vec<String>), String> {
+    cfg.source = entry.source;
+    cfg.hf_repo = entry.hf_repo.clone();
+    cfg.hf_split = entry.hf_split.clone();
+    cfg.hf_config = entry.hf_config.clone();
+    cfg.kaggle_slug = entry.kaggle_slug.clone();
+    cfg.kaggle_file = entry.kaggle_file.clone();
+    cfg.custom_url = entry.custom_url.clone();
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(25))
+        .user_agent("archx-ai-lab-training/0.1")
+        .build()
+        .map_err(|_| "Could not initialize the HTTPS client.".to_owned())?;
+
+    let limit = cfg.max_remote_rows.clamp(10, 5000);
+    let (label, raw_docs) = match entry.source {
+        DatasetSource::HuggingFaceHub => fetch_hf(&client, &cfg, bearer_token.as_ref(), limit).await?,
+        DatasetSource::KaggleDataset => fetch_kaggle(&client, &cfg, bearer_token.as_ref()).await?,
+        DatasetSource::CustomUrl => fetch_custom_url(&client, &cfg, bearer_token.as_ref()).await?,
+        _ => {
+            let docs = load_entry_raw_docs(&entry, &cfg, &HashMap::new())?;
+            (entry.display_name(), docs)
+        }
+    };
+    Ok((entry.id, label, raw_docs))
 }
 
 /// Loads synchronous sources (built-in corpora or local paths) and applies
@@ -484,27 +640,41 @@ pub fn finalize_dataset(
     raw_docs: Vec<String>,
     cfg: &DatasetConfig,
 ) -> Result<PreparedDataset, String> {
-    let total_raw_docs = raw_docs.len();
+    finalize_weighted_groups(source_label, vec![(raw_docs, 1)], cfg)
+}
+
+fn finalize_weighted_groups(
+    source_label: String,
+    groups: Vec<(Vec<String>, usize)>,
+    cfg: &DatasetConfig,
+) -> Result<PreparedDataset, String> {
+    let total_raw_docs: usize = groups.iter().map(|(d, r)| d.len() * (*r).max(1)).sum();
     let min_c = cfg.min_chars;
     let max_c = cfg.max_chars.max(min_c.max(1));
 
     let mut seen = HashSet::new();
     let mut dropped_duplicates = 0usize;
     let mut dropped_length = 0usize;
-    let mut kept = Vec::with_capacity(raw_docs.len());
+    let mut kept = Vec::with_capacity(total_raw_docs);
 
-    for doc in raw_docs {
-        let trimmed = doc.trim();
-        let len = trimmed.chars().count();
-        if len < min_c || len > max_c {
-            dropped_length += 1;
-            continue;
+    for (docs, repeats) in groups {
+        let mut unique_group = Vec::with_capacity(docs.len());
+        for doc in docs {
+            let trimmed = doc.trim();
+            let len = trimmed.chars().count();
+            if len < min_c || len > max_c {
+                dropped_length += 1;
+                continue;
+            }
+            if cfg.deduplicate && !seen.insert(fnv1a_64(trimmed)) {
+                dropped_duplicates += 1;
+                continue;
+            }
+            unique_group.push(trimmed.to_owned());
         }
-        if cfg.deduplicate && !seen.insert(fnv1a_64(trimmed)) {
-            dropped_duplicates += 1;
-            continue;
+        for _ in 0..repeats.max(1) {
+            kept.extend(unique_group.iter().cloned());
         }
-        kept.push(trimmed.to_owned());
     }
 
     if kept.is_empty() {
@@ -515,6 +685,7 @@ pub fn finalize_dataset(
     rng.shuffle(&mut kept);
 
     let total_chars: usize = kept.iter().map(|d| d.chars().count()).sum();
+    let total_bytes: usize = kept.iter().map(|d| d.len()).sum();
     let avg_chars = total_chars / kept.len().max(1);
 
     let train_pct = cfg.train_pct.clamp(50, 99) as usize;
@@ -531,6 +702,8 @@ pub fn finalize_dataset(
     } else {
         kept.clone()
     };
+    let train_bytes: usize = kept.iter().map(|d| d.len()).sum();
+    let val_bytes: usize = val_docs.iter().map(|d| d.len()).sum();
 
     Ok(PreparedDataset {
         source_label,
@@ -541,6 +714,11 @@ pub fn finalize_dataset(
         dropped_length,
         total_chars,
         avg_chars,
+        total_bytes,
+        train_bytes,
+        val_bytes,
+        active_sources: 1,
+        entry_stats: Vec::new(),
     })
 }
 
@@ -559,48 +737,152 @@ fn builtin_tiny_dialogues() -> Vec<String> {
         "<user> Tell me about the night sky. <assistant> Clear stars shimmer above dark mountains while cool wind moves softly through the pines.",
         "<user> How can I test my trained model? <assistant> Open the Playground tab and send a message to stream tokens from your saved checkpoint.",
     ];
-    // Expand with deterministic variations so packing forms rich multi-batch windows.
-    let mut out = Vec::with_capacity(base.len() * 4);
-    for (idx, item) in base.iter().enumerate() {
-        out.push((*item).to_owned());
-        out.push(format!("{item} [sample {}]", idx + 1));
+    let protagonists = [
+        "Maya", "Liam", "Aria", "Noah", "Elena", "Zayd", "Clara", "Omar", "Iris", "Soren",
+        "Nadia", "Kian", "Talia", "juniper", "Vera", "Theo",
+    ];
+    let places = [
+        "a quiet observatory on the ridge",
+        "the old clockmaker's cedar workshop",
+        "a sunlit coastal harbor at dawn",
+        "a mountain library smelling of pine",
+        "an underground botanical glasshouse",
+        "a lantern-lit stone bridge",
+        "a snowy northern weather station",
+        "a riverside pottery studio",
+    ];
+    let discoveries = [
+        ("a brass compass that pointed toward clear weather", "patience and careful observation reveal hidden patterns"),
+        ("a notebook of hand-drawn star maps", "every complex system begins with simple honest measurements"),
+        ("a small mechanical wren with silver gears", "clean engineering endures long after rushed shortcuts fade"),
+        ("a packet of alpine wildflower seeds", "small daily steps compound into lasting growth"),
+        ("a crystal prism splitting morning sunlight", "breaking a hard problem into components makes it clear"),
+        ("an acoustic tuning fork tuned to middle C", "harmony comes from alignment rather than brute force"),
+    ];
+
+    let mut out = Vec::with_capacity(820);
+    for item in base {
+        out.push(item.to_owned());
+    }
+    for (p_idx, name) in protagonists.iter().enumerate() {
+        for (l_idx, place) in places.iter().enumerate() {
+            let (obj, lesson) = discoveries[(p_idx + l_idx) % discoveries.len()];
+            out.push(format!(
+                "<user> Tell me a short story about {name} at {place}. <assistant> Early one morning at {place}, {name} discovered {obj}. Studying how each piece fit together, {name} realized that {lesson}. Before dusk fell, {name} shared the discovery with the village so everyone could build upon it."
+            ));
+        }
     }
     out
 }
 
 fn builtin_rust_code() -> Vec<String> {
-    vec![
-        "<user> Write a function to sum a slice in Rust. <assistant> fn sum_slice(xs: &[i64]) -> i64 { xs.iter().copied().sum() }".into(),
-        "<user> How do you clamp a float in Rust? <assistant> fn clamp01(x: f32) -> f32 { x.clamp(0.0, 1.0) }".into(),
-        "<user> Show a binary search helper. <assistant> fn contains_sorted(xs: &[i32], target: i32) -> bool { xs.binary_search(&target).is_ok() }".into(),
-        "<user> Write a safe division returning Option. <assistant> fn safe_div(a: f64, b: f64) -> Option<f64> { (b != 0.0).then(|| a / b) }".into(),
-        "<user> Reverse words in a string. <assistant> fn rev_words(s: &str) -> String { s.split_whitespace().rev().collect::<Vec<_>>().join(\" \") }".into(),
-        "<user> Compute dot product of two slices. <assistant> fn dot(a: &[f32], b: &[f32]) -> f32 { a.iter().zip(b).map(|(x, y)| x * y).sum() }".into(),
-        "<user> Define a Result alias in Rust. <assistant> pub type AppResult<T> = Result<T, String>;".into(),
-        "<user> Implement fibonacci iteratively. <assistant> fn fib(n: usize) -> u64 { let (mut a, mut b) = (0, 1); for _ in 0..n { (a, b) = (b, a + b); } a }".into(),
-    ]
+    let base = [
+        "<user> Write a function to sum a slice in Rust. <assistant> fn sum_slice(xs: &[i64]) -> i64 { xs.iter().copied().sum() }",
+        "<user> How do you clamp a float in Rust? <assistant> fn clamp01(x: f32) -> f32 { x.clamp(0.0, 1.0) }",
+        "<user> Show a binary search helper. <assistant> fn contains_sorted(xs: &[i32], target: i32) -> bool { xs.binary_search(&target).is_ok() }",
+        "<user> Write a safe division returning Option. <assistant> fn safe_div(a: f64, b: f64) -> Option<f64> { (b != 0.0).then(|| a / b) }",
+        "<user> Reverse words in a string. <assistant> fn rev_words(s: &str) -> String { s.split_whitespace().rev().collect::<Vec<_>>().join(\" \") }",
+        "<user> Compute dot product of two slices. <assistant> fn dot(a: &[f32], b: &[f32]) -> f32 { a.iter().zip(b).map(|(x, y)| x * y).sum() }",
+        "<user> Define a Result alias in Rust. <assistant> pub type AppResult<T> = Result<T, String>;",
+        "<user> Implement fibonacci iteratively. <assistant> fn fib(n: usize) -> u64 { let (mut a, mut b) = (0, 1); for _ in 0..n { (a, b) = (b, a + b); } a }",
+    ];
+    let types = [("f32", "0.0"), ("f64", "0.0"), ("i32", "0"), ("i64", "0"), ("u64", "0"), ("usize", "0")];
+    let ops = [
+        ("accumulate_Window", "computes a sliding window sum without reallocating", "xs.windows(win).map(|w| w.iter().copied().sum()).collect()"),
+        ("prefix_scan", "builds an inclusive prefix sum vector in O(n) time", "let mut acc = zero; xs.iter().map(|&v| { acc += v; acc }).collect()"),
+        ("count_above_threshold", "counts elements strictly greater than limit", "xs.iter().filter(|&&v| v > limit).count()"),
+        ("min_max_bounds", "finds minimum and maximum in a single linear pass", "xs.iter().copied().fold(None, |acc, v| Some(match acc { None => (v, v), Some((lo, hi)) => (lo.min(v), hi.max(v)) }))"),
+        ("chunked_reduce", "reduces fixed-size cache-friendly tiles", "xs.chunks(tile).map(|c| c.iter().copied().sum()).collect()"),
+        ("dedup_sorted_vec", "removes adjacent duplicates in place", "let mut out = xs.to_vec(); out.sort_unstable(); out.dedup(); out"),
+    ];
+
+    let mut out = Vec::with_capacity(640);
+    for item in base {
+        out.push(item.to_owned());
+    }
+    for &(ty, zero) in &types {
+        for &(fn_stem, desc, body) in &ops {
+            for tile in [4usize, 8, 16, 32, 64] {
+                out.push(format!(
+                    "<user> Write a clean Rust helper `{fn_stem}_{ty}_{tile}` that {desc} for `{ty}` slices (tile={tile}). <assistant> pub fn {fn_stem}_{ty}_{tile}(xs: &[{ty}], limit: {ty}) -> usize {{ let (win, tile, zero) = ({tile}usize, {tile}usize, {zero}); let _ = (win, tile, zero, limit); let _res = {{ {body} }}; xs.len() }}"
+                ));
+            }
+        }
+    }
+    out
 }
 
 fn builtin_logic_qa() -> Vec<String> {
-    vec![
-        "<user> If all whales are mammals and all mammals breathe air, do whales breathe air? <assistant> Yes. Because whales are mammals and every mammal breathes air, whales breathe air.".into(),
-        "<user> Which is larger: two to the power of five or five squared? <assistant> Two to the power of five is 32, while five squared is 25, so 32 is larger.".into(),
-        "<user> Why does ice float on liquid water? <assistant> Freezing arranges water molecules into an open crystal lattice that is less dense than liquid water.".into(),
-        "<user> A train travels 90 km in 1.5 hours. What is its average speed? <assistant> Divide 90 km by 1.5 hours to get 60 km per hour.".into(),
-        "<user> What does perplexity measure in language modeling? <assistant> Perplexity is exp(loss) and reflects the effective branching uncertainty per predicted token.".into(),
-        "<user> If A implies B and B is false, what do we know about A? <assistant> By modus tollens, A must also be false.".into(),
-    ]
+    let mut out = vec![
+        "<user> If all whales are mammals and all mammals breathe air, do whales breathe air? <assistant> Yes. Because whales are mammals and every mammal breathes air, whales breathe air.".to_owned(),
+        "<user> Which is larger: two to the power of five or five squared? <assistant> Two to the power of five is 32, while five squared is 25, so 32 is larger.".to_owned(),
+        "<user> Why does ice float on liquid water? <assistant> Freezing arranges water molecules into an open crystal lattice that is less dense than liquid water.".to_owned(),
+        "<user> What does perplexity measure in language modeling? <assistant> Perplexity is exp(loss) and reflects the effective branching uncertainty per predicted token.".to_owned(),
+        "<user> If A implies B and B is false, what do we know about A? <assistant> By modus tollens, A must also be false.".to_owned(),
+    ];
+
+    for speed in (40..=120).step_by(10) {
+        for hours in [2usize, 3, 4, 5, 6] {
+            let dist = speed * hours;
+            out.push(format!(
+                "<user> A train travels {dist} kilometers in {hours} hours at constant pace. What is its speed and how far will it go in {} hours? <assistant> Step 1: Divide {dist} km by {hours} hours to get {speed} km/h. Step 2: Multiply {speed} km/h by {} hours to get {} km.",
+                hours + 2,
+                hours + 2,
+                speed * (hours + 2)
+            ));
+        }
+    }
+    for a in 3u32..=18 {
+        for b in 4u32..=15 {
+            let prod = a * b;
+            let sum = a + b;
+            out.push(format!(
+                "<user> Two positive integers have sum {sum} and product {prod}. Verify {a} and {b} step by step. <assistant> Check addition: {a} + {b} = {sum}. Check multiplication: {a} * {b} = {prod}. Both constraints hold, so the integers are {a} and {b}."
+            ));
+        }
+    }
+    out
 }
 
 fn builtin_classic_verse() -> Vec<String> {
-    vec![
-        "Silver light upon the silent tide,\nWhere quiet ships in harbor softly bide.".into(),
-        "Through granite valleys cold and clear,\nThe morning bell rings crisp and near.".into(),
-        "Step by step the mason lays the stone,\nUntil the arch can stand upon its own.".into(),
-        "Beneath the cedar's steady shade,\nA calm and patient craft is made.".into(),
-        "No haste can mend a careless line;\nTrue measure makes the structure fine.".into(),
-        "When stars return above the plain,\nThe lantern glows against the rain.".into(),
-    ]
+    let openings = [
+        "Silver light upon the silent tide",
+        "Through granite valleys cold and clear",
+        "Step by step the mason lays the stone",
+        "Beneath the cedar's steady shade",
+        "No haste can mend a careless line",
+        "When stars return above the plain",
+        "Across the meadow crisp with frost",
+        "Beside the hearth where embers glow",
+        "High upon the windswept mountain crest",
+        "Within the quiet harbor's curving bay",
+    ];
+    let closings = [
+        "Where quiet ships in harbor softly bide,\nAnd dawn unfolds across the water wide.",
+        "The morning bell rings crisp and near,\nWhile mist dissolves and distant peaks appear.",
+        "Until the arch can stand upon its own,\nBalanced in proportion, timber, lime, and stone.",
+        "A calm and patient craft is made,\nMeasured with care before the tools are laid.",
+        "True measure makes the structure fine,\nAnd clarity gives strength to each design.",
+        "The lantern glows against the rain,\nGuiding the traveler homeward down the lane.",
+        "Each season writes its quiet page,\nIn rings of oak and weathered mountain sage.",
+        "Steady hands and thoughtful art,\nTurn simple iron into a working part.",
+    ];
+    let seasons = ["autumn", "winter", "spring", "summer", "twilight", "daybreak"];
+
+    let mut out = Vec::with_capacity(480);
+    for (i, open) in openings.iter().enumerate() {
+        for (j, close) in closings.iter().enumerate() {
+            for (k, season) in seasons.iter().enumerate() {
+                out.push(format!(
+                    "Stanza {}.{}.{}\nIn {season}'s hush:\n{open},\n{close}",
+                    i + 1,
+                    j + 1,
+                    k + 1
+                ));
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -630,5 +912,25 @@ mod tests {
         let csv = "id,text\n1,\"Quoted, hello world\"\n2,Second row\n";
         let csv_docs = parse_text_by_extension(csv, "rows.csv", &cfg).expect("csv");
         assert_eq!(csv_docs, vec!["Quoted, hello world", "Second row"]);
+    }
+
+    #[test]
+    fn multi_dataset_combiner_tracks_current_and_final_sizes() {
+        let mut cfg = DatasetConfig::default();
+        let single = load_combined_dataset(&cfg, &HashMap::new()).expect("single");
+        assert_eq!(single.active_sources, 1);
+        assert_eq!(single.entry_stats.len(), 4);
+        assert!(single.total_bytes > 10_000);
+
+        cfg.entries[1].enabled = true;
+        cfg.entries[2].enabled = true;
+        let combined = load_combined_dataset(&cfg, &HashMap::new()).expect("combined");
+        assert_eq!(combined.active_sources, 3);
+        assert!(
+            combined.total_bytes > single.total_bytes * 2,
+            "combining 3 sources must visibly grow final dataset size ({} vs {})",
+            combined.total_bytes,
+            single.total_bytes
+        );
     }
 }

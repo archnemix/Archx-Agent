@@ -14,6 +14,7 @@ use wgpu::util::DeviceExt;
 
 use crate::config::{
     ComputeTarget, OptimizerKind, PosEncoding, PrecisionMode, Routing, RunConfig, TokenizerKind,
+    WorkloadMode,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,22 +141,66 @@ impl HardwareProfile {
             .find(|g| g.is_hardware_gpu && g.supports_compute)
     }
 
+    pub fn has_real_gpu(&self) -> bool {
+        self.best_hardware_gpu().is_some()
+    }
+
+    pub fn hardware_gpus(&self) -> Vec<&GpuAdapterInfo> {
+        self.gpus
+            .iter()
+            .filter(|g| g.is_hardware_gpu && g.supports_compute)
+            .collect()
+    }
+
+    /// Deterministic CPU-only workstation fixture (zero hardware GPUs) for clean visual snapshots.
+    pub fn snapshot_cpu_only_fixture() -> Self {
+        let mut hw = Self::snapshot_fixture();
+        hw.gpus.clear();
+        hw
+    }
+
     pub fn selected_gpu(&self, preferred_idx: usize) -> Option<&GpuAdapterInfo> {
         self.gpus
             .iter()
-            .find(|g| g.index == preferred_idx && g.supports_compute)
+            .find(|g| g.index == preferred_idx && g.is_hardware_gpu && g.supports_compute)
             .or_else(|| self.best_hardware_gpu())
-            .or_else(|| self.gpus.iter().find(|g| g.supports_compute))
     }
 }
 
-/// Result of running a live CPU vs WGSL GPU tiled matrix multiplication benchmark.
+/// Concrete resource & throughput plan for one background-activity mode (`Idle`, `LightWork`, `HeavyWork`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkloadTierSpec {
+    pub mode: WorkloadMode,
+    pub threads: usize,
+    pub batch_size: usize,
+    pub grad_accum: usize,
+    pub activation_slicing: bool,
+    pub cpu_share_pct: u8,
+    pub measured_gflops: f64,
+    pub est_tokens_per_sec: f64,
+    pub est_peak_ram_mb: f64,
+    pub est_duration_secs: f64,
+}
+
+/// Result of running a live CPU (3-tier thread sweep) and real-GPU tiled matrix multiplication benchmark.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComputeBenchmarkReport {
     pub matrix_dim: usize,
     pub cpu_threads: usize,
     pub cpu_ms: f64,
     pub cpu_gflops: f64,
+    #[serde(default)]
+    pub idle_threads: usize,
+    #[serde(default)]
+    pub light_threads: usize,
+    #[serde(default)]
+    pub heavy_threads: usize,
+    #[serde(default)]
+    pub idle_gflops: f64,
+    #[serde(default)]
+    pub light_gflops: f64,
+    #[serde(default)]
+    pub heavy_gflops: f64,
     pub gpu_adapter_name: Option<String>,
     pub gpu_backend: Option<String>,
     pub gpu_ms: Option<f64>,
@@ -678,6 +723,53 @@ struct ShaderDims {
 /// Executes a real matrix multiplication `[dim, dim] x [dim, dim]` on both multi-threaded Rayon CPU
 /// and the selected `wgpu` GPU adapter (via 16x16 workgroup-tiled WGSL `fma` compute shader),
 /// reporting real wall-clock milliseconds, GFLOP/s, numerical agreement, and the fastest backend.
+fn bench_cpu_sgemm_unrolled(a: &[f32], b_t: &[f32], out: &mut [f32], n: usize, threads: usize) -> f64 {
+    let t = threads.clamp(1, 32);
+    let t0 = Instant::now();
+    if let Ok(pool) = rayon::ThreadPoolBuilder::new().num_threads(t).build() {
+        pool.install(|| {
+            out.par_chunks_mut(n)
+                .enumerate()
+                .for_each(|(row, out_row)| {
+                    let a_row = &a[row * n..(row + 1) * n];
+                    for (col, slot) in out_row.iter_mut().enumerate() {
+                        let b_col = &b_t[col * n..(col + 1) * n];
+                        let mut acc0 = 0.0f32;
+                        let mut acc1 = 0.0f32;
+                        let mut acc2 = 0.0f32;
+                        let mut acc3 = 0.0f32;
+                        let chunks4 = n / 4;
+                        for idx in 0..chunks4 {
+                            let k = idx * 4;
+                            acc0 = a_row[k].mul_add(b_col[k], acc0);
+                            acc1 = a_row[k + 1].mul_add(b_col[k + 1], acc1);
+                            acc2 = a_row[k + 2].mul_add(b_col[k + 2], acc2);
+                            acc3 = a_row[k + 3].mul_add(b_col[k + 3], acc3);
+                        }
+                        let mut sum = (acc0 + acc1) + (acc2 + acc3);
+                        for k in (chunks4 * 4)..n {
+                            sum = a_row[k].mul_add(b_col[k], sum);
+                        }
+                        *slot = sum;
+                    }
+                });
+        });
+    }
+    t0.elapsed().as_secs_f64() * 1000.0
+}
+
+pub fn tier_thread_counts(logical_cores: usize) -> (usize, usize, usize) {
+    let cores = logical_cores.max(1);
+    let idle = if cores <= 2 {
+        cores
+    } else {
+        (cores - 1).clamp(1, 32)
+    };
+    let light = (cores / 2).clamp(1, idle.max(1));
+    let heavy = (cores / 4).clamp(1, light.max(1));
+    (idle, light, heavy)
+}
+
 pub fn run_live_compute_benchmark(
     hw: &HardwareProfile,
     preferred_gpu_index: usize,
@@ -693,10 +785,7 @@ pub fn run_live_compute_benchmark(
         .map(|i| (((i * 31 + 11) % 89) as f32 - 44.0) * 0.02)
         .collect();
 
-    let threads = cpu_threads.clamp(1, 32);
-    let mut cpu_out = vec![0.0f32; len];
-
-    // Transpose B once for cache-friendly SIMD dot products on CPU.
+    // Transpose B once for cache-friendly 4-way unrolled SIMD dot products on CPU.
     let mut b_t = vec![0.0f32; len];
     for r in 0..n {
         for c in 0..n {
@@ -704,31 +793,65 @@ pub fn run_live_compute_benchmark(
         }
     }
 
-    let cpu_start = Instant::now();
-    if let Ok(pool) = rayon::ThreadPoolBuilder::new().num_threads(threads).build() {
-        pool.install(|| {
-            cpu_out
-                .par_chunks_mut(n)
-                .enumerate()
-                .for_each(|(row, out_row)| {
-                    let a_row = &a[row * n..(row + 1) * n];
-                    for (col, slot) in out_row.iter_mut().enumerate() {
-                        let b_col = &b_t[col * n..(col + 1) * n];
-                        let mut sum = 0.0f32;
-                        for k in 0..n {
-                            sum = a_row[k].mul_add(b_col[k], sum);
-                        }
-                        *slot = sum;
-                    }
-                });
-        });
-    }
-    let cpu_ms = cpu_start.elapsed().as_secs_f64() * 1000.0;
+    let (idle_threads, light_threads, heavy_threads) = tier_thread_counts(hw.cpu.logical_cores);
     let total_flops = 2.0 * (n as f64) * (n as f64) * (n as f64);
-    let cpu_gflops = (total_flops / 1e9) / (cpu_ms / 1000.0).max(1e-6);
 
-    let wgsl_attempt = run_wgsl_tiled_sgemm(preferred_gpu_index, n, n, n, &a, &b);
-    match wgsl_attempt {
+    let mut cpu_out = vec![0.0f32; len];
+    let idle_ms = bench_cpu_sgemm_unrolled(&a, &b_t, &mut cpu_out, n, idle_threads);
+    let mut scratch = vec![0.0f32; len];
+    let light_ms = if light_threads == idle_threads {
+        idle_ms
+    } else {
+        bench_cpu_sgemm_unrolled(&a, &b_t, &mut scratch, n, light_threads)
+    };
+    let heavy_ms = if heavy_threads == light_threads {
+        light_ms
+    } else {
+        bench_cpu_sgemm_unrolled(&a, &b_t, &mut scratch, n, heavy_threads)
+    };
+
+    let idle_gflops = (total_flops / 1e9) / (idle_ms / 1000.0).max(1e-6);
+    let light_gflops = (total_flops / 1e9) / (light_ms / 1000.0).max(1e-6);
+    let heavy_gflops = (total_flops / 1e9) / (heavy_ms / 1000.0).max(1e-6);
+
+    let threads = cpu_threads.clamp(1, 32);
+    let (cpu_ms, cpu_gflops) = if threads == idle_threads {
+        (idle_ms, idle_gflops)
+    } else if threads == light_threads {
+        (light_ms, light_gflops)
+    } else if threads == heavy_threads {
+        (heavy_ms, heavy_gflops)
+    } else {
+        let ms = bench_cpu_sgemm_unrolled(&a, &b_t, &mut scratch, n, threads);
+        (ms, (total_flops / 1e9) / (ms / 1000.0).max(1e-6))
+    };
+
+    // Strict real-hardware rule: ONLY benchmark/report GPU if a real hardware compute GPU exists!
+    if !hw.has_real_gpu() {
+        return ComputeBenchmarkReport {
+            matrix_dim: n,
+            cpu_threads: idle_threads,
+            cpu_ms: idle_ms,
+            cpu_gflops: idle_gflops,
+            idle_threads,
+            light_threads,
+            heavy_threads,
+            idle_gflops,
+            light_gflops,
+            heavy_gflops,
+            gpu_adapter_name: None,
+            gpu_backend: None,
+            gpu_ms: None,
+            gpu_gflops: None,
+            max_abs_diff: None,
+            recommended_winner: format!("CPU ({idle_threads}T {idle_gflops:.1} GF/s · {light_threads}T {light_gflops:.1} GF/s · {heavy_threads}T {heavy_gflops:.1} GF/s)"),
+            note: format!(
+                "Benchmarked 3 CPU tiers: Idle ({idle_threads}T = {idle_gflops:.1} GFLOP/s), Light Work ({light_threads}T = {light_gflops:.1} GFLOP/s), Heavy Background ({heavy_threads}T = {heavy_gflops:.1} GFLOP/s)."
+            ),
+        };
+    }
+
+    match run_wgsl_tiled_sgemm(preferred_gpu_index, n, n, n, &a, &b) {
         Ok((gpu_out, gpu_ms, adapter_name, backend)) => {
             let gpu_gflops = (total_flops / 1e9) / (gpu_ms / 1000.0).max(1e-6);
             let max_diff = cpu_out
@@ -736,25 +859,26 @@ pub fn run_live_compute_benchmark(
                 .zip(&gpu_out)
                 .map(|(x, y)| (x - y).abs())
                 .fold(0.0f32, f32::max);
-            let gpu_faster = gpu_gflops > cpu_gflops * 1.05;
+            let gpu_faster = gpu_gflops > idle_gflops * 1.05;
             let winner = if gpu_faster {
                 format!("GPU ({adapter_name} · {gpu_gflops:.1} GFLOP/s)")
             } else {
-                format!("CPU ({threads} threads · {cpu_gflops:.1} GFLOP/s)")
+                format!("CPU ({idle_threads} threads · {idle_gflops:.1} GFLOP/s)")
             };
             let note = format!(
-                "Verified {n}×{n} tiled SGEMM: max |CPU − GPU| = {max_diff:.2e}. {}",
-                if hw.best_hardware_gpu().is_some() {
-                    "Hardware GPU WGSL compute pipeline validated."
-                } else {
-                    "Adapter is a software/virtual rasterizer; SIMD CPU is faster on this host."
-                }
+                "Benchmarked GPU ({gpu_gflops:.1} GFLOP/s, diff {max_diff:.1e}) & 3 CPU tiers ({idle_threads}T / {light_threads}T / {heavy_threads}T)."
             );
             ComputeBenchmarkReport {
                 matrix_dim: n,
-                cpu_threads: threads,
+                cpu_threads,
                 cpu_ms,
                 cpu_gflops,
+                idle_threads,
+                light_threads,
+                heavy_threads,
+                idle_gflops,
+                light_gflops,
+                heavy_gflops,
                 gpu_adapter_name: Some(adapter_name),
                 gpu_backend: Some(backend),
                 gpu_ms: Some(gpu_ms),
@@ -766,17 +890,145 @@ pub fn run_live_compute_benchmark(
         }
         Err(reason) => ComputeBenchmarkReport {
             matrix_dim: n,
-            cpu_threads: threads,
+            cpu_threads,
             cpu_ms,
             cpu_gflops,
+            idle_threads,
+            light_threads,
+            heavy_threads,
+            idle_gflops,
+            light_gflops,
+            heavy_gflops,
             gpu_adapter_name: None,
             gpu_backend: None,
             gpu_ms: None,
             gpu_gflops: None,
             max_abs_diff: None,
-            recommended_winner: format!("CPU ({threads} threads · {cpu_gflops:.1} GFLOP/s)"),
-            note: format!("CPU SIMD benchmark complete ({reason})."),
+            recommended_winner: format!("CPU ({idle_threads} threads · {idle_gflops:.1} GFLOP/s)"),
+            note: format!("CPU 3-tier benchmark complete ({reason})."),
         },
+    }
+}
+
+/// Computes the 3 concrete workload setups (`Idle PC`, `Light Work`, `Heavy Work`) from detected
+/// hardware, current model dimensions, and measured benchmark GFLOP/s (if run).
+pub fn compute_workload_tiers(
+    hw: &HardwareProfile,
+    cfg: &RunConfig,
+    bench: Option<&ComputeBenchmarkReport>,
+) -> [WorkloadTierSpec; 3] {
+    let cores = hw.cpu.logical_cores.max(1);
+    let (idle_t, light_t, heavy_t) = tier_thread_counts(cores);
+
+    // Analytical fallback GFLOP/s before user clicks Run Benchmark, replaced by real measured GFLOP/s after!
+    let per_core_base = if hw.cpu.simd_features.iter().any(|s| s.starts_with("AVX-512")) {
+        18.0
+    } else if hw.cpu.simd_features.iter().any(|s| s == "AVX2" || s == "NEON") {
+        11.5
+    } else {
+        5.5
+    };
+    let use_gpu = hw.has_real_gpu()
+        && matches!(cfg.hardware_exec.target, ComputeTarget::Gpu | ComputeTarget::Auto);
+
+    let (g_idle, g_light, g_heavy) = if let Some(b) = bench {
+        let gpu_boost = if use_gpu {
+            b.gpu_gflops.unwrap_or(0.0)
+        } else {
+            0.0
+        };
+        let gi = b.idle_gflops.max(b.cpu_gflops).max(gpu_boost).max(1.0);
+        let gl = b.light_gflops.max(gi * 0.62).max(0.8);
+        let gh = b.heavy_gflops.max(gi * 0.36).max(0.5);
+        (gi, gl, gh)
+    } else {
+        let gi = per_core_base * (idle_t as f64) * 0.78;
+        let gl = per_core_base * (light_t as f64) * 0.85;
+        let gh = per_core_base * (heavy_t as f64) * 0.94; // higher L2/L3 cache hit efficiency at low thread count!
+        (gi.max(1.0), gl.max(0.8), gh.max(0.5))
+    };
+
+    // Scale micro-batch to available memory while keeping effective batch (batch * grad_accum) = 16!
+    let avail_mb = hw.memory.available_ram_mb.max(512) as f64;
+    let base_eff_seqs = if avail_mb >= 6_144.0 { 16usize } else { 8usize };
+    let idle_batch = base_eff_seqs;
+    let light_batch = (base_eff_seqs / 2).max(2);
+    let heavy_batch = (base_eff_seqs / 4).max(1);
+
+    let specs = [
+        (WorkloadMode::Idle, idle_t, idle_batch, 1usize, false, g_idle),
+        (
+            WorkloadMode::LightWork,
+            light_t,
+            light_batch,
+            (base_eff_seqs / light_batch).max(1),
+            false,
+            g_light,
+        ),
+        (
+            WorkloadMode::HeavyWork,
+            heavy_t,
+            heavy_batch,
+            (base_eff_seqs / heavy_batch).max(1),
+            true,
+            g_heavy,
+        ),
+    ];
+
+    specs.map(|(mode, threads, batch_size, grad_accum, slicing, gflops)| {
+        let mut probe = cfg.clone();
+        probe.hyper.compute_threads = threads;
+        probe.hyper.batch_size = batch_size;
+        probe.hyper.grad_accum_steps = grad_accum;
+        probe.hardware_exec.activation_checkpointing = slicing;
+
+        let est = probe.estimate_specs();
+        let active_params = est.active_params.max(1) as f64;
+        // 6 FLOPs per token per active param (forward + backward) + autograd framework overhead factor (~0.28 efficiency)
+        let eff_flops_per_sec = gflops * 1e9 * 0.28;
+        let flops_per_token = (6.0 * active_params).max(1_000.0);
+        let tok_per_sec = (eff_flops_per_sec / flops_per_token).clamp(15.0, 2_500_000.0);
+        let m = probe.model.sanitized();
+        let total_tokens =
+            (probe.hyper.total_steps.max(1) * batch_size * grad_accum * m.seq_len) as f64;
+        let duration_secs = (total_tokens / tok_per_sec).max(0.2);
+        let share = (((threads as f64 / cores as f64) * 100.0).round() as u8).clamp(5, 100);
+
+        WorkloadTierSpec {
+            mode,
+            threads,
+            batch_size,
+            grad_accum,
+            activation_slicing: slicing,
+            cpu_share_pct: share,
+            measured_gflops: gflops,
+            est_tokens_per_sec: tok_per_sec,
+            est_peak_ram_mb: est.total_train_mb,
+            est_duration_secs: duration_secs,
+        }
+    })
+}
+
+/// Applies the selected `WorkloadMode` (`Idle`, `LightWork`, `HeavyWork`) onto `cfg` so threads,
+/// micro-batch, grad accumulation, activation slicing, and memory footprint visibly update immediately.
+pub fn apply_workload_mode(
+    hw: &HardwareProfile,
+    cfg: &mut RunConfig,
+    bench: Option<&ComputeBenchmarkReport>,
+    mode: WorkloadMode,
+) {
+    let tiers = compute_workload_tiers(hw, cfg, bench);
+    if let Some(chosen) = tiers.into_iter().find(|t| t.mode == mode) {
+        cfg.hardware_exec.workload_mode = mode;
+        cfg.hyper.compute_threads = chosen.threads;
+        cfg.hyper.batch_size = chosen.batch_size;
+        cfg.hyper.grad_accum_steps = chosen.grad_accum;
+        cfg.hardware_exec.activation_checkpointing = chosen.activation_slicing;
+        if !hw.has_real_gpu() && cfg.hardware_exec.target == ComputeTarget::Gpu {
+            cfg.hardware_exec.target = ComputeTarget::Cpu;
+        }
+    } else {
+        cfg.hardware_exec.workload_mode = WorkloadMode::Custom;
     }
 }
 
@@ -1605,5 +1857,25 @@ mod tests {
         if let Some(diff) = report.max_abs_diff {
             assert!(diff < 1e-3, "WGSL GPU SGEMM diverged from CPU: {diff}");
         }
+    }
+
+    #[test]
+    fn three_workload_tiers_scale_resources_and_respect_cpu_only_hosts() {
+        let cpu_hw = HardwareProfile::snapshot_cpu_only_fixture();
+        assert!(!cpu_hw.has_real_gpu());
+        let rep = run_live_compute_benchmark(&cpu_hw, 0, 8, 64);
+        assert!(rep.gpu_adapter_name.is_none(), "CPU-only host must never report GPU");
+
+        let mut cfg = RunConfig::default();
+        let [idle, light, heavy] = compute_workload_tiers(&cpu_hw, &cfg, Some(&rep));
+        assert!(idle.threads > light.threads);
+        assert!(light.threads > heavy.threads);
+        assert!(idle.est_peak_ram_mb > light.est_peak_ram_mb);
+        assert!(light.est_peak_ram_mb > heavy.est_peak_ram_mb);
+
+        apply_workload_mode(&cpu_hw, &mut cfg, Some(&rep), WorkloadMode::HeavyWork);
+        assert_eq!(cfg.hyper.compute_threads, heavy.threads);
+        assert_eq!(cfg.hyper.batch_size, heavy.batch_size);
+        assert!(cfg.hardware_exec.activation_checkpointing);
     }
 }

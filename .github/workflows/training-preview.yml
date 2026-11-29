@@ -44,22 +44,33 @@ jobs:
           xvfb-run -a env \
             ARCHX_SNAPSHOT_SIZE=wide \
             ARCHX_SNAPSHOT_EMPTY=1 \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
             ARCHX_TRAINING_SURFACE=pipeline \
             ARCHX_TRAINING_STAGE=train \
             ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/apple-01-train-launch.png" \
             ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
 
+          xvfb-run -a env \
+            ARCHX_SNAPSHOT_SIZE=wide \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
+            ARCHX_SNAPSHOT_RESUMABLE=1 \
+            ARCHX_TRAINING_SURFACE=pipeline \
+            ARCHX_TRAINING_STAGE=train \
+            ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/apple-02-train-resume.png" \
+            ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+
           for spec in \
-            "apple-02-train-chart:pipeline:train:normal" \
-            "apple-03-setup-model:pipeline:architecture:normal" \
-            "apple-04-setup-hardware:pipeline:hardware:normal" \
-            "apple-05-setup-vocab:pipeline:tokenizer:normal" \
-            "apple-06-playground:playground:train:normal" \
-            "apple-07-monitor:neural:train:normal"; do
+            "apple-03-setup-data:pipeline:data:normal" \
+            "apple-04-setup-model:pipeline:architecture:normal" \
+            "apple-05-setup-hardware:pipeline:hardware:normal" \
+            "apple-06-docs-guide:docs:train:normal" \
+            "apple-07-playground:playground:train:normal" \
+            "apple-08-monitor:neural:train:normal"; do
             IFS=":" read -r slug surf stg mode <<< "$spec"
             out="apps/training/docs/Test_Results/visual/${slug}.png"
             xvfb-run -a env \
               ARCHX_SNAPSHOT_SIZE=wide \
+              ARCHX_SNAPSHOT_MULTI_DATA=1 \
               ARCHX_UI_MODE="$mode" \
               ARCHX_TRAINING_SURFACE="$surf" \
               ARCHX_TRAINING_STAGE="$stg" \
@@ -102,19 +113,22 @@ jobs:
 
           ARCHX_SNAPSHOT_SIZE=wide \
             ARCHX_SNAPSHOT_EMPTY=1 \
+            ARCHX_SNAPSHOT_MULTI_DATA=1 \
             ARCHX_TRAINING_SURFACE=pipeline \
             ARCHX_TRAINING_STAGE=train \
             ARCHX_SNAPSHOT="apps/training/docs/Test_Results/visual/win-apple-01-train-launch.png" \
             ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
 
           for spec in \
-            "win-apple-02-train-chart:pipeline:train:normal" \
+            "win-apple-02-setup-data:pipeline:data:normal" \
             "win-apple-03-setup-model:pipeline:architecture:normal" \
             "win-apple-04-setup-hardware:pipeline:hardware:normal" \
+            "win-apple-05-docs-guide:docs:train:normal" \
             "win-apple-06-playground:playground:train:normal"; do
             IFS=":" read -r slug surf stg mode <<< "$spec"
             out="apps/training/docs/Test_Results/visual/${slug}.png"
             ARCHX_SNAPSHOT_SIZE=wide \
+              ARCHX_SNAPSHOT_MULTI_DATA=1 \
               ARCHX_UI_MODE="$mode" \
               ARCHX_TRAINING_SURFACE="$surf" \
               ARCHX_TRAINING_STAGE="$stg" \

@@ -13,6 +13,7 @@ pub mod telemetry;
 pub mod tokenizer;
 pub mod trainer;
 pub mod transformer;
+pub mod view_docs;
 pub mod view_monitor;
 pub mod view_playground;
 pub mod view_setup;

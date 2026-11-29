@@ -4,6 +4,112 @@ use serde::{Deserialize, Serialize};
 
 use crate::rng::{PrngAlgorithm, SeedHierarchy};
 
+/// Top-level AI model family (Category -> Subcategory).
+/// Only `Transformer` is enabled in the current engine slice; upcoming categories are shown
+/// disabled so users see the broader Archx AI model taxonomy cleanly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ModelCategory {
+    #[default]
+    Transformer,
+    Diffusion,
+    StateSpace,
+    Vision,
+    AudioSpeech,
+    Reinforcement,
+}
+
+impl ModelCategory {
+    pub const ALL: [Self; 6] = [
+        Self::Transformer,
+        Self::Diffusion,
+        Self::StateSpace,
+        Self::Vision,
+        Self::AudioSpeech,
+        Self::Reinforcement,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Transformer => "Transformer",
+            Self::Diffusion => "Diffusion & Flow",
+            Self::StateSpace => "State Space (SSM)",
+            Self::Vision => "Vision Backbone",
+            Self::AudioSpeech => "Speech & Audio",
+            Self::Reinforcement => "RL & Policy",
+        }
+    }
+
+    pub fn subtitle(self) -> &'static str {
+        match self {
+            Self::Transformer => "Attention-based language & sequence models",
+            Self::Diffusion => "Iterative denoising & flow-matching generators",
+            Self::StateSpace => "Linear-time Mamba / RWKV recurrent state models",
+            Self::Vision => "ViT & ConvNeXt image classification/backbone models",
+            Self::AudioSpeech => "Conformer ASR & neural audio codec models",
+            Self::Reinforcement => "Policy gradient (PPO / GRPO) & reward models",
+        }
+    }
+
+    pub fn is_enabled(self) -> bool {
+        matches!(self, Self::Transformer)
+    }
+}
+
+/// Second-level model architecture within the selected `ModelCategory`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ModelSubcategory {
+    #[default]
+    DenseDecoder,
+    SparseMoeDecoder,
+    EncoderOnly,
+    EncoderDecoder,
+}
+
+impl ModelSubcategory {
+    pub const TRANSFORMER_ALL: [Self; 4] = [
+        Self::DenseDecoder,
+        Self::SparseMoeDecoder,
+        Self::EncoderOnly,
+        Self::EncoderDecoder,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::DenseDecoder => "Causal Decoder (Dense)",
+            Self::SparseMoeDecoder => "Sparse MoE Decoder",
+            Self::EncoderOnly => "Bidirectional Encoder",
+            Self::EncoderDecoder => "Seq2Seq Encoder-Decoder",
+        }
+    }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::DenseDecoder => "Causal Dense",
+            Self::SparseMoeDecoder => "Sparse MoE",
+            Self::EncoderOnly => "Encoder",
+            Self::EncoderDecoder => "Seq2Seq",
+        }
+    }
+
+    pub fn is_enabled(self) -> bool {
+        matches!(self, Self::DenseDecoder | Self::SparseMoeDecoder)
+    }
+
+    pub fn to_routing(self) -> Routing {
+        match self {
+            Self::SparseMoeDecoder => Routing::MoE,
+            _ => Routing::Dense,
+        }
+    }
+
+    pub fn from_routing(r: Routing) -> Self {
+        match r {
+            Routing::Dense => Self::DenseDecoder,
+            Routing::MoE => Self::SparseMoeDecoder,
+        }
+    }
+}
+
 /// Axis A: Input/output modality. Slice 1/2 implements `Text` end-to-end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Modality {
@@ -194,6 +300,94 @@ impl DatasetSource {
                 | Self::BuiltinClassicVerse
         )
     }
+
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::BuiltinTinyDialogues => "Tiny Dialogues & Stories",
+            Self::BuiltinRustCode => "Rust & Algorithms",
+            Self::BuiltinLogicQa => "Science & Logic Q&A",
+            Self::BuiltinClassicVerse => "Classic Literature & Verse",
+            Self::LocalPath => "Local File / Folder",
+            Self::HuggingFaceHub => "Hugging Face",
+            Self::KaggleDataset => "Kaggle",
+            Self::CustomUrl => "Custom URL",
+        }
+    }
+}
+
+/// One dataset source inside a multi-dataset training mix.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DatasetEntry {
+    pub id: u32,
+    pub enabled: bool,
+    pub source: DatasetSource,
+    pub custom_label: String,
+    pub local_path: String,
+    pub hf_repo: String,
+    pub hf_split: String,
+    pub hf_config: String,
+    pub kaggle_slug: String,
+    pub kaggle_file: String,
+    pub custom_url: String,
+    pub repeat_weight: u8,
+}
+
+impl DatasetEntry {
+    pub fn builtin(id: u32, source: DatasetSource, enabled: bool) -> Self {
+        Self {
+            id,
+            enabled,
+            source,
+            custom_label: source.short_label().to_owned(),
+            local_path: String::new(),
+            hf_repo: String::new(),
+            hf_split: "train".to_owned(),
+            hf_config: "default".to_owned(),
+            kaggle_slug: String::new(),
+            kaggle_file: "train.jsonl".to_owned(),
+            custom_url: String::new(),
+            repeat_weight: 1,
+        }
+    }
+
+    pub fn display_name(&self) -> String {
+        if !self.custom_label.trim().is_empty() {
+            return self.custom_label.trim().to_owned();
+        }
+        match self.source {
+            DatasetSource::LocalPath if !self.local_path.trim().is_empty() => {
+                let p = std::path::Path::new(self.local_path.trim());
+                let tail = p
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(self.local_path.trim());
+                format!("Local · {tail}")
+            }
+            DatasetSource::HuggingFaceHub if !self.hf_repo.trim().is_empty() => {
+                format!("HF · {}", self.hf_repo.trim())
+            }
+            DatasetSource::KaggleDataset if !self.kaggle_slug.trim().is_empty() => {
+                format!("Kaggle · {}", self.kaggle_slug.trim())
+            }
+            DatasetSource::CustomUrl if !self.custom_url.trim().is_empty() => {
+                format!("URL · {}", self.custom_url.trim())
+            }
+            other => other.short_label().to_owned(),
+        }
+    }
+}
+
+pub fn default_dataset_entries() -> Vec<DatasetEntry> {
+    vec![
+        DatasetEntry::builtin(1, DatasetSource::BuiltinTinyDialogues, true),
+        DatasetEntry::builtin(2, DatasetSource::BuiltinRustCode, false),
+        DatasetEntry::builtin(3, DatasetSource::BuiltinLogicQa, false),
+        DatasetEntry::builtin(4, DatasetSource::BuiltinClassicVerse, false),
+    ]
+}
+
+fn default_focused_entry() -> u32 {
+    1
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -216,6 +410,44 @@ pub struct DatasetConfig {
     pub train_pct: u8,
     pub val_pct: u8,
     pub shuffle_seed: u64,
+    #[serde(default = "default_dataset_entries")]
+    pub entries: Vec<DatasetEntry>,
+    #[serde(default = "default_focused_entry")]
+    pub focused_entry_id: u32,
+}
+
+impl DatasetConfig {
+    /// Ensures legacy single-source configs populate `entries` seamlessly.
+    pub fn ensure_entries(&mut self) {
+        if self.entries.is_empty() {
+            let mut list = default_dataset_entries();
+            for item in &mut list {
+                item.enabled = item.source == self.source;
+            }
+            if !self.source.is_builtin() {
+                list.push(DatasetEntry {
+                    id: 5,
+                    enabled: true,
+                    source: self.source,
+                    custom_label: String::new(),
+                    local_path: self.local_path.clone(),
+                    hf_repo: self.hf_repo.clone(),
+                    hf_split: self.hf_split.clone(),
+                    hf_config: self.hf_config.clone(),
+                    kaggle_slug: self.kaggle_slug.clone(),
+                    kaggle_file: self.kaggle_file.clone(),
+                    custom_url: self.custom_url.clone(),
+                    repeat_weight: 1,
+                });
+                self.focused_entry_id = 5;
+            }
+            self.entries = list;
+        }
+    }
+
+    pub fn enabled_count(&self) -> usize {
+        self.entries.iter().filter(|e| e.enabled).count()
+    }
 }
 
 impl Default for DatasetConfig {
@@ -239,6 +471,8 @@ impl Default for DatasetConfig {
             train_pct: 90,
             val_pct: 10,
             shuffle_seed: 42,
+            entries: default_dataset_entries(),
+            focused_entry_id: 1,
         }
     }
 }
@@ -795,6 +1029,38 @@ impl PrecisionMode {
     }
 }
 
+/// Background activity tier selected by the user (derived from hardware benchmark).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum WorkloadMode {
+    Idle,
+    #[default]
+    LightWork,
+    HeavyWork,
+    Custom,
+}
+
+impl WorkloadMode {
+    pub const THREE: [Self; 3] = [Self::Idle, Self::LightWork, Self::HeavyWork];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Idle => "Idle PC",
+            Self::LightWork => "Light Work",
+            Self::HeavyWork => "Heavy Work",
+            Self::Custom => "Custom",
+        }
+    }
+
+    pub fn subtitle(self) -> &'static str {
+        match self {
+            Self::Idle => "Max throughput when away or overnight",
+            Self::LightWork => "Smooth browsing, coding & normal use",
+            Self::HeavyWork => "Least resource intensive · heavy background apps",
+            Self::Custom => "Manual thread & batch overrides",
+        }
+    }
+}
+
 /// Hardware execution & custom optimization preferences stored with the run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HardwareExecConfig {
@@ -805,6 +1071,8 @@ pub struct HardwareExecConfig {
     pub activation_checkpointing: bool,
     pub pad_vocab_for_hardware: bool,
     pub fused_ce_chunk_tokens: usize,
+    #[serde(default)]
+    pub workload_mode: WorkloadMode,
 }
 
 impl Default for HardwareExecConfig {
@@ -817,6 +1085,7 @@ impl Default for HardwareExecConfig {
             activation_checkpointing: false,
             pad_vocab_for_hardware: true,
             fused_ce_chunk_tokens: 512,
+            workload_mode: WorkloadMode::LightWork,
         }
     }
 }
@@ -949,9 +1218,17 @@ impl Default for SamplingConfig {
     }
 }
 
+fn default_target_ratio() -> f64 {
+    20.0
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunConfig {
     pub name: String,
+    #[serde(default)]
+    pub model_category: ModelCategory,
+    #[serde(default)]
+    pub model_subcategory: ModelSubcategory,
     pub modality: Modality,
     pub mechanism: Mechanism,
     pub backbone: Backbone,
@@ -965,12 +1242,18 @@ pub struct RunConfig {
     pub seeds: SeedHierarchy,
     pub hyper: Hyperparams,
     pub sampling: SamplingConfig,
+    #[serde(default = "default_true")]
+    pub auto_size_from_ratio: bool,
+    #[serde(default = "default_target_ratio")]
+    pub target_tokens_per_param: f64,
 }
 
 impl Default for RunConfig {
     fn default() -> Self {
         Self {
             name: "tiny-transformer-v1".to_owned(),
+            model_category: ModelCategory::Transformer,
+            model_subcategory: ModelSubcategory::DenseDecoder,
             modality: Modality::Text,
             mechanism: Mechanism::Autoregressive,
             backbone: Backbone::Transformer,
@@ -982,6 +1265,8 @@ impl Default for RunConfig {
             seeds: SeedHierarchy::default(),
             hyper: Hyperparams::default(),
             sampling: SamplingConfig::default(),
+            auto_size_from_ratio: true,
+            target_tokens_per_param: 20.0,
         }
     }
 }
@@ -1314,6 +1599,74 @@ impl RunConfig {
         self.hyper.warmup_steps = ((steps as f64 * 0.08).round() as usize).clamp(2, 2_000);
     }
 
+    /// Actively resizes the Transformer architecture (`n_layers`, `d_model`, `n_heads`, `n_kv_heads`, `d_ff`)
+    /// so `active_params` matches `corpus_tokens / target_ratio` as closely as possible,
+    /// WITHOUT overwriting the user's manually chosen `hyper.total_steps`.
+    pub fn fit_architecture_to_dataset_tokens(&mut self, corpus_tokens: usize, target_ratio: f64) {
+        let ratio = target_ratio.clamp(1.0, 200.0);
+        self.target_tokens_per_param = ratio;
+        let effective_tokens = corpus_tokens.max(4_096);
+        let desired_active_params = ((effective_tokens as f64) / ratio).round().max(8_000.0);
+
+        // 18-rung RoPE- & GQA-valid architecture ladder: (n_layers, d_model, n_heads, n_kv_heads, d_ff, seq_len, preset)
+        const LADDER: [(usize, usize, usize, usize, usize, usize, Preset); 18] = [
+            (1, 16, 2, 1, 32, 64, Preset::Custom),
+            (1, 24, 2, 1, 48, 64, Preset::Custom),
+            (2, 24, 2, 1, 64, 64, Preset::Custom),
+            (2, 32, 4, 2, 80, 96, Preset::Custom),
+            (2, 40, 4, 2, 112, 96, Preset::Custom),
+            (3, 48, 4, 2, 128, 96, Preset::Custom),
+            (3, 64, 4, 2, 176, 128, Preset::Custom),
+            (3, 80, 4, 2, 224, 128, Preset::Custom),
+            (3, 96, 4, 2, 256, 128, Preset::Nano),
+            (4, 112, 4, 2, 304, 160, Preset::Custom),
+            (4, 144, 6, 2, 384, 160, Preset::Custom),
+            (4, 192, 6, 2, 512, 160, Preset::Micro),
+            (6, 256, 8, 4, 688, 256, Preset::Custom),
+            (7, 320, 8, 4, 864, 256, Preset::Custom),
+            (8, 384, 8, 4, 1024, 256, Preset::Small),
+            (10, 512, 8, 4, 1408, 384, Preset::Base),
+            (12, 640, 10, 2, 1728, 512, Preset::Custom),
+            (12, 768, 12, 4, 2048, 512, Preset::Custom),
+        ];
+
+        let mut best_choice = LADDER[0];
+        let mut best_log_err = f64::INFINITY;
+        for cand in LADDER {
+            let mut probe = self.clone();
+            probe.model.n_layers = cand.0;
+            probe.model.d_model = cand.1;
+            probe.model.n_heads = cand.2;
+            probe.model.n_kv_heads = cand.3;
+            probe.model.d_ff = cand.4;
+            probe.model.seq_len = cand.5;
+            let active = probe.estimate_specs().active_params.max(1) as f64;
+            let log_err = (active.ln() - desired_active_params.ln()).abs();
+            if log_err < best_log_err {
+                best_log_err = log_err;
+                best_choice = cand;
+            }
+        }
+
+        self.model.n_layers = best_choice.0;
+        self.model.d_model = best_choice.1;
+        self.model.n_heads = best_choice.2;
+        self.model.n_kv_heads = best_choice.3;
+        self.model.d_ff = best_choice.4;
+        self.model.seq_len = best_choice.5;
+        self.preset = best_choice.6;
+    }
+
+    /// Computes how many steps equal `epochs` passes over `corpus_tokens` at current batch × accum × seq_len,
+    /// without mutating `self.hyper.total_steps` unless the user explicitly clicks to apply it.
+    pub fn steps_for_epochs(&self, corpus_tokens: usize, epochs: f64) -> usize {
+        let m = self.model.sanitized();
+        let tok_per_step =
+            (self.hyper.batch_size.max(1) * self.hyper.grad_accum_steps.max(1) * m.seq_len).max(1);
+        let target_tokens = ((corpus_tokens.max(tok_per_step) as f64) * epochs.max(0.25)).round() as usize;
+        ((target_tokens + tok_per_step - 1) / tok_per_step).clamp(8, 500_000)
+    }
+
     /// Automatically sizes Transformer depth/width AND step count to fit `corpus_tokens`
     /// at `target_ratio` tokens/parameter over `target_epochs` passes through the dataset.
     pub fn auto_size_model_for_dataset(
@@ -1322,35 +1675,10 @@ impl RunConfig {
         target_ratio: f64,
         target_epochs: f64,
     ) {
-        let ratio = target_ratio.clamp(2.0, 100.0);
         let epochs = target_epochs.clamp(1.0, 8.0);
-        let budget_tokens = ((corpus_tokens.max(2_048) as f64) * epochs) as usize;
-        let ideal_params = ((budget_tokens as f64) / ratio) as usize;
-
-        // Pick clean hardware-aligned architecture tiers matching `ideal_params`.
-        let (layers, d_model, n_heads, n_kv, d_ff, preset) = if ideal_params < 600_000 {
-            (3, 96, 4, 2, 256, Preset::Nano)
-        } else if ideal_params < 3_500_000 {
-            (4, 160, 4, 2, 448, Preset::Micro)
-        } else if ideal_params < 10_000_000 {
-            (6, 256, 8, 4, 704, Preset::Custom)
-        } else if ideal_params < 26_000_000 {
-            (8, 384, 8, 4, 1024, Preset::Small)
-        } else {
-            (12, 512, 8, 4, 1408, Preset::Base)
-        };
-
-        self.preset = preset;
-        self.model.n_layers = layers;
-        self.model.d_model = d_model;
-        self.model.n_heads = n_heads;
-        self.model.n_kv_heads = n_kv;
-        self.model.d_ff = d_ff;
-
-        let m = self.model.sanitized();
-        let tok_per_step =
-            (self.hyper.batch_size.max(1) * self.hyper.grad_accum_steps.max(1) * m.seq_len).max(1);
-        let steps = ((budget_tokens + tok_per_step - 1) / tok_per_step).clamp(12, 200_000);
+        let budget_tokens = ((corpus_tokens.max(4_096) as f64) * epochs) as usize;
+        self.fit_architecture_to_dataset_tokens(budget_tokens, target_ratio);
+        let steps = self.steps_for_epochs(corpus_tokens, epochs);
         self.hyper.total_steps = steps;
         self.hyper.warmup_steps = ((steps as f64 * 0.08).round() as usize).clamp(2, 2_000);
     }
@@ -1455,5 +1783,29 @@ mod tests {
 
         cfg.auto_size_model_for_dataset(100_000_000, 20.0, 1.0);
         assert!(cfg.estimate_specs().total_params > 1_000_000);
+    }
+
+    #[test]
+    fn ratio_actively_resizes_model_without_overwriting_user_steps() {
+        let mut cfg = RunConfig::default();
+        cfg.hyper.total_steps = 250;
+
+        cfg.fit_architecture_to_dataset_tokens(400_000, 5.0);
+        let params_at_5x = cfg.estimate_specs().active_params;
+        assert_eq!(cfg.hyper.total_steps, 250, "user steps must remain untouched");
+
+        cfg.fit_architecture_to_dataset_tokens(400_000, 20.0);
+        let params_at_20x = cfg.estimate_specs().active_params;
+        assert!(
+            params_at_20x < params_at_5x,
+            "20x ratio must produce smaller model ({params_at_20x}) than 5x ({params_at_5x})"
+        );
+
+        let mut larger_corpus = cfg.clone();
+        larger_corpus.fit_architecture_to_dataset_tokens(4_000_000, 20.0);
+        assert!(
+            larger_corpus.estimate_specs().active_params > params_at_20x,
+            "combining more dataset tokens at 20x must scale model size up"
+        );
     }
 }
