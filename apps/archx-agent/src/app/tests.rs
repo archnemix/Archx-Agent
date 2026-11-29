@@ -757,3 +757,50 @@ fn starting_a_bulk_probe_does_not_clear_untested_selection() {
     assert!(app.settings.bulk_selected.contains("vendor/one"));
     assert!(app.settings.bulk_selected.contains("vendor/two"));
 }
+
+#[test]
+fn corrupt_chat_history_is_protected_from_automatic_overwrite() {
+    let _dir = ConfigDir::new("corrupt-history-protection");
+    std::fs::create_dir_all(storage::root()).unwrap();
+    let original = b"{broken history";
+    std::fs::write(storage::Area::Chats.path(), original).unwrap();
+    let mut app = configured();
+    assert!(app.chat_storage_blocked);
+    app.drafts[0].turns.push(Turn { role: "user", content: "new unsaved message".into() });
+    app.persist_chat(app.selected_draft);
+    app.persist_now();
+    assert_eq!(std::fs::read(storage::Area::Chats.path()).unwrap(), original.to_vec());
+    assert!(app.notice.as_deref().unwrap_or("").contains("not saved"));
+    let _ = app.update(Message::WipeArea(storage::Area::Chats));
+    assert!(!app.chat_storage_blocked);
+    assert!(!storage::Area::Chats.path().exists());
+}
+
+#[test]
+fn unsupported_chat_document_is_protected_instead_of_partially_loaded() {
+    let _dir = ConfigDir::new("unsupported-history-protection");
+    let body = serde_json::json!({"chats": [{"id": 1, "turns": [
+        {"role":"user", "content":"important"}, {"role":"tool", "content":"future data"}
+    ]}], "catalogs": {}});
+    storage::save(storage::Area::Chats, body).unwrap();
+    let original = std::fs::read(storage::Area::Chats.path()).unwrap();
+    let mut app = configured();
+    assert!(app.chat_storage_blocked);
+    app.persist_now();
+    assert_eq!(std::fs::read(storage::Area::Chats.path()).unwrap(), original);
+}
+
+#[test]
+fn long_chat_history_survives_app_restart() {
+    let _dir = ConfigDir::new("long-history-restart");
+    let mut app = configured();
+    app.drafts[0].turns = (0..450).map(|i| Turn { role: "user", content: format!("message {i}") }).collect();
+    app.drafts[0].reasoning = vec![None; 450];
+    app.drafts[0].incomplete_slots = vec![449];
+    app.persist_chat(app.selected_draft);
+    let restored = App::new(None);
+    assert!(!restored.chat_storage_blocked);
+    assert_eq!(restored.drafts[0].turns.len(), 450);
+    assert_eq!(restored.drafts[0].turns[449].content, "message 449");
+    assert_eq!(restored.drafts[0].incomplete_slots, vec![449]);
+}

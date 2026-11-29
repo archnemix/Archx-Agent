@@ -382,6 +382,8 @@ pub struct App {
     pub(crate) provider_model_health: [ModelHealthSet; Provider::COUNT],
     /// Picks one key per request; the launcher hands it nothing else.
     pub store: ChatStore,
+    /// Prevent overwriting an existing history file that failed to load.
+    pub chat_storage_blocked: bool,
     pub journal: debug_log::Journal,
     pub journal_filter: debug_log::Filter,
     pub debug_help_seen: bool,
@@ -423,7 +425,11 @@ pub struct App {
 impl App {
     pub fn new(persisted: Option<PersistedSettings>) -> Self {
         let snapshot = std::env::var_os("ARCHX_SNAPSHOT").map(PathBuf::from);
-        let store = ChatStore::load().unwrap_or_default();
+        let (store, chat_storage_blocked) = match ChatStore::load_checked() {
+            Ok(Some(store)) => (store, false),
+            Ok(None) => (ChatStore::new(), false),
+            Err(_) => (ChatStore::new(), true),
+        };
         let persisted = persisted.filter(|_| snapshot.is_none()).unwrap_or_default();
         let mut settings = SettingsState::default();
         settings.provider = persisted.provider;
@@ -486,6 +492,7 @@ impl App {
             provider_keys: persisted.provider_keys,
             provider_model_health: persisted.provider_model_health,
             store,
+            chat_storage_blocked,
             journal: debug_log::Journal::from_json(&storage::load_body(storage::Area::Debug)
                 .unwrap_or(serde_json::Value::Null)),
             journal_filter: debug_log::Filter::All,
@@ -498,7 +505,7 @@ impl App {
             display: persisted.display,
             meta: model_meta::load_cache().map(|(registry, _)| registry),
             meta_checked: model_meta::load_cache().map(|(_, at)| at),
-            notice: None,
+            notice: chat_storage_blocked.then(|| "Chat history could not be read. The original file is protected; new chats will not be saved until it is restored or deliberately wiped in Storage.".to_owned()),
             storage_path: storage::display_path(),
             debug_selected: None,
             reasoning_open_default: false,

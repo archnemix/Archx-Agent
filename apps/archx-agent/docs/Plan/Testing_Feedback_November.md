@@ -25,6 +25,6 @@ Existing open context caps, summarization, request pacing, and runtime-memory wo
 - Free-tier models are grouped by provider with search and a detail dialog. Source and staleness are shown; verify against live provider data before relying on limits.
 - App-specific scale, Agent scope, and chat wipe controls were removed from launcher settings. General → Personalisation now contains optional names and Agent display controls; names are sent to the selected provider with chat requests.
 - The Debug export reports its destination, and About identifies Archnemix and the public repository. Full request/response capture with safe credential redaction is not implemented.
-- Storage is still shared JSON at the old location. Per-app folders, a chat database, user-selected destinations, and crash-safe verified migration are **not implemented**; do not relocate data using this UI yet.
+- Storage is still shared JSON at the old location. History no longer deliberately drops chats past 200 or turns past 400; unreadable/unsupported history is protected from overwrite during the session. Per-app folders, a chat database, user-selected destinations, and crash-safe verified migration are **not implemented**; do not relocate data using this UI yet.
 
 - Probe runs now use local per-key and overall spacing, honor known cooldowns, and distinguish no request from unconfirmed delivery; Linux automated tests passed. This does not coordinate with concurrent chat requests, other runs or other processes, or enforce configurable RPM/TPM.

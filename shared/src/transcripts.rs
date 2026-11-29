@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use crate::model_catalog::CatalogModel;
 use crate::storage::{self, Area, SaveError};
 
-pub const MAX_CHATS: usize = 200;
 pub const MAX_TITLE_CHARS: usize = 80;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -63,7 +62,7 @@ impl StoredChat {
     fn from_json(value: &Value) -> Option<Self> {
         let id = value.get("id").and_then(Value::as_u64).filter(|id| *id > 0 && *id <= u32::MAX as u64)? as u32;
         let mut turns = Vec::new();
-        for turn in value.get("turns").and_then(Value::as_array)?.iter().take(400) {
+        for turn in value.get("turns").and_then(Value::as_array)?.iter() {
             let role = match turn.get("role").and_then(Value::as_str) { Some("user") => "user", Some("assistant") => "assistant", _ => continue };
             let Some(content) = turn.get("content").and_then(Value::as_str) else { continue };
             let reasoning = turn.get("reasoning").and_then(Value::as_str).map(|text| text.to_owned());
@@ -77,10 +76,10 @@ impl StoredChat {
             updated: value.get("updated").and_then(Value::as_u64).unwrap_or(0),
             turns,
             incomplete: value.get("incomplete").and_then(Value::as_array)
-                .map(|slots| slots.iter().filter_map(Value::as_u64).map(|slot| slot as usize).take(400).collect())
+                .map(|slots| slots.iter().filter_map(Value::as_u64).map(|slot| slot as usize).collect())
                 .unwrap_or_default(),
             cut_off: value.get("cut_off").and_then(Value::as_array)
-                .map(|slots| slots.iter().filter_map(Value::as_u64).map(|slot| slot as usize).take(400).collect())
+                .map(|slots| slots.iter().filter_map(Value::as_u64).map(|slot| slot as usize).collect())
                 .unwrap_or_default(),
         })
     }
@@ -106,12 +105,6 @@ impl ChatStore {
         match self.chats.iter_mut().find(|other| other.id == chat.id) {
             Some(existing) => *existing = chat,
             None => self.chats.push(chat),
-        }
-        if self.chats.len() > MAX_CHATS {
-            // Drop the oldest by update time, keeping what the user touched last.
-            self.chats.sort_by_key(|chat| chat.updated);
-            let excess = self.chats.len() - MAX_CHATS;
-            self.chats.drain(..excess);
         }
     }
 
@@ -168,22 +161,17 @@ impl ChatStore {
         let mut store = Self::new();
         // A file with no chat list is "no history", not a corrupt document.
         let chats = body.get("chats").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
-        for chat in chats.iter().take(MAX_CHATS * 2) {
+        for chat in chats.iter() {
             if let Some(chat) = StoredChat::from_json(chat) {
                 if !chat.is_empty() { store.chats.push(chat); }
             }
-        }
-        if store.chats.len() > MAX_CHATS {
-            store.chats.sort_by_key(|chat| chat.updated);
-            let excess = store.chats.len() - MAX_CHATS;
-            store.chats.drain(..excess);
         }
         if let Some(catalogs) = body.get("catalogs").and_then(Value::as_object) {
             for provider in crate::credentials::Provider::ALL {
                 let Some(entry) = catalogs.get(provider.name()) else { continue };
                 store.catalog_fetched[provider.index()] = entry.get("fetched").and_then(Value::as_u64).unwrap_or(0);
                 if let Some(models) = entry.get("models").and_then(Value::as_array) {
-                    store.catalogs[provider.index()] = models.iter().take(8192).filter_map(|model| {
+                    store.catalogs[provider.index()] = models.iter().filter_map(|model| {
                         let id = model.get("id").and_then(Value::as_str)?;
                         if !crate::provider_api::valid_model(provider, id) { return None; }
                         Some(CatalogModel {
@@ -202,7 +190,88 @@ impl ChatStore {
 
     pub fn save(&self) -> Result<(), SaveError> { storage::save(Area::Chats, self.to_json()) }
 
-    pub fn load() -> Option<Self> { Self::from_json(&storage::load_body(Area::Chats)?) }
+    pub fn load() -> Option<Self> { Self::load_checked().ok().flatten() }
+
+    /// Distinguish missing data from unreadable or unsupported data. Callers
+    /// must not overwrite an existing file when this returns an error.
+    pub fn load_checked() -> Result<Option<Self>, ChatLoadError> {
+        let bytes = match std::fs::read(Area::Chats.path()) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => return Err(ChatLoadError::Unreadable),
+        };
+        let value: Value = serde_json::from_slice(&bytes).map_err(|_| ChatLoadError::Invalid)?;
+        if value.get("kind").and_then(Value::as_str) != Some(Area::Chats.id()) {
+            return Err(ChatLoadError::Invalid);
+        }
+        let body = storage::body(&value).ok_or(ChatLoadError::Invalid)?;
+        validate_document(body)?;
+        Self::from_json(body).map(Some).ok_or(ChatLoadError::Invalid)
+    }
+}
+
+/// An existing history file cannot be safely read by this version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatLoadError { Unreadable, Invalid }
+
+fn validate_document(body: &Value) -> Result<(), ChatLoadError> {
+    let object = body.as_object().ok_or(ChatLoadError::Invalid)?;
+    if object.keys().any(|key| !matches!(key.as_str(), "chats" | "catalogs")) { return Err(ChatLoadError::Invalid); }
+    let chats = object.get("chats").and_then(Value::as_array).ok_or(ChatLoadError::Invalid)?;
+    let mut ids = std::collections::HashSet::new();
+    for chat in chats {
+        let chat_object = chat.as_object().ok_or(ChatLoadError::Invalid)?;
+        if chat_object.keys().any(|key| !matches!(key.as_str(), "id" | "title" | "mode" | "model" | "updated" | "turns" | "incomplete" | "cut_off")) {
+            return Err(ChatLoadError::Invalid);
+        }
+        if chat.get("title").is_some_and(|v| v.as_str().is_none_or(|s| s.chars().count() > MAX_TITLE_CHARS))
+            || chat.get("mode").is_some_and(|v| v.as_u64().is_none_or(|n| n > 5))
+            || chat.get("model").is_some_and(|v| !v.is_null() && v.as_str().is_none_or(|s| s.chars().count() > 200))
+            || chat.get("updated").is_some_and(|v| v.as_u64().is_none()) { return Err(ChatLoadError::Invalid); }
+        let id = chat.get("id").and_then(Value::as_u64).filter(|id| *id > 0 && *id < u32::MAX as u64)
+            .ok_or(ChatLoadError::Invalid)?;
+        if !ids.insert(id) { return Err(ChatLoadError::Invalid); }
+        let turns = chat.get("turns").and_then(Value::as_array).ok_or(ChatLoadError::Invalid)?;
+        if turns.is_empty() { return Err(ChatLoadError::Invalid); }
+        for turn in turns {
+            if turn.as_object().is_none_or(|map| map.keys().any(|key| !matches!(key.as_str(), "role" | "content" | "reasoning"))) {
+                return Err(ChatLoadError::Invalid);
+            }
+            if !matches!(turn.get("role").and_then(Value::as_str), Some("user" | "assistant"))
+                || turn.get("content").and_then(Value::as_str).is_none()
+                || !turn.get("reasoning").is_none_or(|r| r.is_null() || r.is_string()) {
+                return Err(ChatLoadError::Invalid);
+            }
+        }
+        for field in ["incomplete", "cut_off"] {
+            if let Some(slots) = chat.get(field) {
+                let slots = slots.as_array().ok_or(ChatLoadError::Invalid)?;
+                if slots.iter().any(|slot| slot.as_u64().is_none_or(|slot| slot >= turns.len() as u64)) {
+                    return Err(ChatLoadError::Invalid);
+                }
+            }
+        }
+    }
+    if let Some(catalogs) = object.get("catalogs") {
+        let catalogs = catalogs.as_object().ok_or(ChatLoadError::Invalid)?;
+        for (name, entry) in catalogs {
+            let provider = crate::credentials::Provider::ALL.into_iter().find(|provider| provider.name() == name.as_str())
+                .ok_or(ChatLoadError::Invalid)?;
+            if entry.as_object().is_none_or(|map| map.keys().any(|key| !matches!(key.as_str(), "fetched" | "models")))
+                || entry.get("fetched").is_some_and(|v| v.as_u64().is_none()) { return Err(ChatLoadError::Invalid); }
+            let models = entry.get("models").and_then(Value::as_array).ok_or(ChatLoadError::Invalid)?;
+            for model in models {
+                if model.as_object().is_none_or(|map| map.keys().any(|key| !matches!(key.as_str(), "id" | "name" | "free" | "router" | "reasoning")))
+                    || model.get("name").is_some_and(|v| v.as_str().is_none_or(|s| s.chars().count() > 100))
+                    || ["free", "router", "reasoning"].into_iter().any(|field| model.get(field).is_some_and(|v| !v.is_boolean())) {
+                    return Err(ChatLoadError::Invalid);
+                }
+                let id = model.get("id").and_then(Value::as_str).ok_or(ChatLoadError::Invalid)?;
+                if !crate::provider_api::valid_model(provider, id) { return Err(ChatLoadError::Invalid); }
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -273,17 +342,25 @@ mod tests {
     }
 
     #[test]
-    fn history_is_bounded_and_removable() {
+    fn history_is_preserved_past_previous_limits_and_removable() {
         let mut store = ChatStore::new();
-        for n in 1..=(MAX_CHATS as u32 + 10) {
-            store.upsert(chat(n, &format!("question {n}"), u64::from(n)));
-        }
-        assert_eq!(store.chats.len(), MAX_CHATS);
-        // The oldest ten were dropped.
-        assert!(store.get(1).is_none());
-        assert!(store.get(MAX_CHATS as u32 + 10).is_some());
-        assert!(store.remove(MAX_CHATS as u32 + 10));
+        for n in 1..=210 { store.upsert(chat(n, &format!("question {n}"), u64::from(n))); }
+        let restored = ChatStore::from_json(&store.to_json()).unwrap();
+        assert_eq!(restored.chats.len(), 210);
+        assert!(restored.get(1).is_some());
+        assert!(store.remove(210));
         assert!(!store.remove(9_999));
+    }
+
+    #[test]
+    fn long_transcripts_and_incomplete_markers_round_trip() {
+        let mut original = chat(1, "first", 1);
+        original.turns = (0..450).map(|i| ("user".into(), format!("message {i}"), None)).collect();
+        original.incomplete = vec![449];
+        let mut store = ChatStore::new();
+        store.upsert(original.clone());
+        let restored = ChatStore::from_json(&store.to_json()).unwrap();
+        assert_eq!(restored.get(1), Some(&original));
     }
 
     #[test]

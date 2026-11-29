@@ -937,7 +937,12 @@ impl App {
                         self.settings.status = "Provider, model and display settings wiped.".into();
                     }
                     storage::Area::Chats => {
-                        storage::wipe(area);
+                        if !storage::wipe(area) {
+                            self.settings.status = "Could not wipe chat history; the existing file remains protected.".into();
+                            self.notice = Some(self.settings.status.clone());
+                            return Task::none();
+                        }
+                        self.chat_storage_blocked = false;
                         self.store = archx_shared::transcripts::ChatStore::new();
                         self.drafts.retain(|draft| draft.busy);
                         if self.drafts.is_empty() {
@@ -964,6 +969,7 @@ impl App {
             }
             Message::WipeEverything => {
                 let labels = storage::wipe_all();
+                if storage::Area::Chats.path().try_exists().ok() == Some(false) { self.chat_storage_blocked = false; }
                 self.settings.models = std::array::from_fn(|_| Vec::new());
                 self.settings.chosen = [None; Provider::COUNT];
                 self.settings.custom.url.clear();
@@ -981,8 +987,10 @@ impl App {
                     self.next_chat_id += 1;
                     self.selected_draft = self.drafts[0].id;
                 }
-                self.notice = Some(if labels.is_empty() { "Nothing was saved yet.".to_owned() }
-                    else { format!("Wiped everything: {}.", labels.into_iter().collect::<Vec<_>>().join(", ")) });
+                self.notice = Some(if self.chat_storage_blocked {
+                    "Chat history could not be removed; the original remains protected and new chats are not saved.".to_owned()
+                } else if labels.is_empty() { "Nothing was saved yet.".to_owned() }
+                    else { format!("Wiped: {}.", labels.into_iter().collect::<Vec<_>>().join(", ")) });
             }
             Message::Notice(text) => self.notice = Some(text),
             Message::DismissNotice => self.notice = None,
@@ -1241,6 +1249,10 @@ impl App {
     }
 
     pub(super) fn persist_chats_store(&mut self) {
+        if self.chat_storage_blocked {
+            self.notice = Some("Chat history could not be read; the original file is protected. New chats are not saved until the file is restored or deliberately wiped.".into());
+            return;
+        }
         if let Err(error) = self.store.save() {
             self.notice = Some(error.message());
         }
