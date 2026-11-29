@@ -158,12 +158,27 @@ struct StoredSettingsDoc {
     pub ui_complexity: UiComplexity,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenPicker {
+    TopbarPreset,
+    DatasetSource,
+    TokenizerKind,
+    ModelPreset,
+    Optimizer,
+    LrSchedule,
+    HardwarePreset,
+    PrngEngine,
+    PlaygroundCkpt,
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     // Navigation, UI Experience Tier & host
     OpenSurface(Surface),
     SelectStage(PipelineStage),
     SelectUiComplexity(UiComplexity),
+    TogglePicker(Option<OpenPicker>),
+    ToggleAdvancedOptions,
     BackToLauncher,
     DismissBanner,
 
@@ -380,6 +395,8 @@ pub struct App {
     pub sample_seed_input: String,
 
     // Progressive disclosure drawers
+    pub open_picker: Option<OpenPicker>,
+    pub advanced_open: bool,
     pub data_advanced_open: bool,
     pub tokenizer_advanced_open: bool,
     pub expert_attn_open: bool,
@@ -526,7 +543,7 @@ impl App {
             left_for_launcher: false,
             display,
             surface: Surface::Pipeline,
-            stage: PipelineStage::Data,
+            stage: PipelineStage::Train,
             ui_complexity: stored_settings.ui_complexity,
             banner: None,
             runs,
@@ -554,6 +571,8 @@ impl App {
             weight_decay_input: String::new(),
             label_smooth_input: String::new(),
             sample_seed_input: String::new(),
+            open_picker: None,
+            advanced_open: false,
             data_advanced_open: false,
             tokenizer_advanced_open: false,
             expert_attn_open: false,
@@ -650,11 +669,13 @@ impl App {
         self.live_hardware = HardwareProfile::snapshot_fixture();
         self.hardware = self.hw_preset.resolve_profile(&self.live_hardware);
         if let Ok(mode_str) = std::env::var("ARCHX_UI_MODE") {
-            self.ui_complexity = match mode_str.trim().to_ascii_lowercase().as_str() {
+            let lower = mode_str.trim().to_ascii_lowercase();
+            self.ui_complexity = match lower.as_str() {
                 "normal" | "standard" => UiComplexity::Standard,
                 "advanced" | "expert" => UiComplexity::Expert,
                 _ => UiComplexity::Simple,
             };
+            self.advanced_open = matches!(lower.as_str(), "advanced" | "expert");
         }
         self.enter_surface(surface);
         if let Ok(stage_override) = std::env::var("ARCHX_TRAINING_STAGE") {
@@ -675,44 +696,48 @@ impl App {
                 .to_owned(),
             note: "Verified 256×256 tiled SGEMM: max |CPU − GPU| = 1.19e-6. Hardware GPU WGSL compute pipeline validated.".to_owned(),
         });
-        self.history = vec![
-            StepPoint {
-                step: 1,
-                train_loss: 4.82,
-                val_loss: Some(4.79),
-                perplexity: 123.9,
-                lr: 0.001,
-                grad_norm: 1.42,
-                tokens_per_sec: 3200.0,
-            },
-            StepPoint {
-                step: 20,
-                train_loss: 3.14,
-                val_loss: Some(3.22),
-                perplexity: 23.1,
-                lr: 0.0028,
-                grad_norm: 0.91,
-                tokens_per_sec: 3480.0,
-            },
-            StepPoint {
-                step: 40,
-                train_loss: 2.18,
-                val_loss: Some(2.31),
-                perplexity: 8.84,
-                lr: 0.0024,
-                grad_norm: 0.64,
-                tokens_per_sec: 3510.0,
-            },
-            StepPoint {
-                step: 60,
-                train_loss: 1.62,
-                val_loss: Some(1.79),
-                perplexity: 5.05,
-                lr: 0.0015,
-                grad_norm: 0.48,
-                tokens_per_sec: 3540.0,
-            },
-        ];
+        if std::env::var_os("ARCHX_SNAPSHOT_EMPTY").is_some() {
+            self.history.clear();
+        } else {
+            self.history = vec![
+                StepPoint {
+                    step: 1,
+                    train_loss: 4.82,
+                    val_loss: Some(4.79),
+                    perplexity: 123.9,
+                    lr: 0.001,
+                    grad_norm: 1.42,
+                    tokens_per_sec: 3200.0,
+                },
+                StepPoint {
+                    step: 20,
+                    train_loss: 3.14,
+                    val_loss: Some(3.22),
+                    perplexity: 23.1,
+                    lr: 0.0028,
+                    grad_norm: 0.91,
+                    tokens_per_sec: 3480.0,
+                },
+                StepPoint {
+                    step: 40,
+                    train_loss: 2.18,
+                    val_loss: Some(2.31),
+                    perplexity: 8.84,
+                    lr: 0.0024,
+                    grad_norm: 0.64,
+                    tokens_per_sec: 3510.0,
+                },
+                StepPoint {
+                    step: 60,
+                    train_loss: 1.62,
+                    val_loss: Some(1.79),
+                    perplexity: 5.05,
+                    lr: 0.0015,
+                    grad_norm: 0.48,
+                    tokens_per_sec: 3540.0,
+                },
+            ];
+        }
     }
 
     fn abort_all_background_work(&mut self) {
@@ -867,15 +892,32 @@ impl App {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         self.left_for_launcher = false;
+        if !matches!(message, Message::TogglePicker(_)) {
+            self.open_picker = None;
+        }
         match message {
             Message::OpenSurface(s) => {
                 self.surface = s;
                 self.refresh_checkpoint_flags();
             }
-            Message::SelectStage(st) => self.stage = st,
+            Message::SelectStage(st) => {
+                self.surface = Surface::Pipeline;
+                self.stage = st;
+            }
             Message::SelectUiComplexity(tier) => {
                 self.ui_complexity = tier;
+                self.advanced_open = tier == UiComplexity::Expert;
                 self.persist_settings();
+            }
+            Message::TogglePicker(target) => {
+                self.open_picker = if self.open_picker == target {
+                    None
+                } else {
+                    target
+                };
+            }
+            Message::ToggleAdvancedOptions => {
+                self.advanced_open = !self.advanced_open;
             }
             Message::BackToLauncher => {
                 if self.snapshot_mode {
@@ -2509,7 +2551,7 @@ impl App {
     }
 
     pub fn view(&self) -> iced::Element<'_, Message> {
-        crate::views::root_view(self)
+        crate::home::view(self)
     }
 
     pub fn subscription(&self) -> iced::Subscription<Message> {
