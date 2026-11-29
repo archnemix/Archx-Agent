@@ -523,3 +523,19 @@ fn a_changed_draft_is_not_sent_after_a_delayed_key_lookup() {
     assert!(!app.drafts[0].busy);
     assert!(app.settings.status.contains("no request was sent"));
 }
+
+#[test]
+fn personalisation_is_saved_and_prefix_is_only_for_chat_requests() {
+    let _dir = ConfigDir::new("names");
+    let mut app = configured();
+    let _ = app.update(Message::SetUserName("Mina".into()));
+    let _ = app.update(Message::SetAgentName("Nova".into()));
+    let saved = PersistedSettings::load().expect("names saved");
+    assert_eq!(saved.user_name, "Mina");
+    assert_eq!(saved.agent_name, "Nova");
+    let prefix = personalisation_prefix(&saved.user_name, &saved.agent_name);
+    assert!(prefix.contains("call me Mina"));
+    assert!(prefix.contains("name Nova"));
+    assert_eq!(personalisation_prefix("", ""), "");
+    assert!(!personalisation_prefix("a\nb", "").contains("a\nb"));
+}

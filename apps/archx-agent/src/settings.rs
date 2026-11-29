@@ -31,25 +31,29 @@ impl fmt::Debug for SecretText {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section { Providers, Models, FreeTiers, Memory, Runtime, Storage }
+pub enum Section { Providers, Models, FreeTiers, General, Personalisation, Memory, Runtime, Storage }
 
 impl Section {
-    pub const ALL: [Self; 5] = [Self::Providers, Self::Models, Self::FreeTiers, Self::Memory, Self::Storage];
+    pub const ALL: [Self; 6] = [Self::Providers, Self::Models, Self::FreeTiers, Self::General, Self::Memory, Self::Storage];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Providers => "Providers",
             Self::Models => "Models",
             Self::FreeTiers => "Free-tier models",
+            Self::General => "General",
+            Self::Personalisation => "Personalisation",
             Self::Memory => "Memory",
             Self::Runtime => "Runtime memory",
-            Self::Storage => "Storage & display",
+            Self::Storage => "Storage",
         }
     }
 }
 
 pub struct SettingsState {
     pub section: Section,
+    pub user_name: String,
+    pub agent_name: String,
     pub provider: Provider,
     pub key_entry: SecretText,
     pub key_ids: Vec<u64>,
@@ -122,7 +126,7 @@ pub struct SettingsState {
 }
 impl Default for SettingsState {
     fn default() -> Self {
-        Self { section: Section::Providers, provider: Provider::OpenRouter,
+        Self { section: Section::Providers, user_name: String::new(), agent_name: String::new(), provider: Provider::OpenRouter,
             key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [None; Provider::COUNT], reveal: None,
             reveal_nonce: 0, model_entry: String::new(), catalog: std::array::from_fn(|_| Vec::new()),
             catalog_manual: std::array::from_fn(|_| Vec::new()),
@@ -222,9 +226,11 @@ pub fn view<'a>(state: &'a SettingsState,
         Section::Providers => ("Providers", "Select a provider from the list, see and edit the exact URLs it calls, and manage its vault keys."),
         Section::Models => ("Models", "The list scrolls and pages. Tick several models to test, enable, disable or remove them together."),
         Section::FreeTiers => ("Free-tier models", "Community listing, not a guarantee of provider availability or current limits."),
+        Section::General => ("General", "Choose a setting for this Agent."),
+        Section::Personalisation => ("Personalisation", "Choose names and adjust this Agent’s appearance."),
         Section::Memory => ("Memory", "Choose a memory area to manage."),
         Section::Runtime => ("Runtime memory", "Manage runtime caches. Per-model context limits and automatic summaries are not available yet; chat requests include only the latest 12 complete turns."),
-        Section::Storage => ("Storage & display", "Where your data lives, how big the text is in each area, and how to wipe it."),
+        Section::Storage => ("Storage", "Where the Agent stores its data and how to wipe it."),
     };
     let status_notice: Element<'static, Message> = if state.status.is_empty() { space().height(0).into() }
     else { column![
@@ -239,8 +245,11 @@ pub fn view<'a>(state: &'a SettingsState,
     ].spacing(5)).width(Fill).padding([18, 28]).style(style::settings_header);
     let mut category_links = column![].spacing(4).padding([16, 12]);
     for section in Section::ALL {
-        let active = if section == Section::Memory && state.section == Section::Runtime { Section::Memory } else { state.section };
+        let active = if section == Section::Memory && state.section == Section::Runtime { Section::Memory } else if section == Section::General && state.section == Section::Personalisation { Section::General } else { state.section };
         category_links = category_links.push(setting_link(section.label(), section, active));
+        if section == Section::General && matches!(state.section, Section::General | Section::Personalisation) {
+            category_links = category_links.push(setting_link("  Personalisation", Section::Personalisation, state.section));
+        }
         if section == Section::Memory && matches!(state.section, Section::Memory | Section::Runtime) {
             category_links = category_links.push(setting_link("  Runtime memory", Section::Runtime, state.section));
         }
@@ -258,13 +267,19 @@ pub fn view<'a>(state: &'a SettingsState,
             Section::Providers => providers(state),
             Section::Models => models(state),
             Section::FreeTiers => free_tiers(state),
+            Section::General => surface(column![
+                text("Personalisation").size(15).font(style::STRONG).color(style::WHITE),
+                text("Names and display settings for this Agent.").size(11.5).color(style::GREY),
+                button(text("Open personalisation").size(12)).on_press(Message::SettingsSection(Section::Personalisation)).style(style::control_button)
+            ].spacing(8).width(Fill)),
+            Section::Personalisation => personalisation(state, display),
             Section::Memory => surface(column![
                 text("Runtime memory").size(15).font(style::STRONG).color(style::WHITE),
                 text("Manage the Agent's in-process caches. Context controls and summaries are not available yet.").size(11.5).color(style::GREY),
                 button(text("Open runtime memory").size(12)).on_press(Message::SettingsSection(Section::Runtime)).style(style::control_button)
             ].spacing(8).width(Fill)).into(),
             Section::Runtime => runtime(state, usage, budget),
-            Section::Storage => storage(state, display, storage_path),
+            Section::Storage => storage(state, storage_path),
         }
     ].width(Fill).padding(iced::Padding { top: 24.0, right: 28.0, bottom: 40.0, left: 28.0 });
     let base = column![
@@ -878,17 +893,7 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
 }
 
 /// Storage & display: where data lives, per-area text scale, and wiping.
-fn storage<'a>(state: &SettingsState, display: &archx_shared::persist::DisplaySettings,
-    path: &str) -> Element<'a, Message> {
-    let shown_path = path.to_owned();
-    let mut wipes = column![].spacing(6);
-    for area in archx_shared::storage::Area::ALL {
-        wipes = wipes.push(row![
-            text(area.label()).size(12).color(style::WHITE).width(Fill),
-            text(if area.exists() { "file present" } else { "not written yet" }).size(10.5).color(style::DIM),
-            button(text("Wipe").size(10.5)).on_press(Message::WipeArea(area)).style(style::tiny_button)
-        ].spacing(8).align_y(Center));
-    }
+fn personalisation(state: &SettingsState, display: &archx_shared::persist::DisplaySettings) -> Element<'static, Message> {
     let scale_row = |label: &'static str, area: crate::app::Area, scale: archx_shared::persist::TextScale| -> Element<'static, Message> {
         row![
             text(label).size(12).color(style::WHITE).width(Fill),
@@ -899,6 +904,14 @@ fn storage<'a>(state: &SettingsState, display: &archx_shared::persist::DisplaySe
         ].spacing(6).align_y(Center).into()
     };
     column![
+        surface(column![
+            eyebrow("NAMES"),
+            text("These names are included in chat requests to your selected provider. Leave either blank for the default.").size(11).color(style::GREY),
+            text("What should the Agent call you?").size(12).color(style::WHITE),
+            text_input("Your name (optional)", &state.user_name).on_input(Message::SetUserName).padding([9, 11]).style(style::composer_input),
+            text("What should the Agent be called?").size(12).color(style::WHITE),
+            text_input("Agent name (optional)", &state.agent_name).on_input(Message::SetAgentName).padding([9, 11]).style(style::composer_input)
+        ].spacing(8).width(Fill)),
         surface(column![
             eyebrow("DISPLAY  /  PER AREA"),
             space().height(10),
@@ -914,6 +927,20 @@ fn storage<'a>(state: &SettingsState, display: &archx_shared::persist::DisplaySe
                 button(text("Wider").size(10.5)).on_press(Message::MeasureWider).style(style::tiny_button)
             ].spacing(6).align_y(Center)
         ].width(Fill)),
+    ].spacing(14).width(Fill).into()
+}
+
+fn storage(state: &SettingsState, path: &str) -> Element<'static, Message> {
+    let shown_path = path.to_owned();
+    let mut wipes = column![].spacing(6);
+    for area in archx_shared::storage::Area::ALL {
+        wipes = wipes.push(row![
+            text(area.label()).size(12).color(style::WHITE).width(Fill),
+            text(if area.exists() { "file present" } else { "not written yet" }).size(10.5).color(style::DIM),
+            button(text("Wipe").size(10.5)).on_press(Message::WipeArea(area)).style(style::tiny_button)
+        ].spacing(8).align_y(Center));
+    }
+    column![
         surface(column![
             eyebrow("DATA  /  WHERE IT LIVES"),
             space().height(8),

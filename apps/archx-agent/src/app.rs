@@ -58,6 +58,17 @@ pub const CHAT_OUTPUT_TOKENS: u32 = 4096;
 /// The small ceiling a catalog probe uses. A probe only needs a word back.
 pub const TEST_OUTPUT_TOKENS: u32 = 256;
 
+/// A short preference sent with the current chat request, never stored in the transcript.
+fn personalisation_prefix(user: &str, agent: &str) -> String {
+    let user = archx_shared::persist::clean_name(user);
+    let agent = archx_shared::persist::clean_name(agent);
+    if user.trim().is_empty() && agent.trim().is_empty() { return String::new(); }
+    let mut parts = Vec::new();
+    if !user.trim().is_empty() { parts.push(format!("Please call me {}", user.trim())); }
+    if !agent.trim().is_empty() { parts.push(format!("Please use the name {} for yourself", agent.trim())); }
+    format!("{}\n\n", parts.join(". "))
+}
+
 /// One open chat. Empty chats exist in memory but are never saved.
 pub struct ChatDraft {
     pub id: u32,
@@ -191,6 +202,8 @@ pub enum Message {
     ToggleModelMenu,
     ToggleModeMenu,
     SearchChatModels(String),
+    SetUserName(String),
+    SetAgentName(String),
     IgnoreMarkdownLink,
     CopyCode(SecretText),
     // Provider and keys.
@@ -413,6 +426,8 @@ impl App {
         settings.models = persisted.models;
         settings.chosen = persisted.chosen;
         settings.stream_chat = persisted.stream_chat;
+        settings.user_name = persisted.user_name.clone();
+        settings.agent_name = persisted.agent_name.clone();
         settings.custom.url = persisted.custom_url;
         settings.meta = model_meta::load_cache().map(|(registry, _)| registry);
         let mut drafts: Vec<ChatDraft> = Vec::new();
@@ -1213,6 +1228,7 @@ impl App {
         let custom = self.settings.custom.clone();
         let registry = self.endpoints.clone();
         let streamed = !test && self.settings.stream_chat;
+        let prefix = personalisation_prefix(&self.settings.user_name, &self.settings.agent_name);
         let turns = if test {
             self.settings.test_busy = true;
             self.settings.test_evidence = None;
@@ -1221,7 +1237,11 @@ impl App {
             vec![Turn { role: "user", content: format!("Reply with the word {word}.") }]
         } else {
             let Some(draft) = self.drafts.iter_mut().find(|draft| draft.id == id) else { return Task::none(); };
-            if draft.mode != 0 || draft.busy || draft.text.trim().is_empty() || draft.text.chars().count() > 4000 {
+            if draft.mode != 0 || draft.busy || draft.text.trim().is_empty() {
+                return Task::none();
+            }
+            if draft.text.chars().count() + prefix.chars().count() > 4000 {
+                draft.error = Some("Message plus configured names exceeds the 4000-character request limit.".into());
                 return Task::none();
             }
             draft.error = None;
@@ -1236,10 +1256,12 @@ impl App {
             draft.editor = text_editor::Content::new();
             draft.turns.push(Turn { role: "user", content: text });
             draft.reasoning.push(None);
-            draft.turns.iter().enumerate().rev()
+            let mut context: Vec<Turn> = draft.turns.iter().enumerate().rev()
                 .filter(|(slot, _)| !draft.incomplete_slots.contains(slot))
                 .take(12).map(|(_, turn)| turn.clone()).collect::<Vec<_>>()
-                .into_iter().rev().collect()
+                .into_iter().rev().collect();
+            if let Some(last) = context.last_mut() { last.content = format!("{prefix}{}", last.content); }
+            context
         };
         let request_bytes = provider_api::request_size(provider, &model, &turns, if test { TEST_OUTPUT_TOKENS } else { CHAT_OUTPUT_TOKENS });
         let journal_id = self.journal.begin(provider.name(), model.clone(), plan.first().copied().unwrap_or(0), streamed, request_bytes);

@@ -90,6 +90,11 @@ impl DisplaySettings {
     }
 }
 
+/// Names are short, single-line user-controlled labels.
+pub fn clean_name(value: &str) -> String {
+    value.chars().filter(|c| !c.is_control()).take(40).collect()
+}
+
 /// Everything that survives a restart, minus secrets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersistedSettings {
@@ -106,6 +111,8 @@ pub struct PersistedSettings {
     /// The Launcher's per-stage matrix. Separate on purpose: launcher settings
     /// live here, app settings live in the app, and neither edits the other.
     pub launcher_budget: crate::memory::Budget,
+    pub user_name: String,
+    pub agent_name: String,
     pub debug_help_seen: bool,
     pub stream_chat: bool,
     pub dialog_timeout_secs: u16,
@@ -126,6 +133,8 @@ impl Default for PersistedSettings {
             display: DisplaySettings::default(),
             budget: crate::memory::Budget::default(),
             launcher_budget: crate::memory::Budget::default(),
+            user_name: String::new(),
+            agent_name: String::new(),
             debug_help_seen: false,
             stream_chat: true,
             dialog_timeout_secs: 45,
@@ -166,6 +175,8 @@ impl PersistedSettings {
             // own state is a few KB, so this is a decision recorded honestly,
             // not a cap; the UI says exactly that.
             "launcher_budget": self.launcher_budget.to_json(),
+            "user_name": self.user_name,
+            "agent_name": self.agent_name,
             "debug_help_seen": self.debug_help_seen,
             "stream_chat": self.stream_chat,
             "dialog_timeout_secs": self.dialog_timeout_secs,
@@ -212,6 +223,8 @@ impl PersistedSettings {
         if let Some(display) = body.get("display") { settings.display = DisplaySettings::from_json(display); }
         if let Some(budget) = body.get("budget") { settings.budget = crate::memory::Budget::from_json(budget); }
         if let Some(budget) = body.get("launcher_budget") { settings.launcher_budget = crate::memory::Budget::from_json(budget); }
+        settings.user_name = clean_name(body.get("user_name").and_then(Value::as_str).unwrap_or(""));
+        settings.agent_name = clean_name(body.get("agent_name").and_then(Value::as_str).unwrap_or(""));
         settings.debug_help_seen = body.get("debug_help_seen").and_then(Value::as_bool).unwrap_or(false);
         settings.stream_chat = body.get("stream_chat").and_then(Value::as_bool).unwrap_or(true);
         settings.dialog_timeout_secs = body.get("dialog_timeout_secs").and_then(Value::as_u64)

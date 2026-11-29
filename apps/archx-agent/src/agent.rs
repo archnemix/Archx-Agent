@@ -311,7 +311,7 @@ pub fn view<'a>(app: &'a crate::app::App) -> Element<'a, Message> {
         for (slot, turn) in draft.turns.iter().enumerate() {
             let assistant = turn.role != "user";
             let mut body = column![
-                text(if assistant { "Assistant" } else { "You" }).size(13.0 * scale).font(style::STRONG).color(style::WHITE)
+                text(if assistant { if app.settings.agent_name.trim().is_empty() { "Assistant" } else { app.settings.agent_name.trim() } } else if app.settings.user_name.trim().is_empty() { "You" } else { app.settings.user_name.trim() }).size(13.0 * scale).font(style::STRONG).color(style::WHITE)
             ].spacing(7).width(Fill);
             if !assistant {
                 body = body.push(container(text(turn.content.clone()).size(style::AGENT_BODY_SIZE * scale).color(style::WHITE))

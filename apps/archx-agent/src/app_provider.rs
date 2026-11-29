@@ -560,6 +560,14 @@ impl App {
                     item.label(), if self.memory_budget.keeps(stage, item) { "kept" } else { "dropped" }, stage.label());
                 self.persist_settings();
             }
+            Message::SetUserName(value) => {
+                self.settings.user_name = archx_shared::persist::clean_name(&value);
+                self.persist_settings();
+            }
+            Message::SetAgentName(value) => {
+                self.settings.agent_name = archx_shared::persist::clean_name(&value);
+                self.persist_settings();
+            }
             Message::ScaleIn(area) => self.scale(area, true),
             Message::ScaleOut(area) => self.scale(area, false),
             Message::ScaleReset(area) => {
@@ -1129,6 +1137,8 @@ impl App {
             budget: self.memory_budget.clone(),
             launcher_budget: archx_shared::persist::PersistedSettings::load()
                 .map(|settings| settings.launcher_budget).unwrap_or_default(),
+            user_name: self.settings.user_name.clone(),
+            agent_name: self.settings.agent_name.clone(),
             debug_help_seen: self.debug_help_seen,
             stream_chat: self.settings.stream_chat,
             dialog_timeout_secs: diagnostics::REQUEST_TIMEOUT_SECS as u16,
