@@ -192,7 +192,7 @@ pub enum Message {
     StopChat,
     ChatResult(u32, Result<SecretReply, Box<Failure>>),
     AttemptDone(u32, bool, Box<AttemptOutcome>),
-    AttemptFailed(u32, bool, Box<Failure>, usize, u64),
+    AttemptFailed(u32, bool, Box<Failure>, usize, u64, Provider, String, Vec<(u64, Diagnosis)>),
     ChatProgress(u32, SecretReply),
     ChatScrolled(u32, bool),
     JumpToLatest,
@@ -1121,11 +1121,11 @@ impl App {
                 }
                 return self.update(Message::ChatResult(id, Ok(SecretReply(outcome.reply))));
             }
-            Message::AttemptFailed(id, test, failure, attempts, journal_id) => {
+            Message::AttemptFailed(id, test, failure, attempts, journal_id, provider, model, failures) => {
                 let failure = *failure;
                 let tested_model = if test { self.journal.entries().iter().find(|entry| entry.id == journal_id)
                     .filter(|entry| entry.provider == self.settings.provider.name()).map(|entry| entry.model.clone()) } else { None };
-                self.fail_attempt(&failure, attempts, journal_id);
+                self.fail_attempt(&failure, attempts, journal_id, provider, &model, &failures);
                 if test {
                     if let Some(model) = tested_model { self.deselect_tested_model(&model); }
                     self.settings.test_busy = false;
@@ -1265,7 +1265,11 @@ impl App {
         let plan: Vec<u64> = if provider.needs_key() {
             let picks = self.key_plan(now);
             if picks.is_empty() {
-                let message = "No usable vault key. Add one in Providers.".to_owned();
+                let message = if keys.is_empty() { "No keys are saved for this provider. Add one in Providers.".to_owned() } else {
+                    let wait = self.keys.slots.iter().filter(|slot| slot.cooling(now))
+                        .map(|slot| slot.cooldown_until.saturating_sub(now)).min().unwrap_or(0);
+                    format!("All saved keys are resting after provider errors. Try again in {wait} seconds or check Providers.")
+                };
                 self.settings.status = message.clone();
                 if let Some(draft) = self.current_mut() { draft.error = Some(message); }
                 return Task::none();
@@ -1320,15 +1324,19 @@ impl App {
         let task = Task::sip(sipper(async move |mut progress| {
             let mut attempts = 0usize;
             let mut last: Option<Failure> = None;
+            let mut key_failures = Vec::new();
             for (attempt, key_id) in plan.iter().copied().enumerate() {
                 attempts = attempt + 1;
                 let started = Instant::now();
                 let key = match fetch_key(provider, key_id).await {
                     Ok(key) => key,
                     Err(error) => {
-                        last = Some(Failure { diagnosis: diagnostics::invalid_input(), trace: provider_api::Trace::default(), may_have_billed: false });
-                        let _ = &error;
-                        let _ = &mut progress;
+                        // Vault errors are generated locally, not provider text.
+                        // Keep their explanation rather than misreporting a vault
+                        // read failure as a malformed model or prompt.
+                        let mut diagnosis = diagnostics::invalid_input();
+                        diagnosis.summary = error;
+                        last = Some(Failure { diagnosis, trace: provider_api::Trace::default(), may_have_billed: false });
                         continue;
                     }
                 };
@@ -1347,22 +1355,23 @@ impl App {
                     Ok((reply, trace)) => {
                         let _ = key_id;
                         let _ = started;
-                        return Ok(AttemptOutcome { model: model.clone(), reply, trace, attempts, key_id, journal_id });
+                        return Ok(AttemptOutcome { provider, model: model.clone(), reply, trace, attempts, key_id, journal_id, key_failures });
                     }
                     Err(failure) => {
                         let retryable_key = failure.diagnosis.retries_key();
+                        key_failures.push((key_id, failure.diagnosis.clone()));
                         last = Some(failure);
                         if retryable_key && attempt + 1 < plan.len() { continue; }
                         break;
                     }
                 }
             }
-            Err((last.unwrap_or_else(|| Failure::from(provider_api::CallError::InvalidInput)), attempts, journal_id))
+            Err((last.unwrap_or_else(|| Failure::from(provider_api::CallError::InvalidInput)), attempts, journal_id, provider, model, key_failures))
         }),
             move |reply| Message::ChatProgress(id, SecretReply(reply)),
             move |result| match result {
                 Ok(outcome) => Message::AttemptDone(id, test, Box::new(outcome)),
-                Err((failure, attempts, journal_id)) => Message::AttemptFailed(id, test, Box::new(failure), attempts, journal_id),
+                Err((failure, attempts, journal_id, provider, model, failures)) => Message::AttemptFailed(id, test, Box::new(failure), attempts, journal_id, provider, model, failures),
             });
         let (task, handle) = task.abortable();
         if !test {
@@ -1400,8 +1409,13 @@ impl App {
 
     pub(crate) fn finish_attempt(&mut self, outcome: &AttemptOutcome) {
         let now = storage::now_secs();
-        self.keys.record_success(outcome.key_id, now);
-        self.model_health.record_success(&outcome.model, now);
+        if self.settings.provider == outcome.provider {
+            for (key_id, diagnosis) in &outcome.key_failures {
+                self.keys.record_failure(*key_id, diagnosis, now);
+            }
+            self.keys.record_success(outcome.key_id, now);
+            self.model_health.record_success(&outcome.model, now);
+        }
         let chars = outcome.reply.content.chars().count();
         let reasoning_chars = outcome.reply.reasoning.as_ref().map_or(0, |text| text.chars().count());
         if outcome.reply.cut_off {
@@ -1416,17 +1430,18 @@ impl App {
         self.persist_settings();
     }
 
-    pub(crate) fn fail_attempt(&mut self, failure: &Failure, attempts: usize, journal_id: u64) {
+    pub(crate) fn fail_attempt(&mut self, failure: &Failure, attempts: usize, journal_id: u64,
+        provider: Provider, model: &str, failures: &[(u64, Diagnosis)]) {
         let now = storage::now_secs();
         self.journal.finish_failed(journal_id, failure.trace.duration_ms, failure.diagnosis.clone(),
             failure.trace.provider_message.clone());
         self.save_journal();
-        if let Some((_, key_id)) = self.keys.pick(now) {
-            self.keys.record_neutral(key_id);
-            let _ = self.keys.record_failure(key_id, &failure.diagnosis, now);
+        // The selection can change while the request is in flight. Never update
+        // the new provider's keys or selected model with the old request's result.
+        if self.settings.provider == provider {
+            for (key_id, diagnosis) in failures { self.keys.record_failure(*key_id, diagnosis, now); }
+            if let Some(note) = self.model_health.record_failure(model, &failure.diagnosis, now) { self.notice = Some(note); }
         }
-        let note = self.model_health.record_failure(&self.current_model_id(), &failure.diagnosis, now);
-        if let Some(note) = note { self.notice = Some(note); }
         let _ = attempts;
         self.persist_settings();
     }
@@ -1439,6 +1454,8 @@ impl App {
 /// One successful attempt, carried from the async task back into `update`.
 #[derive(Debug, Clone)]
 pub struct AttemptOutcome {
+    pub provider: Provider,
+    pub key_failures: Vec<(u64, Diagnosis)>,
     pub model: String,
     pub reply: Reply,
     pub trace: provider_api::Trace,

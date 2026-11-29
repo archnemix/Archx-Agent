@@ -609,3 +609,67 @@ fn changing_a_different_stage_does_not_release_the_current_cache() {
     let _ = app.leave_app();
     assert_eq!(app.store.catalogs[provider.index()].len(), 1);
 }
+
+#[test]
+fn resting_keys_do_not_send_or_consume_the_draft() {
+    let _dir = ConfigDir::new("resting-keys");
+    let mut app = configured();
+    app.settings.key_ids = vec![1, 2];
+    app.keys.sync(&[1, 2]);
+    let now = storage::now_secs();
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    app.keys.record_failure(1, &rate, now);
+    app.keys.record_failure(2, &rate, now);
+    app.drafts[0].text = "keep my message".into();
+    let _ = app.send_chat(false);
+    assert_eq!(app.drafts[0].text, "keep my message");
+    assert!(app.drafts[0].turns.is_empty());
+    assert!(app.drafts[0].error.as_deref().unwrap_or("").contains("resting"));
+    assert!(app.journal.entries().is_empty());
+}
+
+#[test]
+fn failed_attempt_updates_the_used_key_not_the_next_rotation_pick() {
+    let _dir = ConfigDir::new("actual-key-failure");
+    let mut app = configured();
+    app.keys.sync(&[1, 2]);
+    let now = storage::now_secs();
+    let plan = app.key_plan(now);
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
+    let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), plan[0], false, 0);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(plan[0], rate)]);
+    assert!(app.keys.slot(plan[0]).unwrap().cooling(now));
+    assert!(!app.keys.slot(plan[1]).unwrap().cooling(now));
+}
+
+#[test]
+fn old_provider_failure_does_not_change_new_provider_key_or_model_health() {
+    let _dir = ConfigDir::new("provider-switch-outcome");
+    let mut app = configured();
+    app.settings.provider = Provider::Gemini;
+    app.keys.sync(&[1]);
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
+    let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), 1, false, 0);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)]);
+    assert_eq!(app.keys.slot(1).unwrap().failures, 0);
+    assert_eq!(app.model_health.slots.iter().find(|slot| slot.id == "vendor/one").unwrap().provider_failures, 0);
+}
+
+#[test]
+fn successful_fallback_still_rests_the_key_that_failed() {
+    let _dir = ConfigDir::new("fallback-key-failure");
+    let mut app = configured();
+    app.keys.sync(&[1, 2]);
+    let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
+    let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), 1, false, 0);
+    let outcome = AttemptOutcome {
+        provider: Provider::OpenRouter, model: "vendor/one".into(), key_failures: vec![(1, rate)],
+        reply: Reply { content: "ok".into(), ..Reply::default() }, trace: provider_api::Trace::default(),
+        attempts: 2, key_id: 2, journal_id: journal,
+    };
+    app.finish_attempt(&outcome);
+    assert!(app.keys.slot(1).unwrap().cooling(storage::now_secs()));
+    assert!(!app.keys.slot(2).unwrap().cooling(storage::now_secs()));
+}

@@ -78,9 +78,7 @@ impl KeyHealthSet {
         freed
     }
 
-    /// Chooses the next key: round-robin over keys not resting. When every key
-    /// is resting, chooses the one whose window ends first (still returns it,
-    /// because sending with a far-future key would just fail again).
+    /// Chooses the next key round-robin, never returning a resting key.
     pub fn pick(&self, now: u64) -> Option<(usize, u64)> {
         if self.slots.is_empty() { return None; }
         for step in 0..self.slots.len() {
@@ -90,10 +88,7 @@ impl KeyHealthSet {
                 return Some((position, slot.id));
             }
         }
-        let soonest = self.slots.iter().enumerate()
-            .min_by_key(|(_, slot)| slot.cooldown_until)
-            .map(|(position, slot)| (position, slot.id));
-        soonest
+        None
     }
 
     /// Advances the rotation after a pick.
@@ -334,15 +329,16 @@ mod tests {
     }
 
     #[test]
-    fn when_every_key_is_resting_the_soonest_one_is_chosen() {
+    fn when_every_key_is_resting_none_is_chosen_until_a_window_ends() {
         let mut set = KeyHealthSet::new();
         set.sync(&[1, 2]);
         set.record_failure(1, &from_http(401, Some("invalid api key")), 0);
         let mut late = from_http(429, Some("rate limit"));
         late.cooldown = Some(900);
         set.record_failure(2, &late, 0);
-        // Key 1 wakes first (300 s), so it is preferred over the 900 s key.
-        assert_eq!(set.pick(0), Some((0, 1)));
+        assert_eq!(set.pick(0), None);
+        assert_eq!(set.pick(299), None);
+        assert_eq!(set.pick(300), Some((0, 1)));
     }
 
     #[test]
