@@ -210,6 +210,7 @@ fn tag(label: impl Into<String>, ok: Option<bool>) -> Element<'static, Message> 
 
 /// Compact inline probe summary: "✓ works · 42 ms" or "✗ HTTP 429 · …".
 pub fn probe_summary(ok: bool, output: &str) -> String {
+    if output.starts_with("Not sent · ") { return "Not tested · not sent".to_owned(); }
     if ok {
         let first = output.split(" · ").next().unwrap_or("").trim();
         if first.is_empty() { "✓ works".to_owned() } else { format!("✓ works · {first}") }
@@ -987,7 +988,7 @@ fn catalog_dialog(state: &SettingsState) -> Element<'static, Message> {
         let selected = state.catalog_selected[index].contains(&model.id);
         let manual = state.catalog_manual[index].contains(&model.id);
         let probe = state.probe_results.iter().find(|(id, _, _)| id == &model.id).map(|(_, ok, output)| (*ok, output.as_str()));
-        let probe_ok = probe.map(|(ok, _)| ok);
+        let probe_ok = probe.and_then(|(ok, output)| (!output.starts_with("Not sent · ")).then_some(ok));
         let dot: Element<'static, Message> = container(space().width(7).height(7))
             .style(move |t| style::probe_dot(probe_ok, t)).into();
         let id_text = text(model.id.clone()).size(12.5).font(style::LABEL)
@@ -1000,7 +1001,7 @@ fn catalog_dialog(state: &SettingsState) -> Element<'static, Message> {
             space().height(0).into()
         };
         let status: Element<'static, Message> = match probe {
-            Some((ok, output)) => tag(probe_summary(ok, output), Some(ok)).into(),
+            Some((ok, output)) => tag(probe_summary(ok, output), probe_ok).into(),
             None => space().height(0).into(),
         };
         let mut entry = column![button(row![
@@ -1023,13 +1024,13 @@ fn catalog_dialog(state: &SettingsState) -> Element<'static, Message> {
     }
     let pending: Element<'static, Message> = if state.probe_pending {
         row![
-            text(format!("Probe {checked} selected models? Each may send up to two billable requests (retry only HTTP 408/429/5xx), 256 output tokens per attempt. Never auto-tests.")).size(11).color(style::WHITE).width(Fill),
+            text(format!("Probe {checked} selected models? Each sends at most one billable request with up to 256 output tokens. Tests wait at least 12 seconds per key and 2 seconds overall, plus provider cooldowns; shared account limits may be lower.")).size(11).color(style::WHITE).width(Fill),
             button(text("Cancel").size(11)).on_press(Message::CancelCatalogProbe).style(style::control_button),
             button(text("Confirm tests").size(11)).on_press(Message::ConfirmCatalogProbe).style(style::control_button)
         ].spacing(8).align_y(Center).into()
     } else { space().height(0).into() };
     let progress: Element<'static, Message> = if state.probe_busy {
-        text(format!("Testing · {} of {checked} returned · Stop cancels remaining requests", state.probe_results.len()))
+        text(format!("Testing · {} results recorded · Stop cancels remaining requests", state.probe_results.len()))
             .size(12).color(style::GREY).into()
     } else { space().height(0).into() };
     let dialog = column![
@@ -1129,6 +1130,7 @@ mod catalog_tests {
     fn probe_summary_shows_compact_reference_badges() {
         assert_eq!(probe_summary(true, "42 ms · expected word found · OK"), "✓ works · 42 ms");
         assert_eq!(probe_summary(true, "OK"), "✓ works · OK");
+        assert_eq!(probe_summary(false, "Not sent · No saved key"), "Not tested · not sent");
         assert_eq!(probe_summary(false, "HTTP 429 · account quota exceeded"), "✗ HTTP 429 · account quota exceeded");
         let long = "HTTP 500 · upstream returned a very long diagnostic body that should be cut";
         assert!(probe_summary(false, long).ends_with('…'));

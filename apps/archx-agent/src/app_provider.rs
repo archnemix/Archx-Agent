@@ -486,11 +486,23 @@ impl App {
             Message::ProbeEvent(provider, nonce, event) if self.settings.provider == provider
                 && self.settings.probe_busy && self.settings.probe_nonce == nonce => {
                 match event {
+                    ProbeEvent::Keys(ids) => {
+                        self.settings.key_counts[provider.index()] = Some(ids.len());
+                        self.settings.key_ids = ids.clone();
+                        self.keys.sync(&ids);
+                    }
+                    ProbeEvent::Waiting(seconds) => {
+                        self.settings.status = format!("Waiting {seconds} seconds for a key's test pacing or cooldown. Stop testing remains available.");
+                    }
                     ProbeEvent::Started(model, key_id, request_bytes) => {
                         self.probe_journal_pending = Some(self.journal.begin(provider.name(), model, key_id, false, request_bytes));
                         self.save_journal();
                     }
-                    ProbeEvent::Finished(ms, chars, bytes, failure) => {
+                    ProbeEvent::Finished(key_id, ms, chars, bytes, failure) => {
+                        if let Some(failure) = &failure {
+                            self.keys.record_failure(key_id, &failure.diagnosis, storage::now_secs());
+                        } else { self.keys.record_success(key_id, storage::now_secs()); }
+                        let _ = self.persist_settings();
                         if let Some(id) = self.probe_journal_pending.take() {
                             if let Some(failure) = failure {
                                 self.journal.finish_failed(id, ms, failure.diagnosis, failure.trace.provider_message);
@@ -500,14 +512,14 @@ impl App {
                             self.save_journal();
                         }
                     }
-                    ProbeEvent::Result(id, result) => {
-                        return self.update(Message::CatalogProbeProgress(provider, nonce, id, result));
+                    ProbeEvent::Result(id, result, source) => {
+                        return self.update(Message::CatalogProbeProgress(provider, nonce, id, result, source));
                     }
                 }
             }
-            Message::CatalogProbeProgress(provider, nonce, id, result) if self.settings.provider == provider
+            Message::CatalogProbeProgress(provider, nonce, id, result, source) if self.settings.provider == provider
                 && self.settings.probe_busy && self.settings.probe_nonce == nonce => {
-                let (ok, output) = match result {
+                let (ok, mut output) = match result {
                     Ok((text, ms)) => {
                         let received: String = text.0.chars().filter(|c| !c.is_control() || *c == '\n').take(240).collect();
                         let expected = if self.settings.expected_word.is_empty() { "OK" } else { &self.settings.expected_word };
@@ -516,7 +528,9 @@ impl App {
                     }
                     Err(error) => (false, error),
                 };
-                if !ok {
+                if source == test_journal::Source::NotSent { output = format!("Not sent · {output}"); }
+                else if source == test_journal::Source::Unconfirmed { output = format!("Delivery unconfirmed · {output}"); }
+                if !ok && source != test_journal::Source::NotSent {
                     self.settings.bulk_selected.remove(&id);
                     let index = self.settings.index();
                     self.settings.catalog_selected[index].retain(|selected| selected != &id);
@@ -526,14 +540,6 @@ impl App {
                     }
                     self.probe_failure_seen(&id, &output);
                 }
-                // A row that never reached the provider (no usable key, an
-                // unapproved endpoint) is filed as "never sent". Only a real
-                // answer, success or `HTTP nnn`, is filed as the provider's.
-                let source = if ok || output.starts_with("HTTP") {
-                    test_journal::Source::Provider
-                } else {
-                    test_journal::Source::NotSent
-                };
                 self.settings.probe_results.push((id.clone(), ok, output.clone()));
                 test_journal::record(test_journal::Entry {
                     id, ok, output, source, at: storage::now_secs(),
@@ -1089,35 +1095,74 @@ impl App {
         let word = if self.settings.expected_word.is_empty() { "OK".to_owned() } else { self.settings.expected_word.clone() };
         let registry = self.endpoints.clone();
         let total = ids.len();
-        self.settings.status = format!("Testing {total} model(s). Each may send one request; results are saved as they arrive.");
+        let key_health = self.keys.clone();
+        self.settings.status = format!("Testing {total} model(s). Tests wait at least 12 seconds per key and 2 seconds overall, plus any cooldown. Other apps may share provider limits.");
         let task = Task::sip(sipper(async move |mut sender| {
-            for (offset, id) in ids.into_iter().enumerate() {
-                // Serialize all requests and leave time between them, even with one key.
-                // Multiple configured keys are selected round-robin by choose_key.
-                if offset > 0 { tokio::time::sleep(Duration::from_secs(2)).await; }
-                let result = match choose_key(provider, offset).await {
-                    Ok((key_id, key)) => {
+            let key_ids = if provider.needs_key() {
+                tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
+                    .unwrap_or(Err(VaultError::Unavailable)).map_err(|error| error.message().to_owned())
+            } else { Ok(vec![0]) };
+            if provider.needs_key() {
+                if let Ok(keys) = &key_ids { sender.send(ProbeEvent::Keys(keys.clone())).await; }
+            }
+            let key_ids = match key_ids {
+                Ok(keys) if !keys.is_empty() => keys,
+                other => {
+                    let message = match other { Ok(_) => "No keys are saved for this provider. No tests were sent.".to_owned(), Err(error) => error };
+                    for id in ids {
+                        sender.send(ProbeEvent::Result(id, Err(message.clone()), test_journal::Source::NotSent)).await;
+                    }
+                    return Ok::<(), String>(());
+                }
+            };
+            let mut scheduler = ProbeSchedule::new(&key_ids, &key_health, storage::now_secs());
+            let started = std::time::Instant::now();
+            for id in ids {
+                let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+                let (key_id, wait_ms) = scheduler.next(elapsed);
+                if wait_ms > 0 {
+                    sender.send(ProbeEvent::Waiting(wait_ms.saturating_add(999) / 1000)).await;
+                    tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+                }
+                let key = if provider.needs_key() {
+                    tokio::task::spawn_blocking(move || Vault::os().with_key(provider, key_id, |secret| Zeroizing::new(secret.to_owned())))
+                        .await.unwrap_or(Err(VaultError::Unavailable)).map_err(|error| error.message().to_owned())
+                } else { Ok(Zeroizing::new(String::new())) };
+                let (result, source) = match key {
+                    Ok(key) => {
                         let turns = vec![Turn { role: "user", content: format!("Reply with the word {word}.") }];
                         let request_bytes = provider_api::request_size(provider, &id, &turns, 256);
                         sender.send(ProbeEvent::Started(id.clone(), key_id, request_bytes)).await;
                         let start = std::time::Instant::now();
+                        scheduler.sent(key_id, started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
                         let response = provider_api::send_via(provider, id.clone(), key, turns, 256, &registry).await;
                         let ms = start.elapsed().as_millis();
                         match response {
                             Ok((reply, trace)) => {
-                                sender.send(ProbeEvent::Finished(ms, reply.content.chars().count(), trace.response_bytes, None)).await;
-                                Ok((SecretText::new(reply.content), ms))
+                                sender.send(ProbeEvent::Finished(key_id, ms, reply.content.chars().count(), trace.response_bytes, None)).await;
+                                (Ok((SecretText::new(reply.content), ms)), test_journal::Source::Provider)
                             }
                             Err(failure) => {
+                                let source = if failure.trace.status.is_some() { test_journal::Source::Provider }
+                                    else if failure.may_have_billed { test_journal::Source::Unconfirmed }
+                                    else { test_journal::Source::NotSent };
+                                if failure.diagnosis.retries_key() {
+                                    let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+                                    scheduler.defer(key_id, elapsed, failure.diagnosis.cooldown.unwrap_or(diagnostics::KEY_COOLDOWN_SECS));
+                                }
                                 let error = describe_failure(&failure);
-                                sender.send(ProbeEvent::Finished(ms, 0, failure.trace.response_bytes, Some(failure))).await;
-                                Err(error)
+                                sender.send(ProbeEvent::Finished(key_id, ms, 0, failure.trace.response_bytes, Some(failure))).await;
+                                (Err(error), source)
                             }
                         }
                     }
-                    Err(error) => Err(error),
+                    Err(error) => {
+                        let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+                        scheduler.defer(key_id, elapsed, 60);
+                        (Err(error), test_journal::Source::NotSent)
+                    }
                 };
-                sender.send(ProbeEvent::Result(id, result)).await;
+                sender.send(ProbeEvent::Result(id, result, source)).await;
             }
             Ok::<(), String>(())
         }), move |event| Message::ProbeEvent(provider, nonce, event),
@@ -1259,6 +1304,51 @@ pub(super) fn scope_label(scope: MemoryScope) -> &'static str {
     }
 }
 
+/// Conservative probe-only pacing. These are local safety defaults, not a
+/// provider guarantee: other processes and chat requests may share a quota.
+const PROBE_KEY_INTERVAL_MS: u64 = 12_000;
+const PROBE_GLOBAL_INTERVAL_MS: u64 = 2_000;
+
+struct ProbeSchedule {
+    slots: Vec<(u64, u64)>, // key id, earliest local monotonic time in ms
+    cursor: usize,
+    global_ready: u64,
+}
+
+impl ProbeSchedule {
+    fn new(ids: &[u64], health: &KeyHealthSet, now_secs: u64) -> Self {
+        let slots = ids.iter().map(|id| {
+            let rest = health.slot(*id).map_or(0, |slot| slot.cooldown_until.saturating_sub(now_secs));
+            (*id, rest.saturating_mul(1000))
+        }).collect();
+        Self { slots, cursor: 0, global_ready: 0 }
+    }
+
+    fn next(&mut self, now_ms: u64) -> (u64, u64) {
+        debug_assert!(!self.slots.is_empty());
+        let mut best = self.cursor;
+        for step in 1..self.slots.len() {
+            let index = (self.cursor + step) % self.slots.len();
+            if self.slots[index].1 < self.slots[best].1 { best = index; }
+        }
+        self.cursor = (best + 1) % self.slots.len();
+        (self.slots[best].0, self.slots[best].1.max(self.global_ready).saturating_sub(now_ms))
+    }
+
+    fn sent(&mut self, id: u64, now_ms: u64) {
+        if let Some((_, ready)) = self.slots.iter_mut().find(|(key, _)| *key == id) {
+            *ready = now_ms.saturating_add(PROBE_KEY_INTERVAL_MS);
+        }
+        self.global_ready = now_ms.saturating_add(PROBE_GLOBAL_INTERVAL_MS);
+    }
+
+    fn defer(&mut self, id: u64, now_ms: u64, cooldown_secs: u64) {
+        if let Some((_, ready)) = self.slots.iter_mut().find(|(key, _)| *key == id) {
+            *ready = (*ready).max(now_ms.saturating_add(cooldown_secs.saturating_mul(1000)));
+        }
+    }
+}
+
 /// Picks the next vault key via the rotation state. Returns (id, key text).
 pub(super) async fn choose_key(provider: Provider, offset: usize) -> Result<(u64, Zeroizing<String>), String> {
     if !provider.needs_key() { return Ok((0, Zeroizing::new(String::new()))); }
@@ -1281,3 +1371,34 @@ fn describe_failure(failure: &Failure) -> String {
     }
 }
 
+
+#[cfg(test)]
+mod probe_scheduler_tests {
+    use super::*;
+
+    #[test]
+    fn spreads_keys_and_respects_per_key_and_global_spacing() {
+        let health = KeyHealthSet::new();
+        let mut schedule = ProbeSchedule::new(&[1, 2], &health, 100);
+        assert_eq!(schedule.next(0), (1, 0));
+        schedule.sent(1, 0);
+        assert_eq!(schedule.next(0), (2, 2_000));
+        schedule.sent(2, 2_000);
+        assert_eq!(schedule.next(2_000), (1, 10_000));
+        schedule.defer(1, 2_000, 300);
+        assert_eq!(schedule.next(2_000), (2, 12_000));
+    }
+
+    #[test]
+    fn persisted_provider_cooldowns_are_obeyed_and_saturate_safely() {
+        let mut health = KeyHealthSet::new();
+        health.sync(&[1, 2]);
+        health.record_failure(1, &diagnostics::from_http(429, None), 100);
+        let mut schedule = ProbeSchedule::new(&[1, 2], &health, 101);
+        assert_eq!(schedule.next(0), (2, 0));
+        schedule.sent(2, 0);
+        assert_eq!(schedule.next(0), (2, 12_000));
+        schedule.defer(2, 0, u64::MAX);
+        assert_eq!(schedule.next(0), (1, 299_000));
+    }
+}

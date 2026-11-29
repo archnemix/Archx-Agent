@@ -32,6 +32,8 @@ use std::sync::{Mutex, OnceLock};
 pub enum Source {
     /// We sent a request and the provider answered (success or error).
     Provider,
+    /// A request may have left the app, but no provider response was confirmed.
+    Unconfirmed,
     /// We never sent a request: no usable key, an unapproved endpoint, or a
     /// shape this build refuses. The model's status is unknown, not bad.
     NotSent,
@@ -39,10 +41,10 @@ pub enum Source {
 
 impl Source {
     pub fn id(self) -> &'static str {
-        match self { Self::Provider => "provider", Self::NotSent => "never-sent" }
+        match self { Self::Provider => "provider", Self::Unconfirmed => "unconfirmed", Self::NotSent => "never-sent" }
     }
     pub fn label(self) -> &'static str {
-        match self { Self::Provider => "provider answered", Self::NotSent => "never sent" }
+        match self { Self::Provider => "provider answered", Self::Unconfirmed => "delivery unconfirmed", Self::NotSent => "never sent" }
     }
 }
 
@@ -71,6 +73,7 @@ pub struct Run {
 
 impl Run {
     pub fn answered(&self) -> usize { self.entries.iter().filter(|entry| entry.source == Source::Provider).count() }
+    pub fn unconfirmed(&self) -> usize { self.entries.iter().filter(|entry| entry.source == Source::Unconfirmed).count() }
     pub fn not_sent(&self) -> usize { self.entries.iter().filter(|entry| entry.source == Source::NotSent).count() }
     pub fn passed(&self) -> usize { self.entries.iter().filter(|entry| entry.ok).count() }
     /// Rows the run never reached: cancelled, or the app closed mid-run.
@@ -80,6 +83,7 @@ impl Run {
     pub fn summary(&self) -> String {
         let mut text = format!("{} asked for · {} answered · {} passed · {} never sent",
             self.requested, self.answered(), self.passed(), self.not_sent());
+        if self.unconfirmed() > 0 { text.push_str(&format!(" · {} delivery unconfirmed", self.unconfirmed())); }
         if self.unattempted() > 0 { text.push_str(&format!(" · {} not attempted", self.unattempted())); }
         text
     }
@@ -118,6 +122,7 @@ impl Run {
                 output: entry.get("output").and_then(Value::as_str).unwrap_or("").to_owned(),
                 source: match entry.get("source").and_then(Value::as_str) {
                     Some("provider") => Source::Provider,
+                    Some("unconfirmed") => Source::Unconfirmed,
                     _ => Source::NotSent,
                 },
                 at: entry.get("at").and_then(Value::as_u64).unwrap_or(0),
@@ -214,6 +219,14 @@ mod tests {
         assert_eq!(run.answered(), 0);
         assert!(run.summary().contains("1 never sent"));
         assert_eq!(Source::NotSent.label(), "never sent");
+    }
+
+    #[test]
+    fn unconfirmed_delivery_is_neither_an_answer_nor_never_sent() {
+        let run = Run { requested: 1, entries: vec![entry("x", false, Source::Unconfirmed)], ..Run::default() };
+        assert_eq!((run.answered(), run.not_sent(), run.unconfirmed()), (0, 0, 1));
+        assert!(run.summary().contains("delivery unconfirmed"));
+        assert_eq!(Run::from_json(&run.to_json()).unwrap(), run);
     }
 
     #[test]

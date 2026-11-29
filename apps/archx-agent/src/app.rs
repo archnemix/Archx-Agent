@@ -168,9 +168,11 @@ pub struct Finished {
 
 #[derive(Debug, Clone)]
 pub enum ProbeEvent {
+    Keys(Vec<u64>),
+    Waiting(u64),
     Started(String, u64, usize),
-    Finished(u128, usize, usize, Option<Failure>),
-    Result(String, Result<(SecretText, u128), String>),
+    Finished(u64, u128, usize, usize, Option<Failure>),
+    Result(String, Result<(SecretText, u128), String>, crate::test_journal::Source),
 }
 
 #[derive(Debug, Clone)]
@@ -294,7 +296,7 @@ pub enum Message {
     RequestCatalogProbe,
     CancelCatalogProbe,
     ConfirmCatalogProbe,
-    CatalogProbeProgress(Provider, u64, String, Result<(SecretText, u128), String>),
+    CatalogProbeProgress(Provider, u64, String, Result<(SecretText, u128), String>, crate::test_journal::Source),
     ProbeEvent(Provider, u64, ProbeEvent),
     CatalogProbeDone(Provider, u64, Result<(), String>),
     DismissProbeResults,

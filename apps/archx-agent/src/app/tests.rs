@@ -432,7 +432,7 @@ fn probe_events_persist_request_metadata_and_no_reply_body() {
     let nonce = app.settings.probe_nonce;
     let provider = app.settings.provider;
     let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 7, 123)));
-    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(20, 5, 50, None)));
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(7, 20, 5, 50, None)));
     assert_eq!(app.journal.entries().len(), 1);
     assert_eq!(app.journal.entries()[0].key_id, 7);
     assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Ok);
@@ -486,7 +486,7 @@ fn failing_model_probe_deselects_only_the_failed_model() {
     app.settings.bulk_selected.insert("vendor/two".into());
     app.settings.catalog_selected[index] = vec!["vendor/one".into(), "vendor/two".into()];
     let nonce = app.settings.probe_nonce;
-    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(), Err("HTTP 429 · rate limited".into())));
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(), Err("HTTP 429 · rate limited".into()), crate::test_journal::Source::Provider));
     assert!(!app.settings.bulk_selected.contains("vendor/one"));
     assert!(app.settings.bulk_selected.contains("vendor/two"));
     assert_eq!(app.settings.catalog_selected[index], vec!["vendor/two"]);
@@ -549,7 +549,7 @@ fn key_rate_limits_do_not_disable_the_tested_model() {
     let nonce = app.settings.probe_nonce;
     for _ in 0..4 {
         let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(),
-            Err("HTTP 429 · rate limited".into())));
+            Err("HTTP 429 · rate limited".into()), crate::test_journal::Source::Provider));
     }
     assert!(app.model_health.is_enabled("vendor/one"), "a key rate limit is not a model failure");
 }
@@ -711,4 +711,37 @@ fn late_failure_is_attributed_to_inactive_provider_and_survives_reload() {
     let mut restored = App::new(archx_shared::persist::PersistedSettings::load());
     let _ = restored.update(Message::SelectProvider(Provider::OpenRouter));
     assert!(restored.keys.slot(1).unwrap().cooling(storage::now_secs()));
+}
+
+#[test]
+fn a_probe_that_was_not_sent_preserves_the_model_selection() {
+    let _dir = ConfigDir::new("unsent-probe-selection");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let index = provider.index();
+    app.settings.probe_busy = true;
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.catalog_selected[index] = vec!["vendor/one".into()];
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(),
+        Err("No saved key; no test was sent.".into()), crate::test_journal::Source::NotSent));
+    assert!(app.settings.bulk_selected.contains("vendor/one"));
+    assert_eq!(app.settings.catalog_selected[index], vec!["vendor/one"]);
+    assert_eq!(app.settings.chosen[index], Some(0));
+}
+
+#[test]
+fn a_probe_records_cooldown_for_the_actual_key() {
+    let _dir = ConfigDir::new("probe-key-cooldown");
+    let mut app = configured();
+    app.settings.probe_busy = true;
+    app.keys.sync(&[1, 2]);
+    let provider = app.settings.provider;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+    let failure = Failure { diagnosis: archx_shared::diagnostics::from_http(429, Some("rate limit")),
+        trace: provider_api::Trace::default(), may_have_billed: true };
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
+    assert!(app.keys.slot(1).unwrap().cooling(storage::now_secs()));
+    assert!(!app.keys.slot(2).unwrap().cooling(storage::now_secs()));
 }
