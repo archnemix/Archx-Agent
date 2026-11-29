@@ -51,12 +51,14 @@ pub fn node_message(stage: Stage) -> Message {
 }
 
 /// One node: `NN Name` with a status dot, plus the block reason when blocked.
-fn node<'a>(
-    state: &'a PipelineState,
+// The node's content is fully owned (reasons are cloned, names are 'static),
+// so the element does not borrow the pipeline state.
+fn node(
+    state: &PipelineState,
     running: Option<Stage>,
     stage: Stage,
     index: u8,
-) -> Element<'a, Message> {
+) -> Element<'static, Message> {
     let status = node_status(state, stage, running);
     let blocked = status == NodeStatus::Blocked;
     let reason = state
