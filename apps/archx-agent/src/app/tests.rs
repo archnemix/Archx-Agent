@@ -745,3 +745,15 @@ fn a_probe_records_cooldown_for_the_actual_key() {
     assert!(app.keys.slot(1).unwrap().cooling(storage::now_secs()));
     assert!(!app.keys.slot(2).unwrap().cooling(storage::now_secs()));
 }
+
+#[test]
+fn starting_a_bulk_probe_does_not_clear_untested_selection() {
+    let _dir = ConfigDir::new("bulk-probe-pending-selection");
+    let mut app = configured();
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.bulk_selected.insert("vendor/two".into());
+    let _pending = app.update(Message::BulkRunSelected);
+    assert!(app.settings.probe_busy);
+    assert!(app.settings.bulk_selected.contains("vendor/one"));
+    assert!(app.settings.bulk_selected.contains("vendor/two"));
+}

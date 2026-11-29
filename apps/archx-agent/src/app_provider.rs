@@ -1091,7 +1091,8 @@ impl App {
         self.settings.probe_busy = true;
         self.settings.probe_nonce = self.settings.probe_nonce.wrapping_add(1);
         let nonce = self.settings.probe_nonce;
-        self.bulk_clear();
+        // Keep the bulk selection until each result is known. Failed tested
+        // models are removed individually; unattempted ones must remain selected.
         let word = if self.settings.expected_word.is_empty() { "OK".to_owned() } else { self.settings.expected_word.clone() };
         let registry = self.endpoints.clone();
         let total = ids.len();
