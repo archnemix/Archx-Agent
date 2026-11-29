@@ -211,7 +211,7 @@ async fn send_inner(profile: Profile, model: String, key: Zeroizing<String>, tur
                 if data.trim() == "[DONE]" { done = true; break; }
                 let frame: Value = serde_json::from_str(data.trim()).map_err(|_| failure(CallError::InvalidResponse, Trace::default()))?;
                 if let Some(error) = frame.get("error") {
-                    provider_message = archx_shared::debug_log::redact(&error.to_string()).chars().take(280).collect();
+                    provider_message = error.to_string().chars().take(280).collect();
                     break;
                 }
                 // A custom wrapper may simply omit the delta on keep-alive frames.
@@ -230,7 +230,7 @@ async fn send_inner(profile: Profile, model: String, key: Zeroizing<String>, tur
             if done || !provider_message.is_empty() { break; }
         }
     }
-    let trace = Trace { status: Some(status), duration_ms: started.elapsed().as_millis(), request_bytes, response_bytes: read, provider_message: provider_message.clone() };
+    let trace = Trace { status: Some(status), duration_ms: started.elapsed().as_millis(), request_bytes, response_bytes: read, provider_message: String::new() };
     if !(200..300).contains(&status) {
         let hint = (!provider_message.is_empty()).then_some(provider_message.as_str());
         return Err(Failure { diagnosis: diagnostics::from_http(status, hint).with_retry_after(retry_after), trace, may_have_billed: true });
@@ -245,7 +245,7 @@ async fn send_inner(profile: Profile, model: String, key: Zeroizing<String>, tur
     } else {
         let body: Value = serde_json::from_slice(&bytes).map_err(|_| Failure {
             diagnosis: diagnostics::invalid_response("the response was not JSON"),
-            trace: Trace { provider_message: archx_shared::debug_log::redact(&String::from_utf8_lossy(&bytes).chars().take(280).collect::<String>()), ..trace },
+            trace: trace.clone(),
             may_have_billed: true })?;
         parse_answer(&body, &profile.answer_pointer)
             .map(|reply| (reply, trace.clone()))
@@ -277,6 +277,31 @@ mod tests {
             vec![Turn { role: "user", content: "Reply with the word OK.".into() }], 64)).unwrap();
         assert!(!reply.0.content.trim().is_empty(), "real model returned no text");
     }
+    #[test]
+    fn custom_error_bodies_and_stream_frames_do_not_escape_into_trace() {
+        use std::io::{Read, Write};
+        for (stream, body) in [
+            (false, "bad json containing arbitrary-secret!"),
+            (true, "data: {\"error\":{\"message\":\"arbitrary-secret!\"}}\n\n"),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut request = [0; 4096];
+                let _ = socket.read(&mut request);
+                write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+            });
+            let profile = Profile { url: format!("http://{address}/chat"), stream, ..Profile::default() };
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            let failure = rt.block_on(send(profile, "model".into(), Zeroizing::new("arbitrary-secret!".into()),
+                vec![Turn { role: "user", content: "hello".into() }], 64)).unwrap_err();
+            server.join().unwrap();
+            assert!(failure.trace.provider_message.is_empty());
+            assert!(!format!("{failure:?}").contains("arbitrary-secret!"));
+        }
+    }
+
     #[test]
     fn parses_literal_curl_and_typed_templates() {
         let (url, headers, body) = parse_curl("curl -X POST https://example.com/chat -H 'Authorization: Bearer {{api_key}}' -d '{\"prompt\":\"{{prompt}}\",\"limit\":\"{{max_tokens}}\"}'").unwrap();
