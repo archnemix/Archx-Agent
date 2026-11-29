@@ -423,6 +423,12 @@ COMMAND: cargo test --workspace --locked
    [1m[94m|[0m        [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mmissing `bundle_sha256`[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[91merror[E0063][0m[1m: missing field `bundle_sha256` in initializer of `data::PreparedDataset`[0m
+  [1m[94m--> [0mapps/training/src/data/inspector.rs:87:8
+   [1m[94m|[0m
+[1m[94m87[0m [1m[94m|[0m     Ok(PreparedDataset {
+   [1m[94m|[0m        [1m[91m^^^^^^^^^^^^^^^[0m [1m[91mmissing `bundle_sha256`[0m
+
 [1m[33mwarning[0m[1m: unused variable: `cur_name`[0m
    [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:298:31
     [1m[94m|[0m
@@ -448,5 +454,6 @@ COMMAND: cargo test --workspace --locked
 [1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error; 3 warnings emitted
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
+[1m[33mwarning[0m: `archx-training` (lib test) generated 3 warnings (3 duplicates)
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 1 previous error; 3 warnings emitted
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
-[1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
