@@ -1147,8 +1147,9 @@ impl App {
                             }
                             Err(failure) => {
                                 let source = if failure.trace.status.is_some() { test_journal::Source::Provider }
-                                    else if failure.may_have_billed { test_journal::Source::Unconfirmed }
-                                    else { test_journal::Source::NotSent };
+                                    else if failure.diagnosis.stage == diagnostics::Stage::Request && !failure.may_have_billed {
+                                        test_journal::Source::NotSent
+                                    } else { test_journal::Source::Unconfirmed };
                                 if failure.diagnosis.retries_key() {
                                     let elapsed = started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
                                     scheduler.defer(key_id, elapsed, failure.diagnosis.cooldown.unwrap_or(diagnostics::KEY_COOLDOWN_SECS));
