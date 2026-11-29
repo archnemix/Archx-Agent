@@ -682,8 +682,10 @@ fn provider_switch_and_restart_keep_key_health_separate() {
     let now = storage::now_secs();
     let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
     app.keys.record_failure(1, &rate, now);
+    app.settings.models[Provider::Gemini.index()] = vec!["gemini-test".into()];
     let _ = app.update(Message::SelectProvider(Provider::Gemini));
     app.keys.sync(&[1]);
+    assert!(app.model_health.slot("gemini-test").is_some());
     assert!(!app.keys.slot(1).unwrap().cooling(now));
     let saved = app.settings_document();
     saved.save().unwrap();

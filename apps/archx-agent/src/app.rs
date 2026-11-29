@@ -514,6 +514,7 @@ impl App {
             left_for_launcher: false,
             snapshot_setup: false,
         };
+        app.model_health.sync(&app.settings.models[app.settings.provider.index()]);
         app.load_probe_results();
         app
     }

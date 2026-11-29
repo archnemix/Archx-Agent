@@ -41,6 +41,7 @@ impl App {
                 self.keys = self.provider_keys[provider.index()].clone();
                 self.model_health = self.provider_model_health[provider.index()].clone();
                 self.settings.provider = provider;
+                self.model_health.sync(&self.settings.models[provider.index()]);
                 self.settings.model_entry.clear();
                 self.settings.search.clear();
                 self.settings.probe_pending = false;
