@@ -6,7 +6,7 @@ use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{extract_json_record, url_encode};
 
-async pub(crate) fn fetch_hf(
+pub(crate) async fn fetch_hf(
     client: &reqwest::Client,
     cfg: &DatasetConfig,
     token: Option<&Zeroizing<String>>,

@@ -4,6 +4,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::DatasetConfig;
+
 pub mod builtin;
 pub mod combiner;
 pub mod connectors;

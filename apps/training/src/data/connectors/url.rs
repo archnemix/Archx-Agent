@@ -5,7 +5,7 @@ use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{parse_text_by_extension};
 
-async pub(crate) fn fetch_custom_url(
+pub(crate) async fn fetch_custom_url(
     client: &reqwest::Client,
     cfg: &DatasetConfig,
     token: Option<&Zeroizing<String>>,

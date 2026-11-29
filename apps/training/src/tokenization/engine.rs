@@ -6,7 +6,7 @@ use std::path::{Path};
 use std::sync::{Arc};
 use crate::config::{DigitPolicy, PreTokenizeMode, TokenizerConfig, TokenizerKind, UnicodeNorm};
 use crate::rng::{Rng};
-use crate::tokenization::{ASSISTANT_ID, BOS_ID, EOS_ID, PAD_ID, SPECIAL_TOKENS, TokenPreview, UNK_ID, USER_ID};
+use crate::tokenization::{ASSISTANT_ID, BOS_ID, EOS_ID, LabTokenizer, PAD_ID, SPECIAL_TOKENS, TokenPreview, UNK_ID, USER_ID};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct NativeRules {
@@ -77,7 +77,7 @@ struct SerializedNative {
 }
 
 #[derive(Clone)]
-enum RuntimeTokenizer {
+pub(crate) enum RuntimeTokenizer {
     Native(NativeRuntime),
     HfExternal(Arc<tokenizers::Tokenizer>),
 }

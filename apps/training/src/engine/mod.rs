@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 
-use crate::config::RunConfig;
+use crate::config::{RunConfig, WorkloadMode};
 use crate::data::PreparedDataset;
 use crate::telemetry::{NeuralSnapshot, StepPoint, TelemetryMode};
 use crate::tokenization::LabTokenizer;

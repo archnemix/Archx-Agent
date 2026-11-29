@@ -5,7 +5,7 @@ use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{parse_text_by_extension, url_encode};
 
-async pub(crate) fn fetch_kaggle(
+pub(crate) async fn fetch_kaggle(
     client: &reqwest::Client,
     cfg: &DatasetConfig,
     token: Option<&Zeroizing<String>>,

@@ -7,6 +7,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Instant};
 use bytemuck::{Pod, Zeroable};
+use rayon::prelude::*;
+use wgpu::util::DeviceExt;
 use crate::compute::{ComputeBenchmarkReport, HardwareProfile, adapter_priority, format_backend};
 
 const TILED_SGEMM_WGSL: &str = r#"

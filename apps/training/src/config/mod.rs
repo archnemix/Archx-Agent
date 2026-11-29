@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::rng::SeedHierarchy;
+
 pub mod architecture;
 pub mod dataset;
 pub mod hardware;
