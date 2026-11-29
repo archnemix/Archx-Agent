@@ -368,9 +368,9 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
                 text(format!(
                     "{} › {}  ·  {} params  ·  {}",
                     app.cfg.model_category.label(),
-                    app.cfg.model_subcategory.label(),
+                    app.cfg.model_subcategory.short_label(),
                     format_count(sz.total_params),
-                    hardware_summary_line(app)
+                    app.cfg.hardware_exec.workload_mode.label()
                 ))
                 .size(12.5)
                 .color(style::GREY),

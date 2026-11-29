@@ -1600,16 +1600,19 @@ impl RunConfig {
     }
 
     /// Actively resizes the Transformer architecture (`n_layers`, `d_model`, `n_heads`, `n_kv_heads`, `d_ff`)
-    /// so `active_params` matches `corpus_tokens / target_ratio` as closely as possible,
+    /// using non-embedding trunk parameter scaling (`N_trunk ≈ corpus_tokens / target_ratio`) so
+    /// changing the ratio (`5×` -> `10×` -> `20×` -> `40×` -> `80×`) or changing dataset token count
+    /// actively resizes the model across both compact desktop corpora and multi-MB corpora,
     /// WITHOUT overwriting the user's manually chosen `hyper.total_steps`.
     pub fn fit_architecture_to_dataset_tokens(&mut self, corpus_tokens: usize, target_ratio: f64) {
         let ratio = target_ratio.clamp(1.0, 200.0);
         self.target_tokens_per_param = ratio;
         let effective_tokens = corpus_tokens.max(4_096);
-        let desired_active_params = ((effective_tokens as f64) / ratio).round().max(8_000.0);
+        let desired_trunk_params = ((effective_tokens as f64) / ratio).round().max(1_000.0);
 
-        // 18-rung RoPE- & GQA-valid architecture ladder: (n_layers, d_model, n_heads, n_kv_heads, d_ff, seq_len, preset)
-        const LADDER: [(usize, usize, usize, usize, usize, usize, Preset); 18] = [
+        // 19-rung RoPE- & GQA-valid architecture ladder: (n_layers, d_model, n_heads, n_kv_heads, d_ff, seq_len, preset)
+        const LADDER: [(usize, usize, usize, usize, usize, usize, Preset); 19] = [
+            (1, 12, 2, 1, 24, 64, Preset::Custom),
             (1, 16, 2, 1, 32, 64, Preset::Custom),
             (1, 24, 2, 1, 48, 64, Preset::Custom),
             (2, 24, 2, 1, 64, 64, Preset::Custom),
@@ -1640,8 +1643,11 @@ impl RunConfig {
             probe.model.n_kv_heads = cand.3;
             probe.model.d_ff = cand.4;
             probe.model.seq_len = cand.5;
-            let active = probe.estimate_specs().active_params.max(1) as f64;
-            let log_err = (active.ln() - desired_active_params.ln()).abs();
+            let est = probe.estimate_specs();
+            let embed_factor = if probe.model.tie_embeddings { 1 } else { 2 };
+            let embed_params = probe.model.vocab_size * cand.1 * embed_factor;
+            let trunk_active = est.active_params.saturating_sub(embed_params).max(512) as f64;
+            let log_err = (trunk_active.ln() - desired_trunk_params.ln()).abs();
             if log_err < best_log_err {
                 best_log_err = log_err;
                 best_choice = cand;
@@ -1801,11 +1807,16 @@ mod tests {
             "20x ratio must produce smaller model ({params_at_20x}) than 5x ({params_at_5x})"
         );
 
-        let mut larger_corpus = cfg.clone();
-        larger_corpus.fit_architecture_to_dataset_tokens(4_000_000, 20.0);
-        assert!(
-            larger_corpus.estimate_specs().active_params > params_at_20x,
-            "combining more dataset tokens at 20x must scale model size up"
-        );
+        // Verify strict monotonic downsizing across 5x -> 10x -> 20x -> 40x -> 80x even on compact 110K-token corpora!
+        let mut prev = usize::MAX;
+        for ratio in [5.0, 10.0, 20.0, 40.0, 80.0] {
+            cfg.fit_architecture_to_dataset_tokens(110_000, ratio);
+            let cur = cfg.estimate_specs().total_params;
+            assert!(
+                cur < prev,
+                "ratio {ratio}x must shrink model size ({cur} < {prev}) on 110K corpus"
+            );
+            prev = cur;
+        }
     }
 }

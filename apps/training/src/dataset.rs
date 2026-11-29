@@ -766,10 +766,13 @@ fn builtin_tiny_dialogues() -> Vec<String> {
     }
     for (p_idx, name) in protagonists.iter().enumerate() {
         for (l_idx, place) in places.iter().enumerate() {
-            let (obj, lesson) = discoveries[(p_idx + l_idx) % discoveries.len()];
-            out.push(format!(
-                "<user> Tell me a short story about {name} at {place}. <assistant> Early one morning at {place}, {name} discovered {obj}. Studying how each piece fit together, {name} realized that {lesson}. Before dusk fell, {name} shared the discovery with the village so everyone could build upon it."
-            ));
+            for (d_idx, (obj, lesson)) in discoveries.iter().enumerate() {
+                if (p_idx + l_idx + d_idx) % 2 == 0 {
+                    out.push(format!(
+                        "<user> Tell me a short story about {name} at {place} (#{d_idx}). <assistant> Early one morning at {place}, {name} discovered {obj}. Studying how each piece fit together, {name} realized that {lesson}. Before dusk fell, {name} shared the discovery with the village so everyone could build upon it."
+                    ));
+                }
+            }
         }
     }
     out
