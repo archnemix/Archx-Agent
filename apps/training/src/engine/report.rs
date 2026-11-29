@@ -266,7 +266,9 @@ mod tests {
         assert_eq!(back.meta.run_name, report.meta.run_name);
         assert_eq!(back.steps.len(), 7);
         assert_eq!(back.meta.best_loss, Some(0.6));
-        assert_eq!(back.meta.final_loss, Some(0.8));
+        // f32: compare against the same computation, not a fresh literal.
+        let expected_final = 2.0 - 0.2 * 6.0;
+        assert_eq!(back.meta.final_loss, Some(expected_final));
     }
 
     #[test]
