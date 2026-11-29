@@ -146,7 +146,7 @@ fn doctor_for(reason: Reason) -> &'static str {
         Reason::ModelAccess => "This account cannot use this model (not enabled or not on your plan). It is not a network problem.",
         Reason::Overloaded => "The provider is temporarily overloaded. This is on their side; retrying later is reasonable.",
         Reason::ContextTooLong => "The conversation no longer fits this model's context window. Start a shorter chat.",
-        Reason::Other => "The provider refused the request. Read its message above; nothing was retried automatically.",
+        Reason::Other => "The provider refused the request. Check the HTTP status and provider account; the provider message is withheld for privacy.",
     }
 }
 

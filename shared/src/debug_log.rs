@@ -8,7 +8,7 @@
 //! page can read, filter, export and wipe.
 //!
 //! Only metadata is stored: provider, model, key slot number, timings, byte
-//! counts, HTTP status, a redacted provider message excerpt and the diagnosis.
+//! counts, HTTP status and a diagnosis. New transport traces omit raw provider error text.
 //! The prompt and answer bodies are never recorded.
 
 use serde_json::{json, Value};
@@ -56,7 +56,7 @@ pub struct Entry {
     pub response_bytes: usize,
     pub chars: usize,
     pub reasoning_chars: usize,
-    /// Redacted provider excerpt (never our headers or key).
+    /// Application-generated detail; older saved entries may contain provider excerpts.
     pub detail: String,
     pub diagnosis: Option<Diagnosis>,
 }

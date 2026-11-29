@@ -41,7 +41,7 @@ pub struct Trace {
     pub duration_ms: u128,
     pub request_bytes: usize,
     pub response_bytes: usize,
-    /// Redacted excerpt of the provider's own message.
+    /// Safe, application-generated detail; never raw provider text.
     pub provider_message: String,
 }
 
@@ -107,7 +107,8 @@ impl From<Failure> for CallError {
     }
 }
 
-/// Reads a bounded provider message excerpt from a JSON error body.
+/// Reads a bounded provider message for in-memory classification only.
+/// Never display, persist or export it: arbitrary provider text may echo secrets.
 fn provider_message(body: &Value) -> String {
     let candidates = [
         body.pointer("/error/message"), body.pointer("/error"), body.get("message"),
@@ -119,9 +120,8 @@ fn provider_message(body: &Value) -> String {
             Value::Object(_) | Value::Array(_) => candidate.to_string(),
             _ => continue,
         };
-        let text = crate::debug_log::redact(text.trim());
-        if !text.is_empty() {
-            return text.chars().take(MAX_PROVIDER_MESSAGE).collect::<String>();
+        if !text.trim().is_empty() {
+            return text.trim().chars().take(MAX_PROVIDER_MESSAGE).collect::<String>();
         }
     }
     String::new()
@@ -132,11 +132,11 @@ fn http_failure(status: u16, body: &[u8], retry_after: Option<u64>, trace: Trace
     let text = String::from_utf8_lossy(body);
     let parsed: Option<Value> = serde_json::from_str(&text).ok();
     let message = parsed.as_ref().map(provider_message).filter(|message| !message.is_empty())
-        .unwrap_or_else(|| crate::debug_log::redact(&text.chars().take(MAX_PROVIDER_MESSAGE).collect::<String>()));
+        .unwrap_or_else(|| text.chars().take(MAX_PROVIDER_MESSAGE).collect::<String>());
     let diagnosis = diagnostics::from_http(status, Some(&message)).with_retry_after(retry_after);
     Failure {
         diagnosis,
-        trace: Trace { status: Some(status), provider_message: message, ..trace },
+        trace: Trace { status: Some(status), provider_message: String::new(), ..trace },
         may_have_billed: true,
     }
 }
@@ -299,15 +299,14 @@ pub async fn send_via(provider: Provider, model: String, key: Zeroizing<String>,
         Ok(body) => body,
         Err(_) => return Err(Failure {
             diagnosis: diagnostics::invalid_response("the response was not JSON"),
-            trace: Trace { provider_message: crate::debug_log::redact(&String::from_utf8_lossy(&bytes).chars().take(MAX_PROVIDER_MESSAGE).collect::<String>()), ..trace },
+            trace,
             may_have_billed: true,
         }),
     };
     let reply = extract_reply(provider, &body).map_err(|error| {
-        let message = provider_message(&body);
         Failure {
-            diagnosis: to_diagnosis(error, (!message.is_empty()).then_some(message.as_str())),
-            trace: Trace { provider_message: message, ..trace.clone() },
+            diagnosis: to_diagnosis(error, None),
+            trace: trace.clone(),
             may_have_billed: error != CallError::InvalidInput,
         }
     })?;
@@ -342,10 +341,10 @@ fn stream_delta(provider: Provider, body: &Value, reply: &mut Reply) {
     }
 }
 
-/// Returns the provider's own error text from an SSE `error` frame, if present.
-fn stream_error_message(frame: &Value) -> Option<String> {
-    let text = crate::debug_log::redact(&frame.get("error")?.to_string());
-    (!text.is_empty()).then(|| text.chars().take(MAX_PROVIDER_MESSAGE).collect())
+/// Extract an error for ephemeral classification; never put it in a trace.
+fn stream_error_message(frame: &Value) -> String {
+    frame.get("error").map(Value::to_string).unwrap_or_default()
+        .chars().take(MAX_PROVIDER_MESSAGE).collect()
 }
 
 pub async fn send_stream_via(provider: Provider, model: String, key: Zeroizing<String>, turns: Vec<Turn>, progress: &mut Sender<Reply>, max_output_tokens: u32,
@@ -405,7 +404,7 @@ pub async fn send_stream_via(provider: Provider, model: String, key: Zeroizing<S
             if data == "[DONE]" { done = true; break; }
             let frame: Value = serde_json::from_str(data).map_err(|_| Failure::from(CallError::InvalidResponse))?;
             if frame.get("error").is_some() || matches!(frame["type"].as_str(), Some("response.failed" | "response.incomplete")) {
-                provider_error = stream_error_message(&frame);
+                provider_error = Some(stream_error_message(&frame));
                 break;
             }
             if provider == Provider::Anthropic && frame["type"] == "message_stop" { done = true; }
@@ -422,7 +421,7 @@ pub async fn send_stream_via(provider: Provider, model: String, key: Zeroizing<S
         }
         if done || provider_error.is_some() { break; }
     }
-    let trace = Trace { status: Some(status), duration_ms: started.elapsed().as_millis(), request_bytes, response_bytes: read, provider_message: provider_error.clone().unwrap_or_default() };
+    let trace = Trace { status: Some(status), duration_ms: started.elapsed().as_millis(), request_bytes, response_bytes: read, provider_message: String::new() };
     if let Some(message) = provider_error {
         let diagnosis = diagnostics::from_http(500, Some(&message));
         return Err(Failure { diagnosis, trace, may_have_billed: true });
@@ -556,7 +555,7 @@ mod tests {
         assert_eq!(failure.diagnosis.http_status, Some(429));
         assert_eq!(failure.diagnosis.owner, crate::diagnostics::Owner::Key);
         assert_eq!(failure.diagnosis.retry_after, Some(120));
-        assert!(failure.trace.provider_message.contains("exceeded your current quota"));
+        assert!(failure.trace.provider_message.is_empty());
         assert!(failure.may_have_billed);
 
         // A retired model must bench the model, never the key.
@@ -564,13 +563,16 @@ mod tests {
         assert_eq!(retired.diagnosis.owner, crate::diagnostics::Owner::Model);
         assert_eq!(retired.diagnosis.cooldown, None);
 
-        // An HTML error page is reduced to a redacted excerpt.
+        // Raw provider error pages are never included in the trace.
         let html = http_failure(502, b"<html><body>Bad gateway</body></html>", None, Trace::default());
-        assert!(html.trace.provider_message.contains("Bad gateway"));
+        assert!(html.trace.provider_message.is_empty());
         // A key echoed in an error body never reaches storage or the UI.
         let leaking = http_failure(401, br#"{"error":{"message":"Incorrect API key provided: sk-proj-abcdefghijklmnopqrstuvwx"}}"#, None, Trace::default());
         assert!(!leaking.trace.provider_message.contains("sk-proj-abcdefghijklmnopqrstuvwx"));
-        assert!(leaking.trace.provider_message.contains("[redacted]"));
+        assert!(leaking.trace.provider_message.is_empty());
+        let arbitrary = http_failure(400, br#"{"error":{"message":"credential: short!"}}"#, None, Trace::default());
+        assert!(!format!("{arbitrary:?}").contains("short!"));
+        assert_eq!(stream_error_message(&json!({"type":"response.failed"})), "");
     }
 
     #[test]
