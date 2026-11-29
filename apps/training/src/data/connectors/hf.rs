@@ -2,7 +2,6 @@
 
 use serde_json::{Value};
 use zeroize::{Zeroizing};
-use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{extract_json_record, url_encode};
 

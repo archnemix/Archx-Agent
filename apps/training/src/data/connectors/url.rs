@@ -1,7 +1,6 @@
 //! Purpose: Direct HTTPS/localhost URL dataset connector.
 
 use zeroize::{Zeroizing};
-use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{parse_text_by_extension};
 

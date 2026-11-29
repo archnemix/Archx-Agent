@@ -3,6 +3,7 @@
 pub mod hf;
 pub mod kaggle;
 pub mod local;
+pub use self::local::load_local_or_builtin;
 pub mod url;
 
 pub use self::hf::*;
@@ -13,7 +14,6 @@ pub use self::url::*;
 use std::collections::{HashMap};
 use std::time::{Duration};
 use zeroize::{Zeroizing};
-use reqwest::{Client};
 use crate::config::{DatasetConfig, DatasetEntry, DatasetSource};
 use crate::data::{PreparedDataset, finalize_dataset, load_entry_raw_docs, load_local_or_builtin};
 

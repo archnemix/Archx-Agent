@@ -1,7 +1,6 @@
 //! Purpose: Kaggle dataset connector (file download with optional OS-vault user:key or bearer token).
 
 use zeroize::{Zeroizing};
-use reqwest::{Client};
 use crate::config::{DatasetConfig};
 use crate::data::{parse_text_by_extension, url_encode};
 

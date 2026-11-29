@@ -149,7 +149,7 @@ impl FeedForward {
 }
 
 #[derive(Clone)]
-pub(crate) struct BlockFfn {
+pub(crate) enum BlockFfn {
     Dense(FeedForward),
     MoE(SparseMoE),
 }

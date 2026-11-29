@@ -15,11 +15,8 @@ use archx_shared::persist::{DisplaySettings, PersistedSettings};
 use archx_shared::storage;
 
 use crate::config::{
-    ActivationKind, Backbone, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
-    EmbedScaleMode, InitDist, LrSchedule, Mechanism, Modality, ModelCategory, ModelSubcategory,
-    NormKind, NormPlacement, OptimizerKind, PosEncoding, PreTokenizeMode, PrecisionMode, Preset,
-    ResidualScaleMode, RopeScalingMode, Routing, RunConfig, TokenizerKind, UiComplexity,
-    UnicodeNorm, WorkloadMode,
+    ComputeTarget, DatasetEntry, DatasetSource, ModelSubcategory, Preset, ResidualScaleMode,
+    RunConfig, TokenizerKind, UiComplexity, UnicodeNorm, WorkloadMode,
 };
 use crate::dataset::{
     PreparedDataset, fetch_entry_remote_docs, load_combined_dataset, load_local_or_builtin,
@@ -29,7 +26,7 @@ use crate::hardware::{
     apply_workload_mode, run_live_compute_benchmark,
 };
 use crate::repro::{GenesisStateReport, build_and_inspect_genesis, export_provenance_and_genesis};
-use crate::rng::{PrngAlgorithm, roll_os_entropy_seed};
+use crate::rng::roll_os_entropy_seed;
 use crate::telemetry::{NeuralSnapshot, StepPoint, TelemetryMode};
 use crate::tokenizer::{LabTokenizer, TokenPreview, TokenizerArenaRow, run_tokenizer_arena};
 use crate::trainer::{
@@ -2921,6 +2918,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::Routing;
 
     #[test]
     fn persisted_documents_pass_credential_guard_and_never_touch_agent_files() {
