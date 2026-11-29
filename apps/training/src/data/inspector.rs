@@ -98,6 +98,7 @@ pub(crate) fn finalize_weighted_groups(
         val_bytes,
         active_sources: 1,
         entry_stats: Vec::new(),
+        bundle_sha256: String::new(), // stamped by App::with_bundle_hash at install
     })
 }
 

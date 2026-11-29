@@ -295,7 +295,7 @@ fn sources_view(app: &App) -> Element<'_, Message> {
     let lab = crate::labs::Lab::for_id(app.lab);
     let focused_id = ds_cfg.focused_entry_id;
 
-    let (cur_bytes, cur_docs, cur_name) = match &app.dataset {
+    let (cur_bytes, cur_docs, _cur_name) = match &app.dataset {
         Some(ds) => {
             if let Some(st) = ds
                 .entry_stat(focused_id)
@@ -309,7 +309,7 @@ fn sources_view(app: &App) -> Element<'_, Message> {
         }
         None => (0, 0, "Selected Dataset".to_owned()),
     };
-    let (final_bytes, final_docs, active_count) = match &app.dataset {
+    let (final_bytes, _final_docs, _active_count) = match &app.dataset {
         Some(ds) => (
             ds.total_bytes,
             ds.train_docs.len() + ds.val_docs.len(),
