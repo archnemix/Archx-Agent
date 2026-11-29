@@ -1,2 +1,33 @@
-# Purpose: Keeps local Rust build outputs out of version control; CI deliverables are kept separately.
+# Rust and other local build outputs
 /target/
+**/target/
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.obj
+*.o
+*.a
+*.lib
+
+# Only the explicitly published Windows deliverable belongs in Git.
+!/deliverables/Unreleased/windows/archx-ai-lab.exe
+
+# Local dependencies, caches, editor state, and private configuration
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.log
+# Validation logs are intentional repository records.
+!/apps/archx-agent/docs/Test_Results/Unreleased/non_visual/*.log

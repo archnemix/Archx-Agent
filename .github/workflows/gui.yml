@@ -186,16 +186,16 @@ jobs:
           test -s apps/archx-agent/docs/Test_Results/Unreleased/visual/windows-lab-settings.png
           ARCHX_SNAPSHOT_PAGE=agent ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_CHAT=cut-off ARCHX_SNAPSHOT=apps/archx-agent/docs/Test_Results/Unreleased/visual/windows-chat-cut-off.png ./target/release/archx-ai-lab.exe >> apps/archx-agent/docs/Test_Results/Unreleased/non_visual/windows.log 2>&1
           test -s apps/archx-agent/docs/Test_Results/Unreleased/visual/windows-chat-cut-off.png
-          cp target/release/archx-ai-lab.exe deliverables/Unreleased/windows/archx-ai-lab.exe
-      - name: Record results and Windows build in repository
+          # The dedicated Windows build workflow publishes the executable.
+      - name: Record Windows validation in repository
         if: always()
         continue-on-error: true # Concurrent evidence commits can conflict; never block OS build validation.
         shell: bash
         run: |
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
-          git add -A apps/archx-agent/docs/Test_Results/Unreleased/non_visual/ apps/archx-agent/docs/Test_Results/Unreleased/visual/ deliverables/Unreleased/windows/
-          git diff --cached --quiet || (git commit -m 'Record Windows GUI validation and build' && git pull --rebase origin arena/53d9bc26-archx-agent && git push origin HEAD:arena/53d9bc26-archx-agent)
+          git add -A apps/archx-agent/docs/Test_Results/Unreleased/non_visual/ apps/archx-agent/docs/Test_Results/Unreleased/visual/
+          git diff --cached --quiet || (git commit -m 'Record Windows GUI validation' && git pull --rebase origin arena/53d9bc26-archx-agent && git push origin HEAD:arena/53d9bc26-archx-agent)
 
   macos:
     needs: windows

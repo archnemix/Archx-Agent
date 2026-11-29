@@ -138,6 +138,7 @@ fn models_dev_provider(provider: Provider) -> &'static str {
     }
 }
 
+#[derive(Clone)]
 pub struct Registry {
     /// provider id -> (model id -> meta)
     by_provider: HashMap<String, HashMap<String, Meta>>,

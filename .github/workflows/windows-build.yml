@@ -1,0 +1,75 @@
+# Builds one unsigned Windows executable and publishes it at the stable path.
+name: Windows executable
+
+on:
+  push:
+    branches: [arena/53d9bc26-archx-agent]
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'apps/**'
+      - 'build.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/windows-build.yml'
+      - 'internels/ci-trigger.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer requested build supersedes older builds from this workflow.
+concurrency:
+  group: windows-executable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Windows executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p archx-ai-lab
+          test -s target/release/archx-ai-lab.exe
+          python -c 'import pathlib,struct; data=pathlib.Path("target/release/archx-ai-lab.exe").read_bytes(); pe=struct.unpack_from("<I",data,0x3c)[0]; assert struct.unpack_from("<H",data,pe+92)[0]==2, "Expected Windows GUI subsystem"'
+          mkdir -p deliverables/Unreleased/windows
+          cp -f target/release/archx-ai-lab.exe deliverables/Unreleased/windows/archx-ai-lab.exe
+          sha256sum deliverables/Unreleased/windows/archx-ai-lab.exe
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: archx-ai-lab-windows-${{ github.sha }}
+          path: deliverables/Unreleased/windows/archx-ai-lab.exe
+          if-no-files-found: error
+      - name: Commit executable to branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'archx-ci[bot]'
+          git config user.email 'archx-ci[bot]@users.noreply.github.com'
+          git add -f deliverables/Unreleased/windows/archx-ai-lab.exe
+          if git diff --cached --quiet; then
+            echo 'The newly built executable matches the existing file.'
+            exit 0
+          fi
+          git commit -m 'Publish rebuilt Windows executable'
+          # Evidence commits may advance the branch during the build. Rebase over
+          # them, but never publish a build if its source files have changed.
+          for attempt in 1 2 3; do
+            git fetch origin "${GITHUB_REF_NAME}"
+            if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- src shared apps Cargo.toml Cargo.lock build.rs ':(exclude)apps/**/docs/**'; then
+              echo 'Source changed during this run; refusing to publish an outdated executable.' >&2
+              exit 1
+            fi
+            git rebase FETCH_HEAD
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+          done
+          echo 'Could not publish after concurrent branch updates; download the uploaded artifact instead.' >&2
+          exit 1
