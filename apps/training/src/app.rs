@@ -2660,7 +2660,7 @@ impl App {
                                     .map(|f| f.to_string_lossy().into_owned())
                                     .unwrap_or_else(|| "report.md".to_owned())
                             );
-                            self.log_event("report", md.display().to_string_lossy().into_owned());
+                            self.log_event("report", md.display().to_string());
                             self.banner = Some((true, msg));
                         }
                         Err(e) => {

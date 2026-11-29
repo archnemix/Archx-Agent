@@ -71,7 +71,7 @@ pub fn build_report(
             cfg.model.n_heads,
             cfg.model.n_kv_heads,
             cfg.model.seq_len,
-            cfg.model.activation,
+            format!("{:?}", cfg.model.activation),
             cfg.model.pos_encoding,
         ),
         routing: format!("{:?}", cfg.model.routing),
