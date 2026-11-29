@@ -12,6 +12,7 @@ use crate::compute::ReferenceHardwarePreset;
 use crate::data::PreparedDataset;
 use crate::engine::{GenerationEvent, TrainEvent};
 use crate::engine::rng::PrngAlgorithm;
+use crate::pipeline::stages::DataStep;
 use crate::telemetry::TelemetryMode;
 
 #[derive(Debug, Clone)]
@@ -20,6 +21,8 @@ pub enum Message {
     OpenSurface(Surface),
     OpenDocsTopic(DocsTopic),
     SelectStage(PipelineStage),
+    /// Data Studio: switch the active step (Sources / Mix / Tokenize / Ready).
+    SelectDataStep(DataStep),
     SelectUiComplexity(UiComplexity),
     TogglePicker(Option<OpenPicker>),
     ToggleAdvancedOptions,

@@ -740,6 +740,32 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
         Surface::Docs => crate::ui::screen_docs::view(app),
     };
 
+    // The Training Studio surfaces carry the pipeline ribbon above the content.
+    let content: Element<'_, Message> = if app.surface == Surface::Pipeline {
+        let (pipeline, running) = app.derive_pipeline_state();
+        let run_label = app
+            .runs
+            .iter()
+            .find(|r| r.id == app.active_run_id)
+            .map(|r| r.slug.clone())
+            .unwrap_or_default();
+        let step_cursor = app.history.last().map(|p| p.step);
+        let ribbon = crate::ui::pipeline_canvas::ribbon(&pipeline, running, &run_label, step_cursor);
+        column![
+            container(ribbon)
+                .width(Fill)
+                .padding([0, 0])
+                .border_bottom(1)
+                .border_color(style::LINE),
+            content,
+        ]
+        .width(Fill)
+        .height(Fill)
+        .into()
+    } else {
+        content
+    };
+
     row![
         left_rail(app),
         container(space().width(1))

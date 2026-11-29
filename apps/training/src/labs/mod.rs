@@ -174,7 +174,11 @@ impl Lab {
 
     /// All six labs, in gallery order.
     pub fn all() -> [Lab; 6] {
-        LabId::ALL.map(Self::for_id)
+        let mut out = [Self::for_id(LabId::ALL[0]); 6];
+        for (i, id) in LabId::ALL.iter().enumerate() {
+            out[i] = Self::for_id(*id);
+        }
+        out
     }
 }
 

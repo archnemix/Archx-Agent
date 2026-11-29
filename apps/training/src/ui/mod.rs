@@ -2,6 +2,7 @@
 
 pub mod charts;
 pub mod chrome;
+pub mod pipeline_canvas;
 pub mod screen_docs;
 pub mod screen_monitor;
 pub mod screen_playground;

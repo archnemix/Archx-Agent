@@ -53,44 +53,14 @@ impl Tab {
 pub fn view(app: &App) -> Element<'_, Message> {
     let tab = Tab::from_app(app);
 
-    let tabs = segmented_bar(vec![
-        (
-            "Data",
-            tab == Tab::Data,
-            Message::SelectStage(PipelineStage::Data),
-        ),
-        (
-            "Vocab",
-            tab == Tab::Vocab,
-            Message::SelectStage(PipelineStage::Tokenizer),
-        ),
-        (
-            "Model",
-            tab == Tab::Model,
-            Message::SelectStage(PipelineStage::Architecture),
-        ),
-        (
-            "Hardware",
-            tab == Tab::Hardware,
-            Message::SelectStage(PipelineStage::Hardware),
-        ),
-        (
-            "Seeds",
-            tab == Tab::Seeds,
-            Message::SelectStage(PipelineStage::Repro),
-        ),
-        (
-            "Vault",
-            tab == Tab::Vault,
-            Message::OpenSurface(Surface::Settings),
-        ),
-    ]);
-
+    // The pipeline ribbon (rendered above this screen by `root_view`) is the
+    // primary navigation; inside a stage we only switch sub-views.
     let section: Element<'_, Message> = match tab {
-        Tab::Data => data_tab(app),
-        Tab::Vocab => vocab_tab(app),
+        Tab::Data => data_studio_view(app),
         Tab::Model => model_tab(app),
-        Tab::Hardware => hardware_tab(app),
+        Tab::Hardware => column![hardware_tab(app), space().height(16), seeds_tab(app)].spacing(16),
+        // Legacy destinations (older messages & doc links still target them).
+        Tab::Vocab => vocab_tab(app),
         Tab::Seeds => seeds_tab(app),
         Tab::Vault => vault_tab(app),
     };
@@ -100,19 +70,50 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .max_width(600)
         .padding([8, 24]);
 
+    scrollable(container(form).width(Fill).center_x(Fill))
+        .width(Fill)
+        .height(Fill)
+        .style(style::quiet_scroll)
+        .into()
+}
+
+/// Area ① — the Data Studio: a four-step progression (Sources ▸ Mix ▸
+/// Tokenize ▸ Ready) above the active step's screen.
+fn data_studio_view(app: &App) -> Element<'_, Message> {
+    let st = app.derive_data_studio();
+    let steps: Vec<(&'static str, bool, Message)> = crate::pipeline::stages::DataStep::ORDER
+        .iter()
+        .map(|s| (s.name(), st.focus == *s, Message::SelectDataStep(*s)))
+        .collect();
+    let bar = segmented_bar(steps);
+    let screen: Element<'_, Message> = match st.focus {
+        crate::pipeline::stages::DataStep::Sources => data_tab(app),
+        crate::pipeline::stages::DataStep::Tokenize => vocab_tab(app),
+        crate::pipeline::stages::DataStep::Mix | crate::pipeline::stages::DataStep::Ready => {
+            placeholder_step(st.focus)
+        }
+    };
     column![
-        container(tabs)
+        container(bar)
             .width(Fill)
             .center_x(Fill)
             .padding([16, 20]),
-        scrollable(container(form).width(Fill).center_x(Fill))
-            .width(Fill)
-            .height(Fill)
-            .style(style::quiet_scroll),
+        screen,
     ]
-    .width(Fill)
-    .height(Fill)
-    .into()
+    .spacing(0)
+}
+
+/// Transition card for Data Studio steps whose screens land in the next
+/// increment (Mix & Curate, Data ready).
+fn placeholder_step(step: crate::pipeline::stages::DataStep) -> Element<'_, Message> {
+    grouped_card(vec![
+        group_title(step.name()),
+        text(
+            "This step lands in the next increment — weighted mix, dedup, splits, the combined sample preview, and the packed-bundle validation card.",
+        )
+        .size(13)
+        .color(style::GREY),
+    ])
 }
 
 fn input_row<'a>(

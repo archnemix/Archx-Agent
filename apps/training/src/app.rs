@@ -312,6 +312,8 @@ pub struct App {
     pub kaggle_secret_draft: RedactedInput,
     pub journal: Vec<JournalEntry>,
     pub snapshot_mode: bool,
+    /// Current Data Studio step (Sources/Mix/Tokenize/Ready) for the active lab context.
+    pub data_step: crate::pipeline::stages::DataStep,
 }
 
 impl App {
@@ -513,10 +515,54 @@ impl App {
             kaggle_secret_draft: RedactedInput::default(),
             journal,
             snapshot_mode,
+            data_step: crate::pipeline::stages::DataStep::default(),
         };
         app.sync_text_inputs();
         app.refresh_checkpoint_flags();
         app
+    }
+
+    /// Evidence-based pipeline state for the ribbon: which stages have
+    /// validated outputs, plus the stage currently running.
+    pub fn derive_pipeline_state(&self) -> (crate::pipeline::PipelineState, Option<crate::pipeline::Stage>) {
+        use crate::pipeline::{PipelineState, Stage};
+        let data_done = self
+            .dataset
+            .as_ref()
+            .map(|d| !d.train_docs.is_empty())
+            .unwrap_or(false);
+        let train_done = !self.history.is_empty() && !self.training_busy;
+        let running = if self.training_busy { Some(Stage::Train) } else { None };
+        let st = PipelineState {
+            focus: self.stage_to_ribbon(),
+            done: [data_done, data_done, data_done, train_done, train_done, false],
+            block_reasons: [None, None, None, None, None, None],
+        };
+        (st, running)
+    }
+
+    /// Evidence-based Data Studio state (R1: derived, not stored).
+    pub fn derive_data_studio(&self) -> crate::pipeline::stages::DataStudioState {
+        use crate::pipeline::stages::DataStudioState;
+        let sources_ok = self.cfg.dataset.entries.iter().any(|e| e.enabled);
+        let data_done = self.dataset.is_some();
+        let tokenize_done = self.tokenizer.is_some();
+        DataStudioState {
+            focus: self.data_step,
+            done: [sources_ok, data_done, tokenize_done, data_done && tokenize_done],
+            block_reasons: [None, None, None, None],
+        }
+    }
+
+    /// Map the legacy 6-tab PipelineStage onto the ribbon's Stage.
+    pub fn stage_to_ribbon(&self) -> crate::pipeline::Stage {
+        use crate::pipeline::Stage;
+        match self.stage {
+            PipelineStage::Data | PipelineStage::Tokenizer => Stage::Data,
+            PipelineStage::Architecture => Stage::Architecture,
+            PipelineStage::Hardware | PipelineStage::Repro => Stage::Compute,
+            PipelineStage::Train => Stage::Train,
+        }
     }
 
     /// Host surface switch specified by `Adding_An_App.md` §7b.
@@ -1011,6 +1057,9 @@ impl App {
             Message::SelectStage(st) => {
                 self.surface = Surface::Pipeline;
                 self.stage = st;
+            }
+            Message::SelectDataStep(step) => {
+                self.data_step = step;
             }
             Message::SelectUiComplexity(tier) => {
                 self.ui_complexity = tier;
