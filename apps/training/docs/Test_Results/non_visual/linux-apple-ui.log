@@ -41,41 +41,16 @@ COMMAND: cargo test --workspace --locked
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[92m   Compiling[0m archx-agent v0.1.0 (/home/runner/work/Archx-Agent/Archx-Agent/apps/archx-agent)
-[1m[91merror[0m[1m: expected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`, found keyword `pub`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/hf.rs:9:7
-  [1m[94m|[0m
-[1m[94m9[0m [1m[94m|[0m async pub(crate) fn fetch_hf(
-  [1m[94m|[0m       [1m[91m^^^[0m [1m[91mexpected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`[0m
-  [1m[94m|[0m
-[1m[96mhelp[0m: visibility `pub(crate)` must come before `async`
-  [1m[94m|[0m
-[1m[94m9[0m [91m- async pub(crate)[0m fn fetch_hf(
-[1m[94m9[0m [92m+ pub(crate) async[0m fn fetch_hf(
-  [1m[94m|[0m
-
-[1m[91merror[0m[1m: expected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`, found keyword `pub`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/kaggle.rs:8:7
-  [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m async pub(crate) fn fetch_kaggle(
-  [1m[94m|[0m       [1m[91m^^^[0m [1m[91mexpected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`[0m
-  [1m[94m|[0m
-[1m[96mhelp[0m: visibility `pub(crate)` must come before `async`
-  [1m[94m|[0m
-[1m[94m8[0m [91m- async pub(crate)[0m fn fetch_kaggle(
-[1m[94m8[0m [92m+ pub(crate) async[0m fn fetch_kaggle(
-  [1m[94m|[0m
-
-[1m[91merror[0m[1m: expected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`, found keyword `pub`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/url.rs:8:7
-  [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m async pub(crate) fn fetch_custom_url(
-  [1m[94m|[0m       [1m[91m^^^[0m [1m[91mexpected one of `extern`, `fn`, `gen`, `safe`, or `unsafe`[0m
-  [1m[94m|[0m
-[1m[96mhelp[0m: visibility `pub(crate)` must come before `async`
-  [1m[94m|[0m
-[1m[94m8[0m [91m- async pub(crate)[0m fn fetch_custom_url(
-[1m[94m8[0m [92m+ pub(crate) async[0m fn fetch_custom_url(
-  [1m[94m|[0m
+[1m[91merror[0m[1m: missing `enum` for enum definition[0m
+   [1m[94m--> [0mapps/training/src/models/block.rs:152:13
+    [1m[94m|[0m
+[1m[94m152[0m [1m[94m|[0m pub(crate)  BlockFfn {
+    [1m[94m|[0m             [1m[91m^^^^^^^^[0m
+    [1m[94m|[0m
+[1m[96mhelp[0m: add `enum` here to parse `BlockFfn` as an enum
+    [1m[94m|[0m
+[1m[94m152[0m [1m[94m| [0mpub(crate)  [92menum [0mBlockFfn {
+    [1m[94m|[0m             [92m++++[0m
 
 [1m[33mwarning[0m[1m: trait `credentials::CredentialStore` is more private than the item `credentials::Vault<S>`[0m
    [1m[94m--> [0mshared/src/credentials.rs:134:1
@@ -128,6 +103,20 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
+[1m[91merror[E0432][0m[1m: unresolved import `crate::models::SeededBuilder`[0m
+ [1m[94m--> [0mapps/training/src/models/attention.rs:6:34
+  [1m[94m|[0m
+[1m[94m6[0m [1m[94m|[0m use crate::models::{RotaryCache, SeededBuilder};
+  [1m[94m|[0m                                  [1m[91m^^^^^^^^^^^^^[0m [1m[91mno `SeededBuilder` in `models`[0m
+
+[1m[91merror[E0432][0m[1m: unresolved imports `crate::models::FeedForward`, `crate::models::SeededBuilder`[0m
+ [1m[94m--> [0mapps/training/src/models/moe.rs:7:21
+  [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m use crate::models::{FeedForward, SeededBuilder};
+  [1m[94m|[0m                     [1m[91m^^^^^^^^^^^[0m  [1m[91m^^^^^^^^^^^^^[0m [1m[91mno `SeededBuilder` in `models`[0m
+  [1m[94m|[0m                     [1m[91m|[0m
+  [1m[94m|[0m                     [1m[91mno `FeedForward` in `models`[0m
+
 [1m[91merror[E0432][0m[1m: unresolved import `crate::dataset::load_local_or_builtin`[0m
   [1m[94m--> [0mapps/training/src/app.rs:25:70
    [1m[94m|[0m
@@ -152,61 +141,61 @@ COMMAND: cargo test --workspace --locked
 [1m[94m310[0m [1m[94m|[0m fn detect_known_hardware_note(hw: &HardwareProfile) -> Option<String> {
     [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92mnot accessible[0m
 
-[1m[91merror[E0425][0m[1m: cannot find type `SeedHierarchy` in this scope[0m
-  [1m[94m--> [0mapps/training/src/config/mod.rs:48:16
+[1m[91merror[E0425][0m[1m: cannot find type `TransformerBlock` in this scope[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:41:17
    [1m[94m|[0m
-[1m[94m48[0m [1m[94m|[0m     pub seeds: SeedHierarchy,
-   [1m[94m|[0m                [1m[91m^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+[1m[94m41[0m [1m[94m|[0m     layers: Vec<TransformerBlock>,
+   [1m[94m|[0m                 [1m[91m^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
    [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct through its public re-export
+[1m[96mhelp[0m: you might be missing a type parameter
    [1m[94m|[0m
-[1m[94m 3[0m [92m+ use crate::engine::SeedHierarchy;[0m
+[1m[94m33[0m [1m[94m| [0mpub struct TransformerModel[92m<TransformerBlock>[0m {
+   [1m[94m|[0m                            [92m++++++++++++++++++[0m
+
+[1m[91merror[E0425][0m[1m: cannot find type `LayerNorm` in this scope[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:42:17
+   [1m[94m|[0m
+[1m[94m42[0m [1m[94m|[0m     final_norm: LayerNorm,
+   [1m[94m|[0m                 [1m[91m^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: there is an enum variant `crate::config::NormKind::LayerNorm`; try using the variant's enum
+   [1m[94m|[0m
+[1m[94m42[0m [91m- [0m    final_norm: [91mLayerNorm[0m,
+[1m[94m42[0m [92m+ [0m    final_norm: [92mcrate::config::NormKind[0m,
    [1m[94m|[0m
 
-[1m[91merror[E0433][0m[1m: cannot find type `SeedHierarchy` in this scope[0m
-  [1m[94m--> [0mapps/training/src/config/mod.rs:71:20
+[1m[91merror[E0425][0m[1m: cannot find type `Linear` in this scope[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:43:21
    [1m[94m|[0m
-[1m[94m71[0m [1m[94m|[0m             seeds: SeedHierarchy::default(),
-   [1m[94m|[0m                    [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `SeedHierarchy`[0m
+[1m[94m43[0m [1m[94m|[0m     lm_head: Option<Linear>,
+   [1m[94m|[0m                     [1m[91m^^^^^^[0m [1m[91mnot found in this scope[0m
    [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct through its public re-export
+[1m[96mhelp[0m: there is an enum variant `crate::config::LrSchedule::Linear`; try using the variant's enum
    [1m[94m|[0m
-[1m[94m 3[0m [92m+ use crate::engine::SeedHierarchy;[0m
+[1m[94m43[0m [91m- [0m    lm_head: Option<[91mLinear[0m>,
+[1m[94m43[0m [92m+ [0m    lm_head: Option<[92mcrate::config::LrSchedule[0m>,
    [1m[94m|[0m
+[1m[96mhelp[0m: you might be missing a type parameter
+   [1m[94m|[0m
+[1m[94m33[0m [1m[94m| [0mpub struct TransformerModel[92m<Linear>[0m {
+   [1m[94m|[0m                            [92m++++++++[0m
 
-[1m[91merror[E0425][0m[1m: cannot find type `LabTokenizer` in this scope[0m
-  [1m[94m--> [0mapps/training/src/tokenization/engine.rs:94:26
-   [1m[94m|[0m
-[1m[94m94[0m [1m[94m|[0m impl std::fmt::Debug for LabTokenizer {
-   [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct
-   [1m[94m|[0m
-[1m[94m 3[0m [92m+ use crate::tokenization::LabTokenizer;[0m
-   [1m[94m|[0m
-
-[1m[91merror[E0425][0m[1m: cannot find type `LabTokenizer` in this scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/engine.rs:141:6
+[1m[91merror[E0422][0m[1m: cannot find struct, variant or union type `TransformerBlock` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:142:25
     [1m[94m|[0m
-[1m[94m141[0m [1m[94m|[0m impl LabTokenizer {
-    [1m[94m|[0m      [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
+[1m[94m142[0m [1m[94m|[0m             layers.push(TransformerBlock {
+    [1m[94m|[0m                         [1m[91m^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
     [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct
+[1m[92mnote[0m: similarly named struct `TransformerModel` defined here
+   [1m[94m--> [0mapps/training/src/models/mod.rs:33:1
     [1m[94m|[0m
-[1m[94m  3[0m [92m+ use crate::tokenization::LabTokenizer;[0m
+[1m[94m 33[0m [1m[94m|[0m pub struct TransformerModel {
+    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: a struct with a similar name exists
     [1m[94m|[0m
-
-[1m[91merror[E0425][0m[1m: cannot find type `RuntimeTokenizer` in this scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/mod.rs:100:12
+[1m[94m142[0m [91m- [0m            layers.push([91mTransformerBlock[0m {
+[1m[94m142[0m [92m+ [0m            layers.push([92mTransformerModel[0m {
     [1m[94m|[0m
-[1m[94m100[0m [1m[94m|[0m     inner: RuntimeTokenizer,
-    [1m[94m|[0m            [1m[91m^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-    [1m[94m|[0m
-[1m[92mnote[0m: enum `crate::tokenization::engine::RuntimeTokenizer` exists but is inaccessible
-   [1m[94m--> [0mapps/training/src/tokenization/engine.rs:80:1
-    [1m[94m|[0m
-[1m[94m 80[0m [1m[94m|[0m enum RuntimeTokenizer {
-    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^[0m [1m[92mnot accessible[0m
 
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashMap`[0m
  [1m[94m--> [0mapps/training/src/data/mod.rs:3:5
@@ -216,23 +205,68 @@ COMMAND: cargo test --workspace --locked
   [1m[94m|[0m
   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[33mwarning[0m[1m: unused import: `self::hf::*`[0m
+[1m[33mwarning[0m[1m: unused import: `crate::config::DatasetConfig`[0m
+ [1m[94m--> [0mapps/training/src/data/mod.rs:7:5
+  [1m[94m|[0m
+[1m[94m7[0m [1m[94m|[0m use crate::config::DatasetConfig;
+  [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: unused import: `Client`[0m
+ [1m[94m--> [0mapps/training/src/data/connectors/hf.rs:5:15
+  [1m[94m|[0m
+[1m[94m5[0m [1m[94m|[0m use reqwest::{Client};
+  [1m[94m|[0m               [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: unused import: `Client`[0m
+ [1m[94m--> [0mapps/training/src/data/connectors/kaggle.rs:4:15
+  [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m use reqwest::{Client};
+  [1m[94m|[0m               [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: unused import: `Client`[0m
+ [1m[94m--> [0mapps/training/src/data/connectors/url.rs:4:15
+  [1m[94m|[0m
+[1m[94m4[0m [1m[94m|[0m use reqwest::{Client};
+  [1m[94m|[0m               [1m[33m^^^^^^[0m
+
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:8:9
   [1m[94m|[0m
 [1m[94m8[0m [1m[94m|[0m pub use self::hf::*;
   [1m[94m|[0m         [1m[33m^^^^^^^^^^^[0m
+  [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:8:9
+  [1m[94m|[0m
+[1m[94m8[0m [1m[94m|[0m pub use self::hf::*;
+  [1m[94m|[0m         [1m[92m^^^^^^^^^^^[0m
+  [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
-[1m[33mwarning[0m[1m: unused import: `self::kaggle::*`[0m
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
   [1m[94m|[0m
 [1m[94m9[0m [1m[94m|[0m pub use self::kaggle::*;
   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^[0m
+  [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+ [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:9:9
+  [1m[94m|[0m
+[1m[94m9[0m [1m[94m|[0m pub use self::kaggle::*;
+  [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^[0m
+  [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
-[1m[33mwarning[0m[1m: unused import: `self::url::*`[0m
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
   [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:11:9
    [1m[94m|[0m
 [1m[94m11[0m [1m[94m|[0m pub use self::url::*;
    [1m[94m|[0m         [1m[33m^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:11:9
+   [1m[94m|[0m
+[1m[94m11[0m [1m[94m|[0m pub use self::url::*;
+   [1m[94m|[0m         [1m[92m^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
 [1m[33mwarning[0m[1m: unused import: `Client`[0m
   [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:16:15
@@ -241,16 +275,73 @@ COMMAND: cargo test --workspace --locked
    [1m[94m|[0m               [1m[33m^^^^^^[0m
 
 [1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
-  [1m[94m--> [0mapps/training/src/data/mod.rs:12:9
+  [1m[94m--> [0mapps/training/src/data/mod.rs:14:9
    [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m pub use self::builtin::*;
+[1m[94m14[0m [1m[94m|[0m pub use self::builtin::*;
    [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^^[0m
    [1m[94m|[0m
 [1m[92mnote[0m: the most public imported item is `pub(crate)`
-  [1m[94m--> [0mapps/training/src/data/mod.rs:12:9
+  [1m[94m--> [0mapps/training/src/data/mod.rs:14:9
    [1m[94m|[0m
-[1m[94m12[0m [1m[94m|[0m pub use self::builtin::*;
+[1m[94m14[0m [1m[94m|[0m pub use self::builtin::*;
    [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
+
+[1m[33mwarning[0m[1m: unused import: `RopeScalingMode`[0m
+ [1m[94m--> [0mapps/training/src/models/mod.rs:8:84
+  [1m[94m|[0m
+[1m[94m8[0m [1m[94m|[0m use crate::config::{EmbedScaleMode, NormPlacement, PosEncoding, ResidualScaleMode, RopeScalingMode, Routing, TransformerConfig};
+  [1m[94m|[0m                                                                                    [1m[33m^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: unused import: `crate::tokenization::PAD_ID`[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:10:5
+   [1m[94m|[0m
+[1m[94m10[0m [1m[94m|[0m use crate::tokenization::PAD_ID;
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:18:9
+   [1m[94m|[0m
+[1m[94m18[0m [1m[94m|[0m pub use self::attention::*;
+   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+  [1m[94m--> [0mapps/training/src/models/mod.rs:18:9
+   [1m[94m|[0m
+[1m[94m18[0m [1m[94m|[0m pub use self::attention::*;
+   [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
+
+[1m[33mwarning[0m[1m: unused import: `self::block::*`[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:19:9
+   [1m[94m|[0m
+[1m[94m19[0m [1m[94m|[0m pub use self::block::*;
+   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:21:9
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m pub use self::moe::*;
+   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+  [1m[94m--> [0mapps/training/src/models/mod.rs:21:9
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m pub use self::moe::*;
+   [1m[94m|[0m         [1m[92m^^^^^^^^^^^^[0m
+   [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
+
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:22:9
+   [1m[94m|[0m
+[1m[94m22[0m [1m[94m|[0m pub use self::rope::*;
+   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+  [1m[94m--> [0mapps/training/src/models/mod.rs:22:9
+   [1m[94m|[0m
+[1m[94m22[0m [1m[94m|[0m pub use self::rope::*;
+   [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^[0m
    [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
 [1m[33mwarning[0m[1m: unused imports: `DigitPolicy` and `TokenizerConfig`[0m
@@ -259,58 +350,18 @@ COMMAND: cargo test --workspace --locked
 [1m[94m3[0m [1m[94m|[0m use crate::config::{DigitPolicy, TokenizerConfig, TokenizerKind};
   [1m[94m|[0m                     [1m[33m^^^^^^^^^^^[0m  [1m[33m^^^^^^^^^^^^^^^[0m
 
-[1m[33mwarning[0m[1m: unused import: `self::engine::*`[0m
+[1m[33mwarning[0m[1m: glob import doesn't reexport anything with visibility `pub` because no imported item is public enough[0m
  [1m[94m--> [0mapps/training/src/tokenization/mod.rs:9:9
   [1m[94m|[0m
 [1m[94m9[0m [1m[94m|[0m pub use self::engine::*;
   [1m[94m|[0m         [1m[33m^^^^^^^^^^^^^^^[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_hf` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:42:42
-   [1m[94m|[0m
-[1m[94m42[0m [1m[94m|[0m         DatasetSource::HuggingFaceHub => fetch_hf(&client, &cfg, bearer_token.as_ref(), limit).await?,
-   [1m[94m|[0m                                          [1m[91m^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_kaggle` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:43:41
-   [1m[94m|[0m
-[1m[94m43[0m [1m[94m|[0m         DatasetSource::KaggleDataset => fetch_kaggle(&client, &cfg, bearer_token.as_ref()).await?,
-   [1m[94m|[0m                                         [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_custom_url` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:44:37
-   [1m[94m|[0m
-[1m[94m44[0m [1m[94m|[0m         DatasetSource::CustomUrl => fetch_custom_url(&client, &cfg, bearer_token.as_ref()).await?,
-   [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_hf` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:67:42
-   [1m[94m|[0m
-[1m[94m67[0m [1m[94m|[0m         DatasetSource::HuggingFaceHub => fetch_hf(&client, &cfg, bearer_token.as_ref(), limit).await?,
-   [1m[94m|[0m                                          [1m[91m^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_kaggle` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:68:41
-   [1m[94m|[0m
-[1m[94m68[0m [1m[94m|[0m         DatasetSource::KaggleDataset => fetch_kaggle(&client, &cfg, bearer_token.as_ref()).await?,
-   [1m[94m|[0m                                         [1m[91m^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0425][0m[1m: cannot find function `fetch_custom_url` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:69:37
-   [1m[94m|[0m
-[1m[94m69[0m [1m[94m|[0m         DatasetSource::CustomUrl => fetch_custom_url(&client, &cfg, bearer_token.as_ref()).await?,
-   [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/app.rs:599:42
-    [1m[94m|[0m
-[1m[94m599[0m [1m[94m|[0m             .and_then(|ds| LabTokenizer::train_or_load(&active.config.tokenizer, &ds.train_docs).ok());
-    [1m[94m|[0m                                          [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
+  [1m[94m|[0m
+[1m[92mnote[0m: the most public imported item is `pub(crate)`
+ [1m[94m--> [0mapps/training/src/tokenization/mod.rs:9:9
+  [1m[94m|[0m
+[1m[94m9[0m [1m[94m|[0m pub use self::engine::*;
+  [1m[94m|[0m         [1m[92m^^^^^^^^^^^^^^^[0m
+  [1m[94m= [0m[1mhelp[0m: reduce the glob import's visibility or increase visibility of imported items
 
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
@@ -636,574 +687,542 @@ COMMAND: cargo test --workspace --locked
 [1m[94m932[0m [1m[94m| [0m                [92mlet _ = [0mself.persist_settings();
     [1m[94m|[0m                 [92m+++++++[0m
 
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/app.rs:997:39
-    [1m[94m|[0m
-[1m[94m997[0m [1m[94m|[0m         if let Ok(tk) = LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs) {
-    [1m[94m|[0m                                       [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1042:41
-     [1m[94m|[0m
-[1m[94m1042[0m [1m[94m|[0m             None => match LabTokenizer::train_or_load(&self.cfg.tokenizer, &dataset.train_docs) {
-     [1m[94m|[0m                                         [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1618:43
-     [1m[94m|[0m
-[1m[94m1618[0m [1m[94m|[0m [1m[94m...[0m                   LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs)
-     [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1752:37
-     [1m[94m|[0m
-[1m[94m1752[0m [1m[94m|[0m                 match LabTokenizer::train_or_load(&self.cfg.tokenizer, docs) {
-     [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `preview_text` found for reference `&LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1819:49
-     [1m[94m|[0m
-[1m[94m1819[0m [1m[94m|[0m                     self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
-     [1m[94m|[0m                                                 [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `par_chunks_mut` found for mutable reference `&mut [f32]` in the current scope[0m
-  [1m[94m--> [0mapps/training/src/compute/benchmark.rs:89:17
-   [1m[94m|[0m
-[1m[94m89[0m [1m[94m|[0m             out.par_chunks_mut(n)
-   [1m[94m|[0m                 [1m[91m^^^^^^^^^^^^^^[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
-[1m[96mhelp[0m: trait `ParallelSliceMut` which provides `par_chunks_mut` is implemented but not in scope; perhaps you want to import it
-   [1m[94m|[0m
-[1m[94m 3[0m [92m+ use rayon::prelude::ParallelSliceMut;[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: there is a method `par_rchunks_mut` with a similar name
-   [1m[94m|[0m
-[1m[94m89[0m [1m[94m| [0m            out.par_[92mr[0mchunks_mut(n)
-   [1m[94m|[0m                     [92m+[0m
-
-[1m[91merror[E0599][0m[1m: no method named `create_buffer_init` found for struct `wgpu::Device` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/compute/benchmark.rs:334:31
-    [1m[94m|[0m
-[1m[94m334[0m [1m[94m|[0m         let dims_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m                               [1m[91m^^^^^^^^^^^^^^^^^^[0m
-    [1m[94m|[0m
-   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-27.0.1/src/util/device.rs:20:8
-    [1m[94m|[0m
-[1m[94m 20[0m [1m[94m|[0m     fn create_buffer_init(&self, desc: &BufferInitDescriptor<'_>) -> crate::Buffer;
-    [1m[94m|[0m        [1m[94m------------------[0m [1m[94mthe method is available for `wgpu::Device` here[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
-[1m[96mhelp[0m: trait `DeviceExt` which provides `create_buffer_init` is implemented but not in scope; perhaps you want to import it
-    [1m[94m|[0m
-[1m[94m  3[0m [92m+ use wgpu::util::DeviceExt;[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: there is a method `create_buffer` with a similar name
-    [1m[94m|[0m
-[1m[94m334[0m [91m- [0m        let dims_buf = device.[91mcreate_buffer_init[0m(&wgpu::util::BufferInitDescriptor {
-[1m[94m334[0m [92m+ [0m        let dims_buf = device.[92mcreate_buffer[0m(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m
-
-[1m[91merror[E0599][0m[1m: no method named `create_buffer_init` found for struct `wgpu::Device` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/compute/benchmark.rs:339:28
-    [1m[94m|[0m
-[1m[94m339[0m [1m[94m|[0m         let a_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m                            [1m[91m^^^^^^^^^^^^^^^^^^[0m
-    [1m[94m|[0m
-   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-27.0.1/src/util/device.rs:20:8
-    [1m[94m|[0m
-[1m[94m 20[0m [1m[94m|[0m     fn create_buffer_init(&self, desc: &BufferInitDescriptor<'_>) -> crate::Buffer;
-    [1m[94m|[0m        [1m[94m------------------[0m [1m[94mthe method is available for `wgpu::Device` here[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
-[1m[96mhelp[0m: trait `DeviceExt` which provides `create_buffer_init` is implemented but not in scope; perhaps you want to import it
-    [1m[94m|[0m
-[1m[94m  3[0m [92m+ use wgpu::util::DeviceExt;[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: there is a method `create_buffer` with a similar name
-    [1m[94m|[0m
-[1m[94m339[0m [91m- [0m        let a_buf = device.[91mcreate_buffer_init[0m(&wgpu::util::BufferInitDescriptor {
-[1m[94m339[0m [92m+ [0m        let a_buf = device.[92mcreate_buffer[0m(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m
-
-[1m[91merror[E0599][0m[1m: no method named `create_buffer_init` found for struct `wgpu::Device` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/compute/benchmark.rs:344:28
-    [1m[94m|[0m
-[1m[94m344[0m [1m[94m|[0m         let b_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m                            [1m[91m^^^^^^^^^^^^^^^^^^[0m
-    [1m[94m|[0m
-   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wgpu-27.0.1/src/util/device.rs:20:8
-    [1m[94m|[0m
-[1m[94m 20[0m [1m[94m|[0m     fn create_buffer_init(&self, desc: &BufferInitDescriptor<'_>) -> crate::Buffer;
-    [1m[94m|[0m        [1m[94m------------------[0m [1m[94mthe method is available for `wgpu::Device` here[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
-[1m[96mhelp[0m: trait `DeviceExt` which provides `create_buffer_init` is implemented but not in scope; perhaps you want to import it
-    [1m[94m|[0m
-[1m[94m  3[0m [92m+ use wgpu::util::DeviceExt;[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: there is a method `create_buffer` with a similar name
-    [1m[94m|[0m
-[1m[94m344[0m [91m- [0m        let b_buf = device.[91mcreate_buffer_init[0m(&wgpu::util::BufferInitDescriptor {
-[1m[94m344[0m [92m+ [0m        let b_buf = device.[92mcreate_buffer[0m(&wgpu::util::BufferInitDescriptor {
-    [1m[94m|[0m
-
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for reference `&LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/engine/repro.rs:264:20
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:76:14
     [1m[94m|[0m
-[1m[94m264[0m [1m[94m|[0m         let _ = tk.save_to_path(&out_dir.join("tokenizer.json"));
-    [1m[94m|[0m                    [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&LabTokenizer`[0m
+[1m[94m 74[0m [1m[94m|[0m         let mut q = self
+[1m[94m 75[0m [1m[94m|[0m             .wq
+[1m[94m 76[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no method named `summary` found for reference `&LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/engine/repro.rs:285:24
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:82:14
     [1m[94m|[0m
-[1m[94m285[0m [1m[94m|[0m             .map(|t| t.summary().to_owned())
-    [1m[94m|[0m                        [1m[91m^^^^^^^[0m [1m[91mmethod not found in `&LabTokenizer`[0m
+[1m[94m 80[0m [1m[94m|[0m         let mut k = self
+[1m[94m 81[0m [1m[94m|[0m             .wk
+[1m[94m 82[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:88:14
+    [1m[94m|[0m
+[1m[94m 86[0m [1m[94m|[0m         let v = self
+[1m[94m 87[0m [1m[94m|[0m             .wv
+[1m[94m 88[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
 
 [1m[91merror[0m[1m: cannot determine resolution for the import[0m
-    [1m[94m--> [0mapps/training/src/trainer.rs:1001:9
-     [1m[94m|[0m
-[1m[94m1001[0m [1m[94m|[0m     use crate::dataset::load_local_or_builtin;
-     [1m[94m|[0m         [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `LabTokenizer` in the current scope[0m
-  [1m[94m--> [0mapps/training/src/tokenization/arena.rs:52:39
-   [1m[94m|[0m
-[1m[94m52[0m [1m[94m|[0m         if let Ok(tk) = LabTokenizer::train_or_load(&cfg, docs) {
-   [1m[94m|[0m                                       [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-   [1m[94m|[0m
-  [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-   [1m[94m|[0m
-[1m[94m99[0m [1m[94m|[0m pub struct LabTokenizer {
-   [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0433][0m[1m: cannot find type `DatasetConfig` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/mod.rs:86:19
-   [1m[94m|[0m
-[1m[94m86[0m [1m[94m|[0m         let cfg = DatasetConfig::default();
-   [1m[94m|[0m                   [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `DatasetConfig`[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct through its public re-export
-   [1m[94m|[0m
-[1m[94m82[0m [92m+ [0m    [92muse crate::config::DatasetConfig;[0m
-   [1m[94m|[0m
-
-[1m[91merror[E0433][0m[1m: cannot find type `DatasetConfig` in this scope[0m
-  [1m[94m--> [0mapps/training/src/data/mod.rs:97:23
-   [1m[94m|[0m
-[1m[94m97[0m [1m[94m|[0m         let mut cfg = DatasetConfig::default();
-   [1m[94m|[0m                       [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `DatasetConfig`[0m
-   [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct through its public re-export
-   [1m[94m|[0m
-[1m[94m82[0m [92m+ [0m    [92muse crate::config::DatasetConfig;[0m
-   [1m[94m|[0m
-
-[1m[91merror[E0433][0m[1m: cannot find type `DatasetConfig` in this scope[0m
-   [1m[94m--> [0mapps/training/src/data/mod.rs:111:23
+   [1m[94m--> [0mapps/training/src/engine/mod.rs:128:9
     [1m[94m|[0m
-[1m[94m111[0m [1m[94m|[0m         let mut cfg = DatasetConfig::default();
-    [1m[94m|[0m                       [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `DatasetConfig`[0m
+[1m[94m128[0m [1m[94m|[0m     use crate::dataset::load_local_or_builtin;
+    [1m[94m|[0m         [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:94:20
     [1m[94m|[0m
-[1m[96mhelp[0m: consider importing this struct through its public re-export
+[1m[94m 94[0m [1m[94m|[0m             q = qn.forward(&q)?;
+    [1m[94m|[0m                    [1m[91m^^^^^^^[0m
     [1m[94m|[0m
-[1m[94m 82[0m [92m+ [0m    [92muse crate::config::DatasetConfig;[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
     [1m[94m|[0m
 
-[1m[33mwarning[0m[1m: unused import: `self::hf::*`[0m
- [1m[94m--> [0mapps/training/src/data/connectors/mod.rs:8:9
+[1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:95:20
+    [1m[94m|[0m
+[1m[94m 95[0m [1m[94m|[0m             k = kn.forward(&k)?;
+    [1m[94m|[0m                    [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0624][0m[1m: method `apply` is private[0m
+  [1m[94m--> [0mapps/training/src/models/attention.rs:99:22
+   [1m[94m|[0m
+[1m[94m99[0m [1m[94m|[0m             q = rope.apply(&q, seq)?;
+   [1m[94m|[0m                      [1m[91m^^^^^[0m [1m[91mprivate method[0m
+   [1m[94m|[0m
+  [1m[94m::: [0mapps/training/src/models/rope.rs:64:5
+   [1m[94m|[0m
+[1m[94m64[0m [1m[94m|[0m     fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
+   [1m[94m|[0m     [1m[94m-------------------------------------------------------------------[0m [1m[94mprivate method defined here[0m
+
+[1m[91merror[E0624][0m[1m: method `apply` is private[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:100:22
+    [1m[94m|[0m
+[1m[94m100[0m [1m[94m|[0m             k = rope.apply(&k, seq)?;
+    [1m[94m|[0m                      [1m[91m^^^^^[0m [1m[91mprivate method[0m
+    [1m[94m|[0m
+   [1m[94m::: [0mapps/training/src/models/rope.rs:64:5
+    [1m[94m|[0m
+[1m[94m 64[0m [1m[94m|[0m     fn apply(&self, x: &Tensor, seq_len: usize) -> CandleResult<Tensor> {
+    [1m[94m|[0m     [1m[94m-------------------------------------------------------------------[0m [1m[94mprivate method defined here[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:119:17
+    [1m[94m|[0m
+[1m[94m119[0m [1m[94m|[0m         self.wo.forward(&ctx)
+    [1m[94m|[0m                 [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:132:14
+    [1m[94m|[0m
+[1m[94m130[0m [1m[94m|[0m         let mut q = self
+[1m[94m131[0m [1m[94m|[0m             .wq
+[1m[94m132[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:138:14
+    [1m[94m|[0m
+[1m[94m136[0m [1m[94m|[0m         let mut k_new = self
+[1m[94m137[0m [1m[94m|[0m             .wk
+[1m[94m138[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:144:14
+    [1m[94m|[0m
+[1m[94m142[0m [1m[94m|[0m         let v_new = self
+[1m[94m143[0m [1m[94m|[0m             .wv
+[1m[94m144[0m [1m[94m|[0m             .forward(x)?
+    [1m[94m|[0m              [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:150:20
+    [1m[94m|[0m
+[1m[94m150[0m [1m[94m|[0m             q = qn.forward(&q)?;
+    [1m[94m|[0m                    [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for reference `&LayerNorm` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:151:24
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m             k_new = kn.forward(&k_new)?;
+    [1m[94m|[0m                        [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0624][0m[1m: method `apply_at` is private[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:155:22
+    [1m[94m|[0m
+[1m[94m155[0m [1m[94m|[0m             q = rope.apply_at(&q, pos_offset, seq)?;
+    [1m[94m|[0m                      [1m[91m^^^^^^^^[0m [1m[91mprivate method[0m
+    [1m[94m|[0m
+   [1m[94m::: [0mapps/training/src/models/rope.rs:52:5
+    [1m[94m|[0m
+[1m[94m 52[0m [1m[94m|[0m     fn apply_at(&self, x: &Tensor, pos_offset: usize, seq_len: usize) -> CandleResult<Tensor> {
+    [1m[94m|[0m     [1m[94m-----------------------------------------------------------------------------------------[0m [1m[94mprivate method defined here[0m
+
+[1m[91merror[E0624][0m[1m: method `apply_at` is private[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:156:26
+    [1m[94m|[0m
+[1m[94m156[0m [1m[94m|[0m             k_new = rope.apply_at(&k_new, pos_offset, seq)?;
+    [1m[94m|[0m                          [1m[91m^^^^^^^^[0m [1m[91mprivate method[0m
+    [1m[94m|[0m
+   [1m[94m::: [0mapps/training/src/models/rope.rs:52:5
+    [1m[94m|[0m
+[1m[94m 52[0m [1m[94m|[0m     fn apply_at(&self, x: &Tensor, pos_offset: usize, seq_len: usize) -> CandleResult<Tensor> {
+    [1m[94m|[0m     [1m[94m-----------------------------------------------------------------------------------------[0m [1m[94mprivate method defined here[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/attention.rs:188:17
+    [1m[94m|[0m
+[1m[94m188[0m [1m[94m|[0m         self.wo.forward(&ctx)
+    [1m[94m|[0m                 [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `candle_nn::Linear` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/moe.rs:73:45
+    [1m[94m|[0m
+[1m[94m 73[0m [1m[94m|[0m         let mut router_logits = self.router.forward(&x_flat)?;
+    [1m[94m|[0m                                             [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `candle_nn::Linear` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
+
+[1m[91merror[E0277][0m[1m: the `?` operator can only be applied to values that implement `Try`[0m
+   [1m[94m--> [0mapps/training/src/models/moe.rs:119:24
+    [1m[94m|[0m
+[1m[94m119[0m [1m[94m|[0m           let reg_loss = (&balance_loss.affine(f64::from(self.aux_weight), 0.0)?
+    [1m[94m|[0m [1m[91m ________________________^[0m
+[1m[94m120[0m [1m[94m|[0m [1m[91m|[0m             + &z_loss.affine(f64::from(self.z_weight), 0.0)?)?;
+    [1m[94m|[0m [1m[91m|______________________________________________________________^[0m [1m[91mthe `?` operator cannot be applied to type `candle_core::Tensor`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: the nightly-only, unstable trait `Try` is not implemented for `candle_core::Tensor`
+
+[1m[91merror[E0277][0m[1m: the `?` operator can only be applied to values that implement `Try`[0m
+   [1m[94m--> [0mapps/training/src/models/moe.rs:139:24
+    [1m[94m|[0m
+[1m[94m139[0m [1m[94m|[0m             out_flat = (&out_flat + &shared_ffn.forward(&x_flat)?)?;
+    [1m[94m|[0m                        [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mthe `?` operator cannot be applied to type `candle_core::Tensor`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: the nightly-only, unstable trait `Try` is not implemented for `candle_core::Tensor`
+
+[1m[91merror[E0433][0m[1m: cannot find type `SeededBuilder` in this scope[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:50:22
+   [1m[94m|[0m
+[1m[94m50[0m [1m[94m|[0m         let mut sb = SeededBuilder::new(&varmap, &device, &cfg);
+   [1m[94m|[0m                      [1m[91m^^^^^^^^^^^^^[0m [1m[91muse of undeclared type `SeededBuilder`[0m
+
+[1m[91merror[E0624][0m[1m: associated function `new` is private[0m
+  [1m[94m--> [0mapps/training/src/models/mod.rs:56:31
+   [1m[94m|[0m
+[1m[94m56[0m [1m[94m|[0m               Some(RotaryCache::new(
+   [1m[94m|[0m                                 [1m[91m^^^[0m [1m[91mprivate associated function[0m
+   [1m[94m|[0m
+  [1m[94m::: [0mapps/training/src/models/rope.rs:13:5
+   [1m[94m|[0m
+[1m[94m13[0m [1m[94m|[0m [1m[94m/[0m     fn new(
+[1m[94m14[0m [1m[94m|[0m [1m[94m|[0m         max_seq: usize,
+[1m[94m15[0m [1m[94m|[0m [1m[94m|[0m         head_dim: usize,
+[1m[94m16[0m [1m[94m|[0m [1m[94m|[0m         theta: f32,
+[1m[94m17[0m [1m[94m|[0m [1m[94m|[0m         scaling: RopeScalingMode,
+[1m[94m18[0m [1m[94m|[0m [1m[94m|[0m         device: &Device,
+[1m[94m19[0m [1m[94m|[0m [1m[94m|[0m     ) -> CandleResult<Self> {
+   [1m[94m|[0m [1m[94m|___________________________-[0m [1m[94mprivate associated function defined here[0m
+
+[1m[91merror[E0624][0m[1m: associated function `build` is private[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:110:45
+    [1m[94m|[0m
+[1m[94m110[0m [1m[94m|[0m               let attn = CausalSelfAttention::build(
+    [1m[94m|[0m                                               [1m[91m^^^^^[0m [1m[91mprivate associated function[0m
+    [1m[94m|[0m
+   [1m[94m::: [0mapps/training/src/models/attention.rs:34:5
+    [1m[94m|[0m
+[1m[94m 34[0m [1m[94m|[0m [1m[94m/[0m     fn build(
+[1m[94m 35[0m [1m[94m|[0m [1m[94m|[0m         sb: &mut SeededBuilder<'_>,
+[1m[94m 36[0m [1m[94m|[0m [1m[94m|[0m         prefix: &str,
+[1m[94m 37[0m [1m[94m|[0m [1m[94m|[0m         cfg: &TransformerConfig,
+[1m[94m 38[0m [1m[94m|[0m [1m[94m|[0m         resid_scale: f32,
+[1m[94m 39[0m [1m[94m|[0m [1m[94m|[0m         rope: Option<RotaryCache>,
+[1m[94m 40[0m [1m[94m|[0m [1m[94m|[0m     ) -> CandleResult<Self> {
+    [1m[94m|[0m [1m[94m|___________________________-[0m [1m[94mprivate associated function defined here[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:129:35
+    [1m[94m|[0m
+[1m[94m129[0m [1m[94m|[0m                 Routing::Dense => BlockFfn::Dense(FeedForward::build(
+    [1m[94m|[0m                                   [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `FeedForward` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:129:51
+    [1m[94m|[0m
+[1m[94m129[0m [1m[94m|[0m                 Routing::Dense => BlockFfn::Dense(FeedForward::build(
+    [1m[94m|[0m                                                   [1m[91m^^^^^^^^^^^[0m [1m[91muse of undeclared type `FeedForward`[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:135:33
+    [1m[94m|[0m
+[1m[94m135[0m [1m[94m|[0m                 Routing::MoE => BlockFfn::MoE(SparseMoE::build(
+    [1m[94m|[0m                                 [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1m[91merror[E0624][0m[1m: associated function `build` is private[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:135:58
+    [1m[94m|[0m
+[1m[94m135[0m [1m[94m|[0m                   Routing::MoE => BlockFfn::MoE(SparseMoE::build(
+    [1m[94m|[0m                                                            [1m[91m^^^^^[0m [1m[91mprivate associated function[0m
+    [1m[94m|[0m
+   [1m[94m::: [0mapps/training/src/models/moe.rs:21:5
+    [1m[94m|[0m
+[1m[94m 21[0m [1m[94m|[0m [1m[94m/[0m     fn build(
+[1m[94m 22[0m [1m[94m|[0m [1m[94m|[0m         sb: &mut SeededBuilder<'_>,
+[1m[94m 23[0m [1m[94m|[0m [1m[94m|[0m         prefix: &str,
+[1m[94m 24[0m [1m[94m|[0m [1m[94m|[0m         cfg: &TransformerConfig,
+[1m[94m 25[0m [1m[94m|[0m [1m[94m|[0m         resid_scale: f32,
+[1m[94m 26[0m [1m[94m|[0m [1m[94m|[0m     ) -> CandleResult<Self> {
+    [1m[94m|[0m [1m[94m|___________________________-[0m [1m[94mprivate associated function defined here[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `Linear` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:235:21
+    [1m[94m|[0m
+[1m[94m235[0m [1m[94m|[0m             None => Linear::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
+    [1m[94m|[0m                     [1m[91m^^^^^^[0m [1m[91muse of undeclared type `Linear`[0m
+    [1m[94m|[0m
+[1m[96mhelp[0m: there is an enum variant `crate::config::LrSchedule::Linear`; try using the variant's enum
+    [1m[94m|[0m
+[1m[94m235[0m [91m- [0m            None => [91mLinear[0m::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
+[1m[94m235[0m [92m+ [0m            None => [92mcrate::config::LrSchedule[0m::new(self.tok_embeddings.embeddings().clone(), None).forward(h_2d)?,
+    [1m[94m|[0m
+
+[1m[33mwarning[0m[1m: unused import: `Client`[0m
+ [1m[94m--> [0mapps/training/src/data/connectors/hf.rs:5:15
   [1m[94m|[0m
-[1m[94m8[0m [1m[94m|[0m pub use self::hf::*;
-  [1m[94m|[0m         [1m[33m^^^^^^^^^^^[0m
+[1m[94m5[0m [1m[94m|[0m use reqwest::{Client};
+  [1m[94m|[0m               [1m[33m^^^^^^[0m
   [1m[94m|[0m
   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-    [1m[94m--> [0mapps/training/src/tokenization/engine.rs:642:29
-     [1m[94m|[0m
-[1m[94m 641[0m [1m[94m|[0m                         Segment::Plain(span) => encode_plain_native(
-     [1m[94m|[0m                                                 [1m[94m-------------------[0m [1m[94marguments to this function are incorrect[0m
-[1m[94m 642[0m [1m[94m|[0m                             rt,
-     [1m[94m|[0m                             [1m[91m^^[0m [1m[91mexpected `&NativeRuntime`, found `NativeRuntime`[0m
-     [1m[94m|[0m
-[1m[92mnote[0m: function defined here
-    [1m[94m--> [0mapps/training/src/tokenization/engine.rs:1023:4
-     [1m[94m|[0m
-[1m[94m1023[0m [1m[94m|[0m fn encode_plain_native(
-     [1m[94m|[0m    [1m[92m^^^^^^^^^^^^^^^^^^^[0m
-[1m[94m1024[0m [1m[94m|[0m     rt: &NativeRuntime,
-     [1m[94m|[0m     [1m[94m------------------[0m
-[1m[96mhelp[0m: consider borrowing here
-     [1m[94m|[0m
-[1m[94m 642[0m [1m[94m| [0m                            [92m&[0mrt,
-     [1m[94m|[0m                             [92m+[0m
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `Embedding` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:259:41
+    [1m[94m|[0m
+[1m[94m259[0m [1m[94m|[0m         let mut h = self.tok_embeddings.forward(&input)?;
+    [1m[94m|[0m                                         [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `Embedding` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
 
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-    [1m[94m--> [0mapps/training/src/tokenization/engine.rs:661:59
-     [1m[94m|[0m
-[1m[94m 661[0m [1m[94m|[0m             RuntimeTokenizer::Native(rt) => decode_native(rt, ids, skip_special),
-     [1m[94m|[0m                                             [1m[94m-------------[0m [1m[91m^^[0m [1m[91mexpected `&NativeRuntime`, found `NativeRuntime`[0m
-     [1m[94m|[0m                                             [1m[94m|[0m
-     [1m[94m|[0m                                             [1m[94marguments to this function are incorrect[0m
-     [1m[94m|[0m
-[1m[92mnote[0m: function defined here
-    [1m[94m--> [0mapps/training/src/tokenization/engine.rs:1203:4
-     [1m[94m|[0m
-[1m[94m1203[0m [1m[94m|[0m fn decode_native(rt: &NativeRuntime, ids: &[u32], skip_special: bool) -> String {
-     [1m[94m|[0m    [1m[92m^^^^^^^^^^^^^[0m [1m[94m------------------[0m
-[1m[96mhelp[0m: consider borrowing here
-     [1m[94m|[0m
-[1m[94m 661[0m [1m[94m| [0m            RuntimeTokenizer::Native(rt) => decode_native([92m&[0mrt, ids, skip_special),
-     [1m[94m|[0m                                                           [92m+[0m
+[1m[91merror[E0599][0m[1m: no method named `forward` found for struct `Embedding` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:340:41
+    [1m[94m|[0m
+[1m[94m340[0m [1m[94m|[0m         let mut h = self.tok_embeddings.forward(input_ids)?;
+    [1m[94m|[0m                                         [1m[91m^^^^^^^[0m
+    [1m[94m|[0m
+   [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:151:8
+    [1m[94m|[0m
+[1m[94m151[0m [1m[94m|[0m     fn forward(&self, xs: &Tensor) -> Result<Tensor>;
+    [1m[94m|[0m        [1m[94m-------[0m [1m[94mthe method is available for `Embedding` here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: items from traits can only be used if the trait is in scope
+[1m[96mhelp[0m: there is a method `forward_t` with a similar name, but with different arguments
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/candle-core-0.11.1/src/lib.rs:172:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m     fn forward_t(&self, xs: &Tensor, train: bool) -> Result<Tensor>;
+    [1m[94m|[0m     [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[1m[96mhelp[0m: trait `Module` which provides `forward` is implemented but not in scope; perhaps you want to import it
+    [1m[94m|[0m
+[1m[94m  3[0m [92m+ use candle_core::Module;[0m
+    [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no method named `vocab_size` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:179:32
+[1m[91merror[E0425][0m[1m: cannot find function `chunked_lm_cross_entropy` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:439:26
     [1m[94m|[0m
-[1m[94m179[0m [1m[94m|[0m     let base_vocab = tokenizer.vocab_size();
-    [1m[94m|[0m                                [1m[91m^^^^^^^^^^[0m [1m[91mprivate field, not a method[0m
+[1m[94m439[0m [1m[94m|[0m                 let ce = chunked_lm_cross_entropy(
+    [1m[94m|[0m                          [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
+[1m[96mhelp[0m: try calling `chunked_lm_cross_entropy` as a method
     [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `vocab_size` not found for this struct[0m
+[1m[94m439[0m [92m~ [0m                let ce = [92mself.chunked_lm_cross_entropy(&h_flat,[0m
+[1m[94m440[0m [92m+                     &flat_targets,[0m
+[1m[94m441[0m [92m+                     ce_chunk_tokens,[0m
+[1m[94m442[0m [92m~                     label_smoothing)[0m?;
+    [1m[94m|[0m
 
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:199:15
+[1m[91merror[E0425][0m[1m: cannot find function `masked_cross_entropy` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:461:22
     [1m[94m|[0m
-[1m[94m199[0m [1m[94m|[0m     tokenizer.save_to_path(&run_dir.join("tokenizer.json"))?;
-    [1m[94m|[0m               [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `save_to_path` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/app.rs:599:42
-    [1m[94m|[0m
-[1m[94m599[0m [1m[94m|[0m             .and_then(|ds| LabTokenizer::train_or_load(&active.config.tokenizer, &ds.train_docs).ok());
-    [1m[94m|[0m                                          [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `build_windows_with_dropout` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:238:35
-    [1m[94m|[0m
-[1m[94m238[0m [1m[94m|[0m     let train_windows = tokenizer.build_windows_with_dropout(
-    [1m[94m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `build_windows_with_dropout` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/app.rs:997:39
-    [1m[94m|[0m
-[1m[94m997[0m [1m[94m|[0m         if let Ok(tk) = LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs) {
-    [1m[94m|[0m                                       [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1042:41
-     [1m[94m|[0m
-[1m[94m1042[0m [1m[94m|[0m             None => match LabTokenizer::train_or_load(&self.cfg.tokenizer, &dataset.train_docs) {
-     [1m[94m|[0m                                         [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `build_windows` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:246:33
-    [1m[94m|[0m
-[1m[94m246[0m [1m[94m|[0m     let val_windows = tokenizer.build_windows(
-    [1m[94m|[0m                                 [1m[91m^^^^^^^^^^^^^[0m [1m[91mmethod not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `build_windows` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1618:43
-     [1m[94m|[0m
-[1m[94m1618[0m [1m[94m|[0m [1m[94m...[0m                   LabTokenizer::train_or_load(&self.cfg.tokenizer, &ds.train_docs)
-     [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `vocab_size` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:257:31
-    [1m[94m|[0m
-[1m[94m257[0m [1m[94m|[0m         vocab_size: tokenizer.vocab_size(),
-    [1m[94m|[0m                               [1m[91m^^^^^^^^^^[0m [1m[91mprivate field, not a method[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `vocab_size` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1752:37
-     [1m[94m|[0m
-[1m[94m1752[0m [1m[94m|[0m                 match LabTokenizer::train_or_load(&self.cfg.tokenizer, docs) {
-     [1m[94m|[0m                                     [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `preview_text` found for reference `&tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/app.rs:1819:49
-     [1m[94m|[0m
-[1m[94m1819[0m [1m[94m|[0m                     self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
-     [1m[94m|[0m                                                 [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `summary` found for reference `&LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:755:38
-    [1m[94m|[0m
-[1m[94m755[0m [1m[94m|[0m         tokenizer_summary: tokenizer.summary().to_owned(),
-    [1m[94m|[0m                                      [1m[91m^^^^^^^[0m [1m[91mmethod not found in `&LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for reference `&LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:777:15
-    [1m[94m|[0m
-[1m[94m777[0m [1m[94m|[0m     tokenizer.save_to_path(&dir.join("tokenizer.json"))?;
-    [1m[94m|[0m               [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `load_from_path` found for struct `LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:926:35
-    [1m[94m|[0m
-[1m[94m926[0m [1m[94m|[0m     let tokenizer = LabTokenizer::load_from_path(&tk_path)?;
-    [1m[94m|[0m                                   [1m[91m^^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `load_from_path` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for reference `&tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/engine/repro.rs:264:20
-    [1m[94m|[0m
-[1m[94m264[0m [1m[94m|[0m         let _ = tk.save_to_path(&out_dir.join("tokenizer.json"));
-    [1m[94m|[0m                    [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `summary` found for reference `&tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/engine/repro.rs:285:24
-    [1m[94m|[0m
-[1m[94m285[0m [1m[94m|[0m             .map(|t| t.summary().to_owned())
-    [1m[94m|[0m                        [1m[91m^^^^^^^[0m [1m[91mmethod not found in `&tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-  [1m[94m--> [0mapps/training/src/tokenization/arena.rs:52:39
-   [1m[94m|[0m
-[1m[94m52[0m [1m[94m|[0m         if let Ok(tk) = LabTokenizer::train_or_load(&cfg, docs) {
-   [1m[94m|[0m                                       [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-   [1m[94m|[0m
-  [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-   [1m[94m|[0m
-[1m[94m99[0m [1m[94m|[0m pub struct LabTokenizer {
-   [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/mod.rs:129:32
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-[1m[94m...[0m
-[1m[94m129[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg, &corpus).expect("train bpe");
-    [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/mod.rs:153:36
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-[1m[94m...[0m
-[1m[94m153[0m [1m[94m|[0m             let tk = LabTokenizer::train_or_load(&cfg, &corpus).expect("train");
-    [1m[94m|[0m                                    [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `load_from_path` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/mod.rs:162:40
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `load_from_path` not found for this struct[0m
-[1m[94m...[0m
-[1m[94m162[0m [1m[94m|[0m             let loaded = LabTokenizer::load_from_path(&tmp).expect("load");
-    [1m[94m|[0m                                        [1m[91m^^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/tokenization/mod.rs:182:32
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-[1m[94m...[0m
-[1m[94m182[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg, &corpus).expect("bpe");
-    [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `vocab_size` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:179:32
-    [1m[94m|[0m
-[1m[94m179[0m [1m[94m|[0m     let base_vocab = tokenizer.vocab_size();
-    [1m[94m|[0m                                [1m[91m^^^^^^^^^^[0m [1m[91mprivate field, not a method[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `vocab_size` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:199:15
-    [1m[94m|[0m
-[1m[94m199[0m [1m[94m|[0m     tokenizer.save_to_path(&run_dir.join("tokenizer.json"))?;
-    [1m[94m|[0m               [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `save_to_path` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `build_windows_with_dropout` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:238:35
-    [1m[94m|[0m
-[1m[94m238[0m [1m[94m|[0m     let train_windows = tokenizer.build_windows_with_dropout(
-    [1m[94m|[0m                                   [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mmethod not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `build_windows_with_dropout` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `build_windows` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:246:33
-    [1m[94m|[0m
-[1m[94m246[0m [1m[94m|[0m     let val_windows = tokenizer.build_windows(
-    [1m[94m|[0m                                 [1m[91m^^^^^^^^^^^^^[0m [1m[91mmethod not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `build_windows` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `vocab_size` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:257:31
-    [1m[94m|[0m
-[1m[94m257[0m [1m[94m|[0m         vocab_size: tokenizer.vocab_size(),
-    [1m[94m|[0m                               [1m[91m^^^^^^^^^^[0m [1m[91mprivate field, not a method[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94mmethod `vocab_size` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no method named `summary` found for reference `&tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:755:38
-    [1m[94m|[0m
-[1m[94m755[0m [1m[94m|[0m         tokenizer_summary: tokenizer.summary().to_owned(),
-    [1m[94m|[0m                                      [1m[91m^^^^^^^[0m [1m[91mmethod not found in `&tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no method named `save_to_path` found for reference `&tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:777:15
-    [1m[94m|[0m
-[1m[94m777[0m [1m[94m|[0m     tokenizer.save_to_path(&dir.join("tokenizer.json"))?;
-    [1m[94m|[0m               [1m[91m^^^^^^^^^^^^[0m [1m[91mmethod not found in `&tokenization::LabTokenizer`[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `load_from_path` found for struct `tokenization::LabTokenizer` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/trainer.rs:926:35
-    [1m[94m|[0m
-[1m[94m926[0m [1m[94m|[0m     let tokenizer = LabTokenizer::load_from_path(&tk_path)?;
-    [1m[94m|[0m                                   [1m[91m^^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-    [1m[94m|[0m
-   [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-    [1m[94m|[0m
-[1m[94m 99[0m [1m[94m|[0m pub struct LabTokenizer {
-    [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `load_from_path` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/trainer.rs:1025:32
-     [1m[94m|[0m
-[1m[94m1025[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tokenizer");
-     [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/trainer.rs:1105:32
-     [1m[94m|[0m
-[1m[94m1105[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tokenizer");
-     [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/trainer.rs:1168:32
-     [1m[94m|[0m
-[1m[94m1168[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tk");
-     [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
-
-[1m[91merror[E0599][0m[1m: no associated function or constant named `train_or_load` found for struct `tokenization::LabTokenizer` in the current scope[0m
-    [1m[94m--> [0mapps/training/src/trainer.rs:1236:32
-     [1m[94m|[0m
-[1m[94m1236[0m [1m[94m|[0m         let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tokenizer");
-     [1m[94m|[0m                                [1m[91m^^^^^^^^^^^^^[0m [1m[91massociated function or constant not found in `tokenization::LabTokenizer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0mapps/training/src/tokenization/mod.rs:99:1
-     [1m[94m|[0m
-[1m[94m  99[0m [1m[94m|[0m pub struct LabTokenizer {
-     [1m[94m|[0m [1m[94m-----------------------[0m [1m[94massociated function or constant `train_or_load` not found for this struct[0m
+[1m[94m461[0m [1m[94m|[0m             let ce = masked_cross_entropy(
+    [1m[94m|[0m                      [1m[91m^^^^^^^^^^^^^^^^^^^^[0m [1m[91mnot found in this scope[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1mSome errors have detailed explanations: E0308, E0425, E0432, E0433, E0599.[0m
-[1mFor more information about an error, try `rustc --explain E0308`.[0m
-[1m[33mwarning[0m: `archx-training` (lib) generated 8 warnings
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 40 previous errors; 8 warnings emitted
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:383:17
+    [1m[94m|[0m
+[1m[94m383[0m [1m[94m|[0m                 BlockFfn::MoE(moe) => {
+    [1m[94m|[0m                 [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:382:17
+    [1m[94m|[0m
+[1m[94m382[0m [1m[94m|[0m                 BlockFfn::Dense(mlp) => mlp.forward(&ffn_in)?,
+    [1m[94m|[0m                 [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:313:17
+    [1m[94m|[0m
+[1m[94m313[0m [1m[94m|[0m                 BlockFfn::MoE(moe) => moe.forward(&ffn_in, None)?.0,
+    [1m[94m|[0m                 [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1m[91merror[E0433][0m[1m: cannot find type `BlockFfn` in this scope[0m
+   [1m[94m--> [0mapps/training/src/models/mod.rs:312:17
+    [1m[94m|[0m
+[1m[94m312[0m [1m[94m|[0m                 BlockFfn::Dense(mlp) => mlp.forward(&ffn_in)?,
+    [1m[94m|[0m                 [1m[91m^^^^^^^^[0m [1m[91muse of undeclared type `BlockFfn`[0m
+
+[1mSome errors have detailed explanations: E0277, E0422, E0425, E0432, E0433, E0599, E0624.[0m
+[1mFor more information about an error, try `rustc --explain E0277`.[0m
+[1m[33mwarning[0m: `archx-training` (lib) generated 18 warnings
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 45 previous errors; 18 warnings emitted
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `archx-training` (lib test) generated 6 warnings (5 duplicates)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 52 previous errors; 6 warnings emitted
+[1m[33mwarning[0m: `archx-training` (lib test) generated 13 warnings (12 duplicates)
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 46 previous errors; 13 warnings emitted
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
