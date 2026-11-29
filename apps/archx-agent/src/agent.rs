@@ -466,7 +466,7 @@ pub fn view<'a>(app: &'a crate::app::App) -> Element<'a, Message> {
         container(composer).center_x(Fill),
         space().height(8),
         text(if app.chat_storage_blocked {
-            "Chat history could not be read. Original file protected; new chats are not saved. Restore it or deliberately wipe it in Storage."
+            "Chat history could not be read. Original file protected; new chats are not saved. Restore it and restart, or deliberately wipe it in Storage."
         } else {
             "Chats are saved on this computer · keys stay in the OS vault · replies use up to 12 recent turns"
         }).size(11.0 * scale).color(if app.chat_storage_blocked { style::WHITE } else { style::DIM }),

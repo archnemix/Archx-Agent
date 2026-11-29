@@ -505,7 +505,7 @@ impl App {
             display: persisted.display,
             meta: model_meta::load_cache().map(|(registry, _)| registry),
             meta_checked: model_meta::load_cache().map(|(_, at)| at),
-            notice: chat_storage_blocked.then(|| "Chat history could not be read. The original file is protected; new chats will not be saved until it is restored or deliberately wiped in Storage.".to_owned()),
+            notice: chat_storage_blocked.then(|| "Chat history could not be read. The original file is protected; new chats will not be saved until you restart after restoring it or deliberately wipe it in Storage.".to_owned()),
             storage_path: storage::display_path(),
             debug_selected: None,
             reasoning_open_default: false,

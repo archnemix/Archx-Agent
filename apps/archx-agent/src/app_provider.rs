@@ -1250,7 +1250,7 @@ impl App {
 
     pub(super) fn persist_chats_store(&mut self) {
         if self.chat_storage_blocked {
-            self.notice = Some("Chat history could not be read; the original file is protected. New chats are not saved until the file is restored or deliberately wiped.".into());
+            self.notice = Some("Chat history could not be read; the original file is protected. New chats are not saved until you restart after restoring it or deliberately wipe it.".into());
             return;
         }
         if let Err(error) = self.store.save() {
