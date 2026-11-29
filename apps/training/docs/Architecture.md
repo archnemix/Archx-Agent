@@ -42,16 +42,28 @@ GUI-free by construction: `labs/`, `pipeline/`, `config/`, `data/`,
 `iced` — they will power the GUI today and the headless `archx` CLI / cloud
 runner tomorrow.
 
-**R0 status.** The map is the end state of the zero-behavior-change refactor,
-landed in three green pushes: (1) `config/`, `data/` (+`connectors/`),
-`tokenization/`, `compute/`, `telemetry/`, `engine/{rng,optim,repro}` and
-`ui/charts` are in place, with `lib.rs` compatibility aliases
-(`dataset`→`data`, `hardware`→`compute`, `tokenizer`→`tokenization`,
-`rng/optim/repro`→`engine::…`, `charts`→`ui::charts`) keeping every pre-refactor
-path compiling; (2) `models/` (transformer split) + `engine/` trainer/
-checkpoint/inference split; (3) `ui/` screens, `labs/` and `pipeline/`.
-Where R0 keeps a file whole (e.g. `engine/optim.rs`, `tokenization/engine.rs`),
-the single-responsibility split for that file is deferred to the R-slice that
+**R0 status (complete on branch; CI-verifying).** The map is the end state of
+the zero-behavior-change refactor. R0 landed in three refactor pushes plus two
+CI-fix rounds: (1) `config/`, `data/` (+`connectors/`), `tokenization/`,
+`compute/`, `telemetry/`, `engine/{rng,optim,repro}` and `ui/charts` in place,
+with `lib.rs` compatibility aliases (`dataset`→`data`, `hardware`→`compute`,
+`tokenizer`→`tokenization`, `rng/optim/repro`→`engine::…`, `charts`→`ui::charts`)
+keeping every pre-refactor path compiling; (2) `transformer.rs` → `models/`
+(`mod`, `block`, `attention`, `moe`, `rope`, `kv_cache`; `encoder`/`ssm` arrive
+with their slices) and `trainer.rs` → `engine/` (`mod`, `trainer`,
+`checkpoint`, `inference`; `resume`/`report`/`warmup` land with the R-slice
+that owns them), with aliases `transformer`→`models`, `trainer`→`engine`;
+(3) flat views → `ui/` (`chrome` = rail/topbar/cards/rows, re-exported as
+`crate::views`, plus one `screen_{setup,train,monitor,playground,docs}.rs` per
+screen), the `Message` enum → `message.rs`, and the GUI-free `labs/` (`LabId`
+registry; per-lab descriptor files land in R1) + `pipeline/` (`Stage` /
+`StageState` / `PipelineState` validation gates; `stages`/`canvas`/`runner`
+land in R1) skeletons. Every split was verified lossless by line-diff (0/0 or
+visibility-only) before push; the two fix rounds closed import/visibility gaps
+the splitter can't know (cross-file `pub(crate)` methods, mod.rs imports,
+always-on trait imports). Where R0 keeps a file whole
+(e.g. `engine/optim.rs`, `tokenization/engine.rs`, `ui/chrome.rs`), the
+single-responsibility split for that file is deferred to the R-slice that
 touches it, so no refactor-only churn lands in the hot engine paths.
 
 ```
@@ -109,7 +121,8 @@ src/
 │   ├── moe.rs                 # Top-k SparseMoE, shared experts, aux/z-loss, jitter
 │   ├── rope.rs                # RoPE tables (incl. scaling modes)
 │   ├── kv_cache.rs            # generation KV cache
-│   ├── transformer.rs         # causal Transformer block graph (SwiGLU & friends)
+│   ├── block.rs               # causal Transformer block graph: SeededBuilder,
+│   │                          #   FeedForward (SwiGLU & friends), BlockFfn, TransformerBlock
 │   ├── encoder.rs             # bidirectional encoder + pooling + heads (next slice)
 │   └── ssm.rs                 # selective SSM blocks (next slice)
 ├── engine/
