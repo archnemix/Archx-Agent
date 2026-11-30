@@ -1,1 +1,1 @@
-52f06d710b487acfca6bff1a17a40d3fa80e6406d3403e6b0b098dec05dd4b1c *apps/training/deliverables/windows/archx-training.exe
+49ea7db13a5c8e8fac51bab6f62cc1550e3e536e37d52a09c1e5f69d0cee556f *apps/training/deliverables/windows/archx-training.exe
