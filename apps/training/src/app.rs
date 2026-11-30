@@ -674,6 +674,9 @@ impl App {
             if let Ok(stage_override) = std::env::var("ARCHX_TRAINING_STAGE") {
                 if !stage_override.trim().is_empty() {
                     self.enter_surface(stage_override.trim());
+                    // Stage captures target the real stage screens — the lab gallery
+                    // ("no lab picked yet") would otherwise gate them.
+                    self.lab_open = true;
                 }
             }
         }
