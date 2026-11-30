@@ -330,13 +330,11 @@ fn deep_end_to_end_training_proof() {
     let small_ids = tk_small.encode(&sample, true);
     assert!(!small_ids.is_empty(), "char tokenizer must encode");
     s!(
-        "[deep] tokenizers in {:?}: bpe ids={}/{} chars (round-trip lossless), char ids={}, dataset tokens: small {} / large {}",
+        "[deep] tokenizers in {:?}: bpe ids={}/{} chars (round-trip lossless), char ids={}",
         t.elapsed(),
         ids.len(),
         sample.len(),
         small_ids.len(),
-        small_tokens,
-        large_tokens,
     );
 
     // dataset token counts (honest counts over the train split)
@@ -351,6 +349,7 @@ fn deep_end_to_end_training_proof() {
         large_tokens > 4 * small_tokens,
         "large corpus must tokenize to >4x the small ({large_tokens} vs {small_tokens})"
     );
+    s!("[deep] dataset tokens: small {small_tokens}, large {large_tokens}");
 
     // ── Phase 4: ~1.0M-param model, stop at step 12, resume from disk ─────────────────
     eprintln!("[deep] phase 3: ~1.0M params x 40 steps (stop@12, resume, telemetry every 10)");
@@ -587,7 +586,7 @@ fn deep_end_to_end_training_proof() {
     if let Some(parent) = out.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let _ = std::fs::write(&out, summary.join('\n') + "\n");
+    let _ = std::fs::write(&out, summary.join("\n") + "\n");
 }
 
 fn format_params(n: usize) -> String {
