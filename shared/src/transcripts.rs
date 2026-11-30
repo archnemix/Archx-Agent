@@ -207,7 +207,7 @@ impl ChatStore {
     /// Future migration code can use the same fail-closed checks as startup;
     /// successful parsing alone is not a complete or verified migration.
     pub fn decode_checked(bytes: &[u8]) -> Result<Self, ChatLoadError> {
-        let value: Value = serde_json::from_slice(bytes).map_err(|_| ChatLoadError::Invalid)?;
+        let value = serde_json::from_slice::<UniqueJson>(bytes).map_err(|_| ChatLoadError::Invalid)?.0;
         let envelope = value.as_object().ok_or(ChatLoadError::Invalid)?;
         if envelope.keys().any(|key| !matches!(key.as_str(), "version" | "kind" | "body"))
             || value.get("kind").and_then(Value::as_str) != Some(Area::Chats.id()) {
@@ -216,6 +216,47 @@ impl ChatStore {
         let body = storage::body(&value).ok_or(ChatLoadError::Invalid)?;
         validate_document(body)?;
         Self::from_json(body).ok_or(ChatLoadError::Invalid)
+    }
+}
+
+// serde_json::Value normally accepts duplicate object keys by retaining the
+// last value. That could discard an earlier transcript during the next save or
+// import, so legacy history must reject duplicates at *every* nesting level.
+struct UniqueJson(Value);
+
+impl<'de> serde::Deserialize<'de> for UniqueJson {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = UniqueJson;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON value without duplicate object keys")
+            }
+            fn visit_bool<E: serde::de::Error>(self, v: bool) -> Result<Self::Value, E> { Ok(UniqueJson(Value::Bool(v))) }
+            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> { Ok(UniqueJson(Value::from(v))) }
+            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> { Ok(UniqueJson(Value::from(v))) }
+            fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<Self::Value, E> {
+                serde_json::Number::from_f64(v).map(|v| UniqueJson(Value::Number(v))).ok_or_else(|| E::custom("invalid number"))
+            }
+            fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Self::Value, E> { Ok(UniqueJson(Value::String(v.to_owned()))) }
+            fn visit_string<E: serde::de::Error>(self, v: String) -> Result<Self::Value, E> { Ok(UniqueJson(Value::String(v))) }
+            fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> { Ok(UniqueJson(Value::Null)) }
+            fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> { Ok(UniqueJson(Value::Null)) }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                let mut values = Vec::new();
+                while let Some(UniqueJson(value)) = seq.next_element()? { values.push(value); }
+                Ok(UniqueJson(Value::Array(values)))
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+                let mut values = serde_json::Map::new();
+                while let Some((key, UniqueJson(value))) = map.next_entry::<String, UniqueJson>()? {
+                    if values.contains_key(&key) { return Err(serde::de::Error::custom("duplicate object key")); }
+                    values.insert(key, value);
+                }
+                Ok(UniqueJson(Value::Object(values)))
+            }
+        }
+        deserializer.deserialize_any(Visitor)
     }
 }
 
@@ -402,6 +443,12 @@ mod tests {
             assert_eq!(ChatStore::decode_checked(&serde_json::to_vec(&value).unwrap()), Err(ChatLoadError::Invalid));
         }
         assert_eq!(ChatStore::decode_checked(b"not json"), Err(ChatLoadError::Invalid));
+        for source in [
+            r#"{"version":1,"kind":"chats","kind":"chats","body":{"chats":[]}}"#,
+            r#"{"version":1,"kind":"chats","body":{"chats":[{"id":1,"turns":[{"role":"user","content":"first","content":"second"}]}]}}"#,
+        ] {
+            assert_eq!(ChatStore::decode_checked(source.as_bytes()), Err(ChatLoadError::Invalid));
+        }
     }
 
     #[test]

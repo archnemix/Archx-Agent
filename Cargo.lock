@@ -180,6 +180,7 @@ dependencies = [
  "image",
  "keyring",
  "reqwest",
+ "serde",
  "serde_json",
  "sipper",
  "tokio",
