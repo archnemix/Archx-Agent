@@ -230,9 +230,17 @@ fn deep_end_to_end_training_proof() {
     ));
     std::fs::create_dir_all(&root).expect("create root");
     let t_all = Instant::now();
+    let mut summary: Vec<String> = Vec::new();
+    macro_rules! s {
+        ($($tok:tt)*) => {
+            let line = format!($($tok)*);
+            summary.push(line.clone());
+            eprintln!("{}", line);
+        };
+    }
 
     // ── Phase 1-2: prepare SMALL / MEDIUM / LARGE corpora through the real Data path ──
-    eprintln!("[deep] phase 1: preparing corpora (small / medium / large)");
+    s!("[deep] phase 1: preparing corpora (small / medium / large)");
     let small_docs = make_corpus(1_600, 7);
     let medium_docs = make_corpus(4_000, 11);
     let large_docs = make_corpus(10_000, 13);
@@ -261,8 +269,8 @@ fn deep_end_to_end_training_proof() {
     let ds_medium = App::with_bundle_hash(load_local_or_builtin(&make_dataset_cfg(&medium_path)).expect("prepare medium"));
     let large_path = write_corpus_file(&root, "corpus_large.txt", &dup_large);
     let ds_large = App::with_bundle_hash(load_local_or_builtin(&make_dataset_cfg(&large_path)).expect("prepare large"));
-    eprintln!(
-        "[deep] prepared in {:?}: small {} train/{} val ({} B, sha {}...), medium {} train, large {} train",
+    s!(
+        "[deep] prepared in {:?}: small {} train/{} val ({} B, sha {}...), medium {} train, large {} train (dedupe small: {} dropped)",
         t.elapsed(),
         ds_small.train_docs.len(),
         ds_small.val_docs.len(),
@@ -270,6 +278,7 @@ fn deep_end_to_end_training_proof() {
         &ds_small.bundle_sha256[..8],
         ds_medium.train_docs.len(),
         ds_large.train_docs.len(),
+        ds_small.dropped_duplicates,
     );
 
     for (label, ds) in [
@@ -320,12 +329,14 @@ fn deep_end_to_end_training_proof() {
     assert_eq!(decoded, sample, "byte-level BPE round-trip must be lossless");
     let small_ids = tk_small.encode(&sample, true);
     assert!(!small_ids.is_empty(), "char tokenizer must encode");
-    eprintln!(
-        "[deep] tokenizers in {:?}: bpe vocab ~512, bpe ids={}/{} chars, char ids={}",
+    s!(
+        "[deep] tokenizers in {:?}: bpe ids={}/{} chars (round-trip lossless), char ids={}, dataset tokens: small {} / large {}",
         t.elapsed(),
         ids.len(),
         sample.len(),
         small_ids.len(),
+        small_tokens,
+        large_tokens,
     );
 
     // dataset token counts (honest counts over the train split)
@@ -334,7 +345,7 @@ fn deep_end_to_end_training_proof() {
     };
     let small_tokens = count_tokens(&ds_small, &tk_small);
     let large_tokens = count_tokens(&ds_large, &tk_large);
-    eprintln!("[deep] dataset tokens: small {small_tokens}, large {large_tokens}");
+    
     assert!(small_tokens > 100_000, "small corpus should tokenize to >100K tokens");
     assert!(
         large_tokens > 4 * small_tokens,
@@ -385,11 +396,12 @@ fn deep_end_to_end_training_proof() {
     let meta = load_resume_state(&dir_a).expect("resume state on disk");
     assert_eq!(meta.completed_step, 12);
     assert_eq!(meta.history.len(), 12);
-    eprintln!(
-        "[deep] part 1 done in {:?}: loss {:.4} -> {:.4}, resume state on disk (12/40)",
+    s!(
+        "[deep] 1.4M part 1 (stop@12) done in {:?}: loss {:.4} -> {:.4}, resume bundle on disk (12/40), neural snapshots: {}",
         t.elapsed(),
         part1.steps.first().unwrap().train_loss,
-        part1.steps.last().unwrap().train_loss
+        part1.steps.last().unwrap().train_loss,
+        part1.neural_snapshots
     );
 
     let t = Instant::now();
@@ -413,8 +425,8 @@ fn deep_end_to_end_training_proof() {
     assert!(!fin.2, "part 2 must NOT be stopped early");
     assert!(part2.checkpoints.iter().any(|(s, _)| *s == 40), "latest checkpoint at step 40");
     assert!(dir_a.join("latest").is_dir(), "latest checkpoint dir exists");
-    eprintln!(
-        "[deep] part 2 (resumed) done in {:?}: loss {:.4} -> {:.4} over steps 13-40",
+    s!(
+        "[deep] 1.4M part 2 (RESUMED from disk) done in {:?}: loss {:.4} -> {:.4} over steps 13-40, latest checkpoint saved",
         t.elapsed(),
         part2.steps.first().unwrap().train_loss,
         last
@@ -458,8 +470,8 @@ fn deep_end_to_end_training_proof() {
         last_b < first_b - 0.15,
         "4.3M model must reduce loss (first {first_b:.4}, last {last_b:.4})"
     );
-    eprintln!(
-        "[deep] 3.2M run done in {:?}: loss {:.4} -> {:.4}",
+    s!(
+        "[deep] 4.3M run done in {:?}: loss {:.4} -> {:.4}",
         t.elapsed(),
         first_b,
         last_b
@@ -481,7 +493,7 @@ fn deep_end_to_end_training_proof() {
         generated.chars().count() >= 10,
         "generated text must be non-trivial, got {generated:?}"
     );
-    eprintln!("[deep] generation in {:?}: {generated:?}", t.elapsed());
+    s!("[deep] generation from trained checkpoint in {:?}: {generated:?}", t.elapsed());
 
     // ── Phase 6: ~5.2M-param model on the large corpus + run report ───────────────────
     eprintln!("[deep] phase 5: ~5.2M params x 24 steps + run report");
@@ -530,11 +542,12 @@ fn deep_end_to_end_training_proof() {
         .iter()
         .map(|p| p.train_loss)
         .fold(f32::INFINITY, f32::min);
-    eprintln!(
-        "[deep] 5.2M run done in {:?}: loss {:.4} -> {:.4}",
+    s!(
+        "[deep] 5.4M run done in {:?}: loss {:.4} -> {:.4}, neural snapshots: {}",
         t.elapsed(),
         first_c,
-        last_c
+        last_c,
+        stats_c.neural_snapshots
     );
 
     // Run report — exactly what the app does on TrainEvent::Finished
@@ -563,12 +576,18 @@ fn deep_end_to_end_training_proof() {
         16,
         "report.json must carry all 16 step records"
     );
-    eprintln!("[deep] report saved: {} + {}", json_path.display(), md_path.display());
+    s!("[deep] run report saved: {} + {}", json_path.display(), md_path.display());
 
-    eprintln!(
+    s!(
         "[deep] ALL DEEP E2E PHASES PASSED in {:?}",
         t_all.elapsed()
     );
+    let out = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs/Test_Results/non_visual/deep-e2e-summary.txt");
+    if let Some(parent) = out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&out, summary.join('\n') + "\n");
 }
 
 fn format_params(n: usize) -> String {
