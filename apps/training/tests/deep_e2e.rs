@@ -32,7 +32,7 @@ use archx_training::engine::{
     load_resume_state, TrainControl, TrainEvent,
 };
 use archx_training::telemetry::TelemetryMode;
-use archx_training::tokenization::LabTokenizer;
+use archx_training::{App, tokenization::LabTokenizer};
 
 /// Tiny deterministic LCG so the corpus is reproducible across runs.
 struct Rng(u64);
@@ -256,11 +256,11 @@ fn deep_end_to_end_training_proof() {
 
     let t = Instant::now();
     let small_path = write_corpus_file(&root, "corpus_small.txt", &dup_small);
-    let ds_small = load_local_or_builtin(&make_dataset_cfg(&small_path)).expect("prepare small");
+    let ds_small = App::with_bundle_hash(load_local_or_builtin(&make_dataset_cfg(&small_path)).expect("prepare small"));
     let medium_path = write_corpus_file(&root, "corpus_medium.txt", &dup_medium);
-    let ds_medium = load_local_or_builtin(&make_dataset_cfg(&medium_path)).expect("prepare medium");
+    let ds_medium = App::with_bundle_hash(load_local_or_builtin(&make_dataset_cfg(&medium_path)).expect("prepare medium"));
     let large_path = write_corpus_file(&root, "corpus_large.txt", &dup_large);
-    let ds_large = load_local_or_builtin(&make_dataset_cfg(&large_path)).expect("prepare large");
+    let ds_large = App::with_bundle_hash(load_local_or_builtin(&make_dataset_cfg(&large_path)).expect("prepare large"));
     eprintln!(
         "[deep] prepared in {:?}: small {} train/{} val ({} B, sha {}...), medium {} train, large {} train",
         t.elapsed(),
