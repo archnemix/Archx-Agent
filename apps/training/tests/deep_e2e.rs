@@ -283,7 +283,7 @@ fn deep_end_to_end_training_proof() {
             "{label} bundle sha256 must be 64 hex chars, got {}",
             ds.bundle_sha256.len()
         );
-        assert!(u64::from_str_radix(&ds.bundle_sha256, 16).is_ok(), "{label} sha must be hex");
+        assert!(ds.bundle_sha256.chars().all(|c| c.is_ascii_hexdigit()), "{label} sha must be hex");
         assert!(ds.val_docs.len() > 0, "{label} must have a val split");
         assert!(
             ds.dropped_duplicates >= 50,
