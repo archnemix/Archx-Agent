@@ -466,7 +466,7 @@ fn deep_end_to_end_training_proof() {
 
     let t = Instant::now();
     let stop = AtomicBool::new(false);
-    let gen = generate_from_checkpoint(
+    let generated = generate_from_checkpoint(
         &dir_b.join("latest"),
         &[],
         "the cat waits for",
@@ -477,10 +477,10 @@ fn deep_end_to_end_training_proof() {
     )
     .expect("generation from trained checkpoint");
     assert!(
-        gen.chars().count() >= 10,
-        "generated text must be non-trivial, got {gen:?}"
+        generated.chars().count() >= 10,
+        "generated text must be non-trivial, got {generated:?}"
     );
-    eprintln!("[deep] generation in {:?}: {gen:?}", t.elapsed());
+    eprintln!("[deep] generation in {:?}: {generated:?}", t.elapsed());
 
     // ── Phase 6: ~5.2M-param model on the large corpus + run report ───────────────────
     eprintln!("[deep] phase 5: ~5.2M params x 24 steps + run report");
