@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 archx-shared = { path = "../../shared" }
+getrandom = "0.4.3"
 iced = { version = "0.14.0", features = ["tokio", "image", "svg", "markdown", "sipper"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 keyring = { version = "4.2", default-features = true }

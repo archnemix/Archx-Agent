@@ -147,6 +147,7 @@ name = "archx-agent"
 version = "0.1.0"
 dependencies = [
  "archx-shared",
+ "getrandom 0.4.3",
  "iced",
  "image",
  "keyring",

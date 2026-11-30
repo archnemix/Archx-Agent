@@ -10,6 +10,8 @@ pub mod agent_visual;
 pub mod app;
 /// The provider, key, endpoint, model, debug and storage half of the Agent state machine.
 pub mod app_provider;
+/// Key-vault groundwork; chat encryption is not yet enabled.
+pub mod chat_key;
 pub mod custom_endpoint;
 /// The Debug page: every request with its stage, owner and billing status.
 pub mod debug_page;
