@@ -109,6 +109,20 @@ context:
   norm placement · FFN · tie-embeddings`) plus Routing / Context / KV-heads /
   Parameters / Per-layer / Safetensors rows — re-derived from `RunConfig` on
   every render, so every knob update resizes the readout live.
+- ✅ **Deep end-to-end proof (CI, every push)**: `tests/deep_e2e.rs`
+  prepares three local corpora (479 KB / 1.2 MB / 3 MB, injected duplicate
+  docs proving dedupe, 85/15 splits, `App::with_bundle_hash` sha256),
+  trains char-level + byte-level BPE (lossless round-trip) tokenizers, then
+  trains on real CI hardware: ~1.4M params × 40 steps with a forced stop at
+  step 12 and a RESUME FROM DISK (exact optimizer momentum) to completion,
+  ~4.3M params × 20 steps followed by token generation from the final
+  checkpoint, and ~5.4M params × 16 steps with neural telemetry +
+  `report.json`/`report.md` save/verify. Asserts loss reduction on every
+  run (4.91→2.48 / 4.84→2.92 / 4.90→2.93 in the latest run). The full
+  evidence summary is committed each run to
+  `Test_Results/non_visual/deep-e2e-summary.txt`; last run: 1351 s on Linux,
+  1615 s on Windows — both green, standalone exe republished.
+
 - ✅ **Stage 03 Compute — Capacity & Time Estimator**: card on the Hardware
   tab surfacing the trainable-max parameter count for the probed host
   (≈60% of available RAM ÷ 16 B/param fp32+grads+Adam working set), current
