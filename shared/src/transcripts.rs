@@ -200,13 +200,22 @@ impl ChatStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(_) => return Err(ChatLoadError::Unreadable),
         };
-        let value: Value = serde_json::from_slice(&bytes).map_err(|_| ChatLoadError::Invalid)?;
-        if value.get("kind").and_then(Value::as_str) != Some(Area::Chats.id()) {
+        Self::decode_checked(&bytes).map(Some)
+    }
+
+    /// Strictly decode an existing legacy history without touching its source.
+    /// Future migration code can use the same fail-closed checks as startup;
+    /// successful parsing alone is not a complete or verified migration.
+    pub fn decode_checked(bytes: &[u8]) -> Result<Self, ChatLoadError> {
+        let value: Value = serde_json::from_slice(bytes).map_err(|_| ChatLoadError::Invalid)?;
+        let envelope = value.as_object().ok_or(ChatLoadError::Invalid)?;
+        if envelope.keys().any(|key| !matches!(key.as_str(), "version" | "kind" | "body"))
+            || value.get("kind").and_then(Value::as_str) != Some(Area::Chats.id()) {
             return Err(ChatLoadError::Invalid);
         }
         let body = storage::body(&value).ok_or(ChatLoadError::Invalid)?;
         validate_document(body)?;
-        Self::from_json(body).map(Some).ok_or(ChatLoadError::Invalid)
+        Self::from_json(body).ok_or(ChatLoadError::Invalid)
     }
 }
 
@@ -361,6 +370,38 @@ mod tests {
         store.upsert(original.clone());
         let restored = ChatStore::from_json(&store.to_json()).unwrap();
         assert_eq!(restored.get(1), Some(&original));
+    }
+
+    #[test]
+    fn checked_legacy_decode_preserves_every_chat_field_and_catalog() {
+        let mut store = ChatStore::new();
+        let mut original = chat(3, "important", 123);
+        original.incomplete = vec![1];
+        original.cut_off = vec![1];
+        store.upsert(original);
+        store.catalogs[Provider::OpenRouter.index()] = vec![CatalogModel {
+            id: "vendor/model".into(), name: "Model".into(), free: true,
+            router: false, reasoning: true,
+        }];
+        store.catalog_fetched[Provider::OpenRouter.index()] = 42;
+        let source = serde_json::to_vec(&storage::envelope("chats", store.to_json())).unwrap();
+        assert_eq!(ChatStore::decode_checked(&source), Ok(store));
+    }
+
+    #[test]
+    fn checked_legacy_decode_rejects_unrecognized_and_invalid_data() {
+        let store = ChatStore::new();
+        let valid = storage::envelope("chats", store.to_json());
+        let mut cases = Vec::new();
+        let mut extra = valid.clone(); extra["future_metadata"] = json!("must not discard"); cases.push(extra);
+        let mut extra = valid.clone(); extra["body"]["future_field"] = json!(1); cases.push(extra);
+        let mut wrong = valid.clone(); wrong["version"] = json!(999); cases.push(wrong);
+        let mut wrong = valid.clone(); wrong["kind"] = json!("settings"); cases.push(wrong);
+        let mut wrong = valid; wrong["body"]["chats"] = json!([{"id": 1, "turns": [{"role": "unknown", "content": "keep me"}]}]); cases.push(wrong);
+        for value in cases {
+            assert_eq!(ChatStore::decode_checked(&serde_json::to_vec(&value).unwrap()), Err(ChatLoadError::Invalid));
+        }
+        assert_eq!(ChatStore::decode_checked(b"not json"), Err(ChatLoadError::Invalid));
     }
 
     #[test]
