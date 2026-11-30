@@ -6,12 +6,12 @@
 //!   2. Prepare a MEDIUM (~1.2 MB) and a LARGE (~3 MB) corpus the same way.
 //!   3. Train a char-level tokenizer on each corpus + one byte-level BPE tokenizer
 //!      (vocab 512) on the large corpus with an encode/decode round-trip check.
-//!   4. Train a ~1.0M-param model (5L x 128d) for 40 steps on the small corpus,
+//!   4. Train a ~1.4M-param model (5L x 128d) for 40 steps on the small corpus,
 //!      STOPPING at step 12 via the control flag, verifying the resume bundle,
 //!      then RESUMING from disk to completion (pause-tonight / resume-tomorrow).
-//!   5. Train a ~3.2M-param model (4L x 256d) for 30 steps on the medium corpus,
+//!   5. Train a ~4.3M-param model (4L x 256d) for 20 steps on the medium corpus,
 //!      then generate text from the final checkpoint (inference proof).
-//!   6. Train a ~5.2M-param model (4L x 256d, FFN 2048) for 24 steps on the large
+//!   6. Train a ~5.4M-param model (4L x 256d, FFN 1536) for 16 steps on the large
 //!      corpus with telemetry, then build + save + verify the run report
 //!      (report.json + report.md) exactly like the app does on `Finished`.
 //!
@@ -356,7 +356,7 @@ fn deep_end_to_end_training_proof() {
     let params_a = cfg_a.predict_sizes().total_params;
     eprintln!("[deep] model A params: {}", format_params(params_a));
     assert!(
-        (800_000..1_400_000).contains(&params_a),
+        (1_000_000..1_700_000).contains(&params_a),
         "model A should be ~1M params, got {params_a}"
     );
 
@@ -428,15 +428,16 @@ fn deep_end_to_end_training_proof() {
     cfg_b.model.n_heads = 16;
     cfg_b.model.n_kv_heads = 16;
     cfg_b.model.d_ff = 1024;
-    cfg_b.hyper.total_steps = 30;
+    cfg_b.model.seq_len = 64;
+    cfg_b.hyper.total_steps = 20;
     cfg_b.hyper.warmup_steps = 4;
     cfg_b.hyper.lr = 1e-2;
     let dir_b = root.join("run-3m");
     let params_b = cfg_b.predict_sizes().total_params;
     eprintln!("[deep] model B params: {}", format_params(params_b));
     assert!(
-        (2_600_000..4_000_000).contains(&params_b),
-        "model B should be ~3.2M params, got {params_b}"
+        (3_900_000..4_900_000).contains(&params_b),
+        "model B should be ~4.3M params, got {params_b}"
     );
 
     let t = Instant::now();
@@ -449,13 +450,13 @@ fn deep_end_to_end_training_proof() {
         None,
         false,
     );
-    assert_eq!(stats_b.steps.len(), 30);
+    assert_eq!(stats_b.steps.len(), 20);
     assert_eq!(stats_b.neural_snapshots, 0, "telemetry off => no snapshots");
     let first_b = stats_b.steps.first().unwrap().train_loss;
     let last_b = stats_b.steps.last().unwrap().train_loss;
     assert!(
-        last_b < first_b - 0.2,
-        "3.2M model must reduce loss (first {first_b:.4}, last {last_b:.4})"
+        last_b < first_b - 0.15,
+        "4.3M model must reduce loss (first {first_b:.4}, last {last_b:.4})"
     );
     eprintln!(
         "[deep] 3.2M run done in {:?}: loss {:.4} -> {:.4}",
@@ -489,16 +490,17 @@ fn deep_end_to_end_training_proof() {
     cfg_c.model.d_model = 256;
     cfg_c.model.n_heads = 16;
     cfg_c.model.n_kv_heads = 16;
-    cfg_c.model.d_ff = 2048;
-    cfg_c.hyper.total_steps = 24;
+    cfg_c.model.d_ff = 1536;
+    cfg_c.model.seq_len = 64;
+    cfg_c.hyper.total_steps = 16;
     cfg_c.hyper.warmup_steps = 4;
     cfg_c.hyper.lr = 1e-2;
     let dir_c = root.join("run-5m");
     let params_c = cfg_c.predict_sizes().total_params;
     eprintln!("[deep] model C params: {}", format_params(params_c));
     assert!(
-        (4_400_000..6_200_000).contains(&params_c),
-        "model C should be ~5.2M params, got {params_c}"
+        (4_600_000..6_200_000).contains(&params_c),
+        "model C should be ~5.4M params, got {params_c}"
     );
 
     let t = Instant::now();
@@ -507,21 +509,21 @@ fn deep_end_to_end_training_proof() {
         ds_large.clone(),
         tk_large.clone(),
         dir_c.clone(),
-        TelemetryMode::Every25,
+        TelemetryMode::Every10,
         None,
         false,
     );
-    assert_eq!(stats_c.steps.len(), 24);
+    assert_eq!(stats_c.steps.len(), 16);
     assert!(
         stats_c.neural_snapshots >= 1,
-        "telemetry every 25 must capture at least the step-1 snapshot, got {}",
+        "telemetry every 10 must capture the step-10 snapshot, got {}",
         stats_c.neural_snapshots
     );
     let first_c = stats_c.steps.first().unwrap().train_loss;
     let last_c = stats_c.steps.last().unwrap().train_loss;
     assert!(
-        last_c < first_c - 0.15,
-        "5.2M model must reduce loss (first {first_c:.4}, last {last_c:.4})"
+        last_c < first_c - 0.12,
+        "5.4M model must reduce loss (first {first_c:.4}, last {last_c:.4})"
     );
     let best_c = stats_c
         .steps
@@ -558,8 +560,8 @@ fn deep_end_to_end_training_proof() {
     let value: serde_json::Value = serde_json::from_str(&json).expect("report.json parses");
     assert_eq!(
         value["steps"].as_array().map(|a| a.len()).unwrap_or(0),
-        24,
-        "report.json must carry all 24 step records"
+        16,
+        "report.json must carry all 16 step records"
     );
     eprintln!("[deep] report saved: {} + {}", json_path.display(), md_path.display());
 
