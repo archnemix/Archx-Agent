@@ -21,3 +21,4 @@ pub mod storage;
 pub mod style;
 pub mod transcripts;
 pub mod usage;
+pub mod verified_copy;

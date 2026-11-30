@@ -11,7 +11,7 @@ Status: in progress. Do not mark complete until tested and included in a rebuilt
 - [ ] Separate General, Personalisation, Storage and Memory settings with clear subpages; keep launcher controls in launcher and app controls in the app, without duplicates.
 - [ ] Add optional names for the user and Agent, persisted and clearly scoped.
 - [ ] Implement user-selectable storage locations per app and launcher, a stable configuration index, and safe recoverable copy/verify/commit/delete migration, including crash recovery and no destructive overwrite.
-- [ ] Add a proper persistent chat database and an Agent memory/storage model; use separate default application-data directories per app and launcher, with safe migration from existing data.
+- [ ] Add a proper persistent chat database and an Agent memory/storage model; use separate default application-data directories per app and launcher, with safe migration from existing data. SQLite is the selected design; implementation and migration gates are in SQLite_Storage.md.
 - [ ] Add an honest About page: made by Archnemix, public open-source code, no unsupported claims about who made it.
 - [ ] Verify behavior, storage recovery and secret redaction; rebuild and publish the Windows executable.
 
