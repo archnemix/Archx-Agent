@@ -7,7 +7,7 @@ use std::sync::atomic::{Ordering};
 use std::time::{Duration, Instant};
 use candle_core::{Device, Tensor};
 use candle_nn::{VarMap};
-use crate::config::{ComputeTarget, RunConfig};
+use crate::config::{ComputeTarget, ModelSubcategory, RunConfig};
 use crate::data::{PreparedDataset};
 use crate::compute::{HardwareProfile, OptimizationPlan, run_wgsl_tiled_sgemm};
 use crate::engine::optim::{StepOptimizer, scheduled_lr};
@@ -64,7 +64,17 @@ where
     };
     run_cfg.model.init_seed = weight_seed;
     run_cfg.model.prng_algorithm = prng_algo;
-    let model_cfg = run_cfg.model.sanitized();
+    // Encoder & Representation lab: bidirectional attention + a reserved mask id (the
+    // tokenizer never emits it) — the training objective becomes masked-token prediction.
+    let encoder_mode = run_cfg.model_subcategory == ModelSubcategory::EncoderOnly;
+    let mut model_cfg = run_cfg.model.sanitized();
+    let mask_id: u32 = if encoder_mode {
+        model_cfg.bidirectional = true;
+        model_cfg.vocab_size += 1;
+        model_cfg.vocab_size as u32 - 1
+    } else {
+        0
+    };
 
     std::fs::create_dir_all(&run_dir)
         .map_err(|_| format!("Could not create run folder {}", run_dir.display()))?;
@@ -400,15 +410,39 @@ where
                 )
                 .map_err(|e| format!("Batch construction failed: {e}"))?;
 
-                let fwd = model
-                    .forward_step_chunked(
-                        &x_batch,
-                        Some(&y_batch),
-                        run_cfg.hyper.label_smoothing,
-                        ce_chunk,
-                        Some(&mut stoch_rng),
-                    )
-                    .map_err(|e| format!("Forward pass failed at step {step}: {e}"))?;
+                let fwd = if encoder_mode {
+                    let s = seq_len;
+                    let x_flat = x_batch
+                        .flatten_all()
+                        .and_then(|t| t.to_vec1::<u32>())
+                        .map_err(|e| format!("Batch read failed: {e}"))?;
+                    let b = x_flat.len() / s.max(1);
+                    let mut masked_ids = x_flat.clone();
+                    let mut mp = vec![0.0f32; masked_ids.len()];
+                    for (i, v) in masked_ids.iter_mut().enumerate() {
+                        if stoch_rng.next_f32() < 0.15 {
+                            *v = mask_id;
+                            mp[i] = 1.0;
+                        }
+                    }
+                    let mx = Tensor::from_vec(masked_ids, (b, s), &device)
+                        .map_err(|e| format!("Masked batch build failed: {e}"))?;
+                    let mt = Tensor::from_vec(mp, (b, s), &device)
+                        .map_err(|e| format!("Mask indicator build failed: {e}"))?;
+                    model
+                        .forward_masked_token_step(&mx, &x_batch, &mt, Some(&mut stoch_rng))
+                        .map_err(|e| format!("Forward pass failed at step {step}: {e}"))?
+                } else {
+                    model
+                        .forward_step_chunked(
+                            &x_batch,
+                            Some(&y_batch),
+                            run_cfg.hyper.label_smoothing,
+                            ce_chunk,
+                            Some(&mut stoch_rng),
+                        )
+                        .map_err(|e| format!("Forward pass failed at step {step}: {e}"))?
+                };
 
                 let micro_total = fwd.total_loss.expect("targets supplied");
                 let micro_ce = fwd
@@ -475,6 +509,8 @@ where
                     batch_size,
                     seq_len,
                     &device,
+                    encoder_mode,
+                    mask_id,
                 ))
             } else {
                 None
@@ -629,6 +665,8 @@ fn evaluate_validation(
     batch_size: usize,
     seq_len: usize,
     device: &Device,
+    encoder_mode: bool,
+    mask_id: u32,
 ) -> f32 {
     let take = val_windows.len().min(batch_size.max(2));
     if take == 0 {
@@ -638,11 +676,43 @@ fn evaluate_validation(
     let mut y_vals = Vec::with_capacity(take * seq_len);
     for win in val_windows.iter().take(take) {
         x_vals.extend_from_slice(&win[..seq_len]);
-        y_vals.extend_from_slice(&win[1..seq_len + 1]);
+        if encoder_mode {
+            // deterministic validation mask: every 7th token (same on every evaluation)
+            for (k, v) in x_vals[x_vals.len() - seq_len..].iter().enumerate() {
+                y_vals.push(*v);
+            }
+        } else {
+            y_vals.extend_from_slice(&win[1..seq_len + 1]);
+        }
     }
     let Ok(x) = Tensor::from_vec(x_vals, (take, seq_len), device) else {
         return 0.0;
     };
+    if encoder_mode {
+        let mut mx_vals = x_vals.clone();
+        let mut mp = vec![0.0f32; mx_vals.len()];
+        for (k, v) in mx_vals.iter_mut().enumerate() {
+            if k % 7 == 0 {
+                *v = mask_id;
+                mp[k] = 1.0;
+            }
+        }
+        let Ok(mx) = Tensor::from_vec(mx_vals, (take, seq_len), device) else {
+            return 0.0;
+        };
+        let Ok(mt) = Tensor::from_vec(mp, (take, seq_len), device) else {
+            return 0.0;
+        };
+        let Ok(yt) = Tensor::from_vec(y_vals, (take, seq_len), device) else {
+            return 0.0;
+        };
+        return model
+            .forward_masked_token_step(&mx, &yt, &mt, None)
+            .ok()
+            .and_then(|out| out.ce_loss)
+            .and_then(|ce| ce.to_scalar::<f32>().ok())
+            .unwrap_or(0.0);
+    }
     let Ok(y) = Tensor::from_vec(y_vals, (take, seq_len), device) else {
         return 0.0;
     };

@@ -1111,6 +1111,8 @@ impl App {
                     let d = crate::labs::Lab::for_id(lab);
                     self.cfg.tokenizer.kind = d.default_tokenizer;
                     self.cfg.preset = d.default_preset;
+                    self.cfg.model_subcategory = d.default_subcategory;
+                    self.cfg.model.routing = d.default_subcategory.to_routing();
                 }
             }
             Message::OpenLab(lab) => {
@@ -1118,6 +1120,8 @@ impl App {
                 let d = crate::labs::Lab::for_id(lab);
                 self.cfg.tokenizer.kind = d.default_tokenizer;
                 self.cfg.preset = d.default_preset;
+                self.cfg.model_subcategory = d.default_subcategory;
+                self.cfg.model.routing = d.default_subcategory.to_routing();
                 self.lab_open = true;
             }
             Message::SelectUiComplexity(tier) => {

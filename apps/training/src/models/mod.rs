@@ -156,8 +156,11 @@ impl TransformerModel {
             Some(sb.linear("lm_head", cfg.d_model, cfg.vocab_size, false, 1.0)?)
         };
         let cached_mask_seq = cfg.seq_len.max(256);
-        let cached_causal_mask =
-            build_causal_mask(cached_mask_seq, cfg.sliding_window, &device)?;
+        let cached_causal_mask = if cfg.bidirectional {
+            build_full_mask(cached_mask_seq, &device)?
+        } else {
+            build_causal_mask(cached_mask_seq, cfg.sliding_window, &device)?
+        };
 
         Ok(Self {
             cfg,
@@ -223,6 +226,8 @@ impl TransformerModel {
             self.cached_causal_mask
                 .narrow(2, 0, seq)?
                 .narrow(3, 0, seq)
+        } else if self.cfg.bidirectional {
+            build_full_mask(seq, &self.device)
         } else {
             build_causal_mask(seq, self.cfg.sliding_window, &self.device)
         }
@@ -414,6 +419,33 @@ impl TransformerModel {
         training_rng: Option<&mut Rng>,
     ) -> CandleResult<ForwardOutput> {
         self.forward_step_chunked(input_ids, targets, label_smoothing, 0, training_rng)
+    }
+
+    /// Bidirectional-encoder training step: the model sees `masked_input` (original tokens with
+    /// the masked slots replaced by the reserved mask id) and is scored ONLY on the masked
+    /// positions against `targets` (the original, unmasked token ids).
+    pub fn forward_masked_token_step(
+        &self,
+        masked_input: &Tensor,
+        targets: &Tensor,
+        mask_positions: &Tensor,
+        training_rng: Option<&mut Rng>,
+    ) -> CandleResult<ForwardOutput> {
+        let (b, seq) = masked_input.dims2()?;
+        let (h, aux_total, agg_expert_counts) = self.forward_trunk(masked_input, training_rng)?;
+        let h_flat = h.reshape((b * seq, self.cfg.d_model))?;
+        let logits = self
+            .project_2d_hidden_to_logits(&h_flat)?
+            .reshape((b, seq, self.cfg.vocab_size))?;
+        let ce = masked_token_cross_entropy(&logits, targets, mask_positions)?;
+        let total = (&ce + &aux_total)?;
+        Ok(ForwardOutput {
+            logits,
+            ce_loss: Some(ce),
+            aux_loss: aux_total,
+            total_loss: Some(total),
+            expert_counts: agg_expert_counts,
+        })
     }
 
     /// Runs a forward step with optional chunked LM-head cross-entropy (`ce_chunk_tokens > 0`).

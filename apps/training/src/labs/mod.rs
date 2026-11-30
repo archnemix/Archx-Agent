@@ -57,7 +57,7 @@ impl LabId {
         match self {
             LabId::LanguageReasoning => "Live engine",
             LabId::CodeAgentic => "Live engine",
-            LabId::EncoderRepresentation => "Engine · next slice",
+            LabId::EncoderRepresentation => "Live engine",
             LabId::SsmLinearTime => "Engine · next slice",
             LabId::VisionDiffusion => "Engine · next slice",
             LabId::SpeechAudioRl => "Blueprint",
@@ -65,7 +65,7 @@ impl LabId {
     }
 
     pub fn has_live_engine(self) -> bool {
-        matches!(self, LabId::LanguageReasoning | LabId::CodeAgentic)
+        matches!(self, LabId::LanguageReasoning | LabId::CodeAgentic | LabId::EncoderRepresentation)
     }
 
     /// One-glyph mark for the gallery card.
@@ -114,6 +114,8 @@ pub struct Lab {
     pub default_tokenizer: crate::config::TokenizerKind,
     /// Suggested starting preset.
     pub default_preset: crate::config::Preset,
+    /// Suggested model subcategory (the Encoder lab opens on the bidirectional encoder).
+    pub default_subcategory: crate::config::ModelSubcategory,
     /// Metric labels shown in the lab's Evaluate stage.
     pub metrics: &'static [&'static str],
 }
@@ -131,6 +133,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Nano,
+                default_subcategory: crate::config::ModelSubcategory::DenseDecoder,
                 metrics: &["train loss", "val loss", "perplexity", "tokens/s"],
             },
             LabId::CodeAgentic => Lab {
@@ -143,6 +146,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Nano,
+                default_subcategory: crate::config::ModelSubcategory::DenseDecoder,
                 metrics: &["train loss", "val loss", "code eval (pass-rate)", "tokens/s"],
             },
             LabId::EncoderRepresentation => Lab {
@@ -155,6 +159,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Micro,
+                default_subcategory: crate::config::ModelSubcategory::EncoderOnly,
                 metrics: &["train loss", "val loss", "embedding cosine sim"],
             },
             LabId::SsmLinearTime => Lab {
@@ -167,6 +172,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Nano,
+                default_subcategory: crate::config::ModelSubcategory::DenseDecoder,
                 metrics: &["train loss", "val loss", "tokens/s"],
             },
             LabId::VisionDiffusion => Lab {
@@ -179,6 +185,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Nano,
+                default_subcategory: crate::config::ModelSubcategory::DenseDecoder,
                 metrics: &["reconstruction loss", "flow-match loss", "FID (eval)"],
             },
             LabId::SpeechAudioRl => Lab {
@@ -191,6 +198,7 @@ impl Lab {
                 ],
                 default_tokenizer: crate::config::TokenizerKind::ByteLevelBpe,
                 default_preset: crate::config::Preset::Nano,
+                default_subcategory: crate::config::ModelSubcategory::DenseDecoder,
                 metrics: &["policy reward (RL)", "val loss"],
             },
         }
@@ -223,10 +231,10 @@ mod tests {
     }
 
     #[test]
-    fn live_engines_cover_the_language_and_code_labs() {
+    fn live_engines_cover_the_language_code_and_encoder_labs() {
         assert!(LabId::LanguageReasoning.has_live_engine());
         assert!(LabId::CodeAgentic.has_live_engine());
-        assert!(!LabId::EncoderRepresentation.has_live_engine());
+        assert!(LabId::EncoderRepresentation.has_live_engine());
         assert!(!LabId::SsmLinearTime.has_live_engine());
         assert!(!LabId::VisionDiffusion.has_live_engine());
         assert!(!LabId::SpeechAudioRl.has_live_engine());

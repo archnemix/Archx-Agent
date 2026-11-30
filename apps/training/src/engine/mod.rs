@@ -125,7 +125,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{Preset, Routing, TokenizerKind};
+    use crate::config::{ModelSubcategory, Preset, Routing, TokenizerKind};
     use crate::dataset::load_local_or_builtin;
 
     #[test]
@@ -420,3 +420,48 @@ mod tests {
     }
 }
 
+    #[test]
+    fn encoder_only_pipeline_learns_masked_token_prediction() {
+        let mut cfg = RunConfig::default();
+        cfg.preset = Preset::Nano;
+        cfg.model_subcategory = ModelSubcategory::EncoderOnly;
+        cfg.tokenizer.kind = TokenizerKind::CharLevel;
+        cfg.tokenizer.vocab_size = 128;
+        cfg.model = crate::config::TransformerConfig::from_preset(Preset::Nano, Routing::Dense);
+        cfg.model.n_layers = 2;
+        cfg.model.d_model = 48;
+        cfg.model.n_heads = 4;
+        cfg.model.n_kv_heads = 2;
+        cfg.model.d_ff = 96;
+        cfg.model.seq_len = 32;
+        cfg.hyper.batch_size = 4;
+        cfg.hyper.total_steps = 40;
+        cfg.hyper.warmup_steps = 4;
+        cfg.hyper.lr = 1e-2;
+        cfg.hyper.eval_every = 20;
+        cfg.hyper.compute_threads = 2;
+
+        let ds = load_local_or_builtin(&cfg.dataset).expect("dataset");
+        let tk = LabTokenizer::train_or_load(&cfg.tokenizer, &ds.train_docs).expect("tokenizer");
+
+        let dir =
+            std::env::temp_dir().join(format!("archx-e2e-encoder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let control = TrainControl::new(TelemetryMode::Off, 0);
+
+        let mut losses = Vec::new();
+        execute_training_pipeline(cfg, ds, tk, dir, control, |ev| match ev {
+            TrainEvent::Step { point, .. } => losses.push(point.train_loss),
+            _ => {}
+        })
+        .expect("encoder pipeline succeeds");
+
+        assert_eq!(losses.len(), 40);
+        assert!(
+            losses.last().copied().unwrap() < losses.first().copied().unwrap() - 0.4,
+            "encoder masked-token loss must clearly reduce over 40 steps (first {:.4}, last {:.4})",
+            losses.first().unwrap(),
+            losses.last().unwrap()
+        );
+    }
+}

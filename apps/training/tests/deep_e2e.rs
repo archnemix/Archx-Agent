@@ -14,6 +14,8 @@
 //!   6. Train a ~5.4M-param model (4L x 256d, FFN 1536) for 16 steps on the large
 //!      corpus with telemetry, then build + save + verify the run report
 //!      (report.json + report.md) exactly like the app does on `Finished`.
+//!   7. Train a bidirectional encoder (Encoder & Representation lab) with the
+//!      masked-token prediction objective and verify its loss reduces too.
 //!
 //! Every phase asserts on real outputs: token counts, sha256, loss reduction,
 //! neural snapshots, checkpoint files, resume metadata, generated text, report files.
@@ -23,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use archx_training::config::{
-    DatasetSource, Preset, Routing, RunConfig, TokenizerKind,
+    DatasetSource, ModelSubcategory, Preset, Routing, RunConfig, TokenizerKind,
 };
 use archx_training::data::{load_local_or_builtin, PreparedDataset};
 use archx_training::engine::report::{build_report, save_report};
@@ -576,6 +578,45 @@ fn deep_end_to_end_training_proof() {
         "report.json must carry all 16 step records"
     );
     s!("[deep] run report saved: {} + {}", json_path.display(), md_path.display());
+
+    // ── Phase 7: bidirectional encoder (Encoder & Representation lab) ─────────────────
+    eprintln!("[deep] phase 6: bidirectional encoder (masked-token objective)");
+    let mut cfg_d = base_cfg("deep-encoder", &small_path, &ds_small);
+    cfg_d.model_subcategory = ModelSubcategory::EncoderOnly;
+    cfg_d.model.n_layers = 3;
+    cfg_d.model.d_model = 96;
+    cfg_d.model.n_heads = 6;
+    cfg_d.model.n_kv_heads = 6;
+    cfg_d.model.d_ff = 384;
+    cfg_d.hyper.total_steps = 20;
+    cfg_d.hyper.warmup_steps = 4;
+    cfg_d.hyper.lr = 1e-2;
+    let dir_d = root.join("run-encoder");
+    let params_d = cfg_d.predict_sizes().total_params;
+    eprintln!("[deep] encoder params: {}", format_params(params_d));
+    let t = Instant::now();
+    let stats_d = run_pipeline(
+        cfg_d,
+        ds_small.clone(),
+        tk_small.clone(),
+        dir_d,
+        TelemetryMode::Off,
+        None,
+        false,
+    );
+    assert_eq!(stats_d.steps.len(), 20);
+    let first_d = stats_d.steps.first().unwrap().train_loss;
+    let last_d = stats_d.steps.last().unwrap().train_loss;
+    assert!(
+        last_d < first_d - 0.4,
+        "bidirectional encoder masked-token loss must reduce (first {first_d:.4}, last {last_d:.4})"
+    );
+    s!(
+        "[deep] bidirectional encoder done in {:?}: masked-token loss {:.4} -> {:.4}",
+        t.elapsed(),
+        first_d,
+        last_d
+    );
 
     s!(
         "[deep] ALL DEEP E2E PHASES PASSED in {:?}",

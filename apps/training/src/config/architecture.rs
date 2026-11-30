@@ -237,6 +237,10 @@ pub struct TransformerConfig {
     #[serde(default)]
     pub final_logit_softcap: f32, // 0.0 = disabled; e.g. 30.0 = output logit tanh softcap
     pub routing: Routing,
+    /// Bidirectional attention (no causal mask) — the Encoder & Representation lab
+    /// trains this with a masked-token prediction objective.
+    #[serde(default)]
+    pub bidirectional: bool,
     pub moe: MoEConfig,
     pub init_dist: InitDist,
     pub init_std: f32,
@@ -292,6 +296,7 @@ impl TransformerConfig {
             attn_logit_softcap: 0.0,
             final_logit_softcap: 0.0,
             routing,
+            bidirectional: false,
             moe: MoEConfig::default(),
             init_dist: InitDist::TruncatedNormal,
             init_std: 0.02,

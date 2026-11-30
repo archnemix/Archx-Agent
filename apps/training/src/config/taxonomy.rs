@@ -90,7 +90,7 @@ impl ModelSubcategory {
     }
 
     pub fn is_enabled(self) -> bool {
-        matches!(self, Self::DenseDecoder | Self::SparseMoeDecoder)
+        matches!(self, Self::DenseDecoder | Self::SparseMoeDecoder | Self::EncoderOnly)
     }
 
     pub fn to_routing(self) -> Routing {

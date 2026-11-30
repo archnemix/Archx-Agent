@@ -259,3 +259,34 @@ pub(crate) fn masked_cross_entropy(
     }
 }
 
+/// Cross-entropy averaged ONLY over positions where `mask_positions` is 1 (the masked tokens)
+/// — the bidirectional encoder's training objective (predict masked tokens from full context).
+pub(crate) fn masked_token_cross_entropy(
+    logits: &Tensor,
+    targets: &Tensor,
+    mask_positions: &Tensor,
+) -> CandleResult<Tensor> {
+    let (b, seq, vocab_size) = logits.dims3()?;
+    let n = b * seq;
+    let flat_logits = logits.reshape((n, vocab_size))?;
+    let flat_targets = targets.flatten_all()?.to_vec1::<u32>()?;
+    let flat_mask = mask_positions.flatten_all()?.to_vec1::<f32>()?;
+
+    let mut idx: Vec<u32> = Vec::new();
+    let mut tgt: Vec<u32> = Vec::new();
+    for (i, (&tok, &m)) in flat_targets.iter().zip(flat_mask.iter()).enumerate() {
+        if m > 0.5 && (tok as usize) < vocab_size {
+            idx.push(i as u32);
+            tgt.push(tok);
+        }
+    }
+    if idx.is_empty() {
+        return Tensor::zeros((), DType::F32, logits.device());
+    }
+    let idx_t = Tensor::from_vec(idx, idx.len(), logits.device())?;
+    let tgt_t = Tensor::from_vec(tgt, tgt.len(), logits.device())?;
+    let sel = flat_logits.index_select(&idx_t, 0)?;
+    let log_probs = ops::log_softmax(&sel, D::Minus1)?;
+    candle_nn::loss::nll(&log_probs, &tgt_t)
+}
+

@@ -1,6 +1,6 @@
 //! Purpose: Causal self-attention: MHA/GQA/MQA projections, QK-norm, RoPE application, causal + sliding-window masks, softcaps, KV repetition.
 
-use candle_core::{Device, Result as CandleResult, Tensor, D};
+use candle_core::{D, DType, Device, Result as CandleResult, Tensor};
 use candle_nn::{LayerNorm, Linear, Module, ops};
 use crate::config::{TransformerConfig};
 use crate::models::{RotaryCache, SeededBuilder};
@@ -214,6 +214,12 @@ pub(crate) fn build_causal_mask(seq: usize, sliding_window: usize, device: &Devi
         }
     }
     Tensor::from_vec(vals, (1, 1, seq, seq), device)
+}
+
+/// Full-attention mask (all zeros): every position attends to every other position —
+/// used by the bidirectional encoder (no causal / sliding-window restriction).
+pub(crate) fn build_full_mask(seq: usize, device: &Device) -> CandleResult<Tensor> {
+    Tensor::zeros((1, 1, seq, seq), DType::F32, device)
 }
 
 pub(crate) fn build_sinusoidal_table(max_seq: usize, d_model: usize, device: &Device) -> CandleResult<Tensor> {
