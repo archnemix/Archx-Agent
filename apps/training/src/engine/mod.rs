@@ -418,7 +418,6 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(dir);
     }
-}
 
     #[test]
     fn encoder_only_pipeline_learns_masked_token_prediction() {
