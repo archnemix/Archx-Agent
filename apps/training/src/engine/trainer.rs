@@ -678,18 +678,19 @@ fn evaluate_validation(
         x_vals.extend_from_slice(&win[..seq_len]);
         if encoder_mode {
             // deterministic validation mask: every 7th token (same on every evaluation)
-            for (k, v) in x_vals[x_vals.len() - seq_len..].iter().enumerate() {
+            for v in x_vals[x_vals.len() - seq_len..].iter() {
                 y_vals.push(*v);
             }
         } else {
             y_vals.extend_from_slice(&win[1..seq_len + 1]);
         }
     }
+    let x_owned = if encoder_mode { x_vals.clone() } else { Vec::new() };
     let Ok(x) = Tensor::from_vec(x_vals, (take, seq_len), device) else {
         return 0.0;
     };
     if encoder_mode {
-        let mut mx_vals = x_vals.clone();
+        let mut mx_vals = x_owned;
         let mut mp = vec![0.0f32; mx_vals.len()];
         for (k, v) in mx_vals.iter_mut().enumerate() {
             if k % 7 == 0 {

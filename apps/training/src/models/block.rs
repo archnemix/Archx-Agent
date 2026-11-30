@@ -283,8 +283,10 @@ pub(crate) fn masked_token_cross_entropy(
     if idx.is_empty() {
         return Tensor::zeros((), DType::F32, logits.device());
     }
-    let idx_t = Tensor::from_vec(idx, idx.len(), logits.device())?;
-    let tgt_t = Tensor::from_vec(tgt, tgt.len(), logits.device())?;
+    let n_idx = idx.len();
+    let n_tgt = tgt.len();
+    let idx_t = Tensor::from_vec(idx, n_idx, logits.device())?;
+    let tgt_t = Tensor::from_vec(tgt, n_tgt, logits.device())?;
     let sel = flat_logits.index_select(&idx_t, 0)?;
     let log_probs = ops::log_softmax(&sel, D::Minus1)?;
     candle_nn::loss::nll(&log_probs, &tgt_t)
