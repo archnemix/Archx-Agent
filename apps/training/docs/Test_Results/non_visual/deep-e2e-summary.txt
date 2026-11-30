@@ -1,0 +1,11 @@
+[deep] phase 1: preparing corpora (small / medium / large)
+[deep] prepared in 137.392169ms: small 1360 train/240 val (479227 B, sha f02de705...), medium 3400 train, large 8500 train (dedupe small: 50 dropped)
+[deep] tokenizers in 1.207206417s: bpe ids=65/250 chars (round-trip lossless), char ids=252
+[deep] dataset tokens: small 408844, large 2542053
+[deep] 1.4M part 1 (stop@12) done in 147.660334107s: loss 4.9139 -> 2.8728, resume bundle on disk (12/40), neural snapshots: 2
+[deep] 1.4M part 2 (RESUMED from disk) done in 337.67522755s: loss 2.9630 -> 2.4766 over steps 13-40, latest checkpoint saved
+[deep] 4.3M run done in 398.754392653s: loss 4.8381 -> 2.9218
+[deep] generation from trained checkpoint in 43.060113648s: "eeindsle osho anhnd.tlhrebhc u.ghseaaltotawet rohtiii goiy euasst. fbwsnissnped drecngtctdla lan"
+[deep] 5.4M run done in 421.864311609s: loss 4.8988 -> 2.9293, neural snapshots: 2
+[deep] run report saved: /tmp/archx-deep-e2e-3266-1796048650/run-5m/report.json + /tmp/archx-deep-e2e-3266-1796048650/run-5m/report.md
+[deep] ALL DEEP E2E PHASES PASSED in 1350.973573468s
