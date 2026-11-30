@@ -249,6 +249,23 @@ src/
         └── settings.rs        # Hardware/Keys/Storage/Compute
 ```
 
+**R3 status (Encoder & Representation lab — engine live).**
+- ✅ **Bidirectional encoder engine** (`TransformerConfig.bidirectional`): full-attention
+  (zero mask) through the existing blocks — no causal or sliding-window restriction.
+- ✅ **Masked-token prediction objective**: the trainer reserves one extra vocab row as
+  the mask id (the tokenizer never emits it), randomly masks ~15% of tokens per
+  micro-batch, and scores cross-entropy ONLY on masked positions
+  (`masked_token_cross_entropy`); validation uses a deterministic every-7th-token mask.
+- ✅ **Wired live**: `ModelSubcategory::EncoderOnly` ("Bidirectional Encoder") is enabled
+  in the Model Family picker; the Encoder & Representation lab now reports a Live engine
+  and opens on the encoder subcategory (`Lab::default_subcategory` is applied by
+  SelectLab/OpenLab, routing kept in sync).
+- ✅ **Proven**: `encoder_only_pipeline_learns_masked_token_prediction` (40-step pipeline
+  test) and the deep E2E encoder phase — latest run: masked-token loss 4.9438 → 2.9560
+  in 20 steps / 91 s on CI hardware; 196 workspace tests green.
+- ⏳ Remaining R3: classification/embedding head + Evaluate metrics for the encoder
+  (cosine sim), SSM lab engine slice.
+
 ## 4. Data Flow
 
 ```
