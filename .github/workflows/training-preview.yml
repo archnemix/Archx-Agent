@@ -6,6 +6,7 @@ on:
     branches: ['arena/*', 'app/**']
     paths:
       - 'apps/training/src/**'
+      - 'apps/training/tests/**'
       - 'apps/training/Cargo.toml'
       - 'apps/training/build.rs'
       - 'apps/training/app.toml'
