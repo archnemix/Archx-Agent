@@ -159,6 +159,7 @@ fn layer(
     offset: usize,
     active: usize,
 ) -> Element<'static, Message> {
+    let label = label.to_string();
     let mut row = row![text(label).size(9.5).color(style::MUTED_2)]
         .spacing(6)
         .align_y(iced::Alignment::Center);

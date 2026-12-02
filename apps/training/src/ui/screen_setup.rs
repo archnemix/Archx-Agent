@@ -68,6 +68,16 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     let data_ok = app.dataset.is_some();
     let toks_ok = app.tokenizer.is_some();
+    let go_train: Element<'static, Message> = button(
+        text("Go to Train \u{2192}")
+            .size(12)
+            .font(style::STRONG)
+            .color(style::BLACK),
+    )
+    .padding([7, 14])
+    .on_press(Message::SelectStage(PipelineStage::Train))
+    .style(style::primary_button)
+    .into();
     let setup_note = column![
         row![
             text("Setup \u{2014} prepare the run (nothing trains here)")
@@ -84,16 +94,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             text(format!("\u{2713} {} params", format_count(app.cfg.predict_sizes().total_params)))
                 .size(10.5)
                 .color(style::OK),
-            button(
-                text("Go to Train \u{2192}")
-                    .size(12)
-                    .font(style::STRONG)
-                    .color(style::BLACK),
-            )
-            .padding([7, 14])
-            .on_press(Message::SelectStage(PipelineStage::Train))
-            .style(style::primary_button)
-            .into(),
+            go_train,
         ]
         .align_y(Center)
         .spacing(10),
