@@ -64,8 +64,14 @@ pub fn view(app: &App) -> Element<'_, Message> {
         active_state(app, resumable)
     };
 
+    let train_note = text("Train \u{2014} where the run happens: start, watch, pause, save checkpoints. Model shape, data & hardware are set in Setup.")
+        .size(11)
+        .color(style::MUTED)
+        .padding([0, 4]);
+
     let page = column![
         topbar,
+        train_note,
         scrollable(container(body).width(Fill).center_x(Fill))
             .width(Fill)
             .height(Fill)
@@ -468,12 +474,12 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
         space().height(16),
         row![
             toggle_row(
-                "Neural activity — watch the parameters change (live)",
+                "Neural activity — LIVE watch the parameters change (updates every step)",
                 neural_on,
                 Message::SelectTelemetryMode(if neural_on {
                     crate::telemetry::TelemetryMode::Off
                 } else {
-                    crate::telemetry::TelemetryMode::Every25
+                    crate::telemetry::TelemetryMode::Live
                 }),
             ),
             space().width(Fill),

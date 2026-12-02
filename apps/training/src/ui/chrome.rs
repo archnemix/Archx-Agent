@@ -230,7 +230,7 @@ pub fn nav_row(
 }
 
 /// Read-only key/value row (`Label` left in grey, `Value` right in white).
-pub fn stat_row(label: &'static str, value: impl Into<String>) -> Element<'static, Message> {
+pub fn stat_row(label: impl Into<String>, value: impl Into<String>) -> Element<'static, Message> {
     container(
         row![
             text(label).size(13.5).color(style::GREY).width(Fill),
@@ -511,6 +511,33 @@ pub fn pill_choice_row(
     .into()
 }
 
+/// Same as `pill_choice_row` but with dynamic (`String`) labels/values.
+pub fn pill_choice_row_dyn(
+    label: impl Into<String>,
+    choices: Vec<(String, bool, Message)>,
+) -> Element<'static, Message> {
+    let mut pills = row![].spacing(5).align_y(Center);
+    for (lbl, active, msg) in choices {
+        pills = pills.push(
+            button(text(lbl).size(11.5))
+                .padding([4, 10])
+                .on_press(msg)
+                .style(move |t, s| style::mini_toggle(active, t, s)),
+        );
+    }
+    container(
+        row![
+            text(label.into()).size(13.5).color(style::WHITE).width(Fill),
+            pills,
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([9, 16])
+    .into()
+}
+
 /// Quiet progressive-disclosure row (`Advanced` with rotating chevron).
 pub fn disclosure_row(label: &'static str, open: bool, msg: Message) -> Element<'static, Message> {
     button(
@@ -743,15 +770,77 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
 
     // The Training Studio surfaces carry the pipeline ribbon + lab context above the content.
     let content: Element<'_, Message> = if app.surface == Surface::Pipeline {
-        let (pipeline, running) = app.derive_pipeline_state();
+        let (_, running) = app.derive_pipeline_state();
         let run_label = app
             .runs
             .iter()
             .find(|r| r.id == app.active_run_id)
             .map(|r| r.slug.clone())
             .unwrap_or_default();
-        let step_cursor = app.history.last().map(|p| p.step);
-        let ribbon = crate::ui::pipeline_canvas::ribbon(pipeline, running, run_label, step_cursor);
+        let fmt_count = crate::config::format_count;
+        let best_loss = app
+            .history
+            .iter()
+            .map(|p| p.train_loss)
+            .fold(f32::INFINITY, f32::min);
+        let facts = crate::ui::pipeline_canvas::RibbonFacts {
+            source: app
+                .dataset
+                .as_ref()
+                .map(|d| format!("{} docs", fmt_count(d.train_docs.len()))),
+            split: app.dataset.as_ref().map(|_| {
+                format!(
+                    "{}/{} train / val",
+                    app.cfg.dataset.train_pct, app.cfg.dataset.val_pct
+                )
+            }),
+            tokens: app.tokenizer.as_ref().map(|tk| {
+                let toks = app
+                    .estimated_corpus_tokens()
+                    .map(fmt_count)
+                    .unwrap_or_default();
+                format!("{} tokens \u{00b7} vocab {}", toks, fmt_count(tk.vocab_size()))
+            }),
+            model: format!(
+                "{} params",
+                fmt_count(app.cfg.predict_sizes().total_params)
+            ),
+            hardware: if app.live_hardware.has_real_gpu()
+                && app.cfg.hardware_exec.target == crate::config::ComputeTarget::Gpu
+            {
+                app.live_hardware
+                    .hardware_gpus()
+                    .first()
+                    .map(|g| g.name.clone())
+                    .unwrap_or_else(|| "GPU".to_owned())
+            } else {
+                format!("CPU \u{00b7} {} threads", app.cfg.hyper.compute_threads)
+            },
+            run: app.history.last().map(|p| {
+                if running.is_some() {
+                    format!("step {} / {}", p.step, app.cfg.hyper.total_steps)
+                } else {
+                    format!("{} steps \u{00b7} best {:.2}", p.step, best_loss)
+                }
+            }),
+            data_done: app.dataset.is_some(),
+            tokens_done: app.tokenizer.is_some(),
+            run_done: !app.history.is_empty() && !app.training_busy,
+            run_running: running.is_some(),
+            trained: !app.history.is_empty(),
+        };
+        let active = match app.surface {
+            Surface::Playground => 6,
+            Surface::NeuralLive => 5,
+            _ => match app.stage {
+                PipelineStage::Data => 0,
+                PipelineStage::Tokenizer => 2,
+                PipelineStage::Architecture | PipelineStage::Repro => 3,
+                PipelineStage::Hardware => 4,
+                PipelineStage::Train => 5,
+            },
+        };
+        let ribbon = crate::ui::pipeline_canvas::ribbon(&facts, active, run_label);
         let lab_pills: Vec<(&'static str, bool, Message)> = crate::labs::LabId::ALL
             .iter()
             .map(|l| (l.short_name(), app.lab == *l, Message::SelectLab(*l)))

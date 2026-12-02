@@ -75,6 +75,11 @@ fn live_pane(app: &App) -> Element<'_, Message> {
             app.telemetry_mode == TelemetryMode::OnPauseOnly,
             Message::SelectTelemetryMode(TelemetryMode::OnPauseOnly),
         ),
+        (
+            "Live",
+            app.telemetry_mode == TelemetryMode::Live,
+            Message::SelectTelemetryMode(TelemetryMode::Live),
+        ),
     ];
 
     let tiles: Element<'_, Message> = if let Some(snap) = &app.latest_neural {

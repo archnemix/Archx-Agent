@@ -22,8 +22,8 @@ use crate::hardware::compute_workload_tiers;
 use crate::rng::PrngAlgorithm;
 use crate::views::{
     banner_notice, disclosure_row, group_footer, group_title, grouped_card, metric_strip,
-    picker_row, picker_row_gated, pill_choice_row, segmented_bar, stat_row, stepper_row,
-    surface_card, toggle_row,
+    picker_row, picker_row_gated, pill_choice_row, pill_choice_row_dyn, segmented_bar, stat_row,
+    stepper_row, surface_card, toggle_row,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -66,10 +66,63 @@ pub fn view(app: &App) -> Element<'_, Message> {
         Tab::Vault => vault_tab(app),
     };
 
-    let form = column![banner_notice(app), section, space().height(36)]
-        .spacing(16)
-        .max_width(600)
-        .padding([8, 24]);
+    let data_ok = app.dataset.is_some();
+    let toks_ok = app.tokenizer.is_some();
+    let setup_note = column![
+        row![
+            text("Setup \u{2014} prepare the run (nothing trains here)")
+                .size(14)
+                .font(style::STRONG)
+                .color(style::WHITE),
+            space().width(Fill),
+            text(if data_ok { "\u{2713} data" } else { "\u{25CB} data" })
+                .size(10.5)
+                .color(if data_ok { style::OK } else { style::MUTED }),
+            text(if toks_ok { "\u{2713} tokens" } else { "\u{25CB} tokens" })
+                .size(10.5)
+                .color(if toks_ok { style::OK } else { style::MUTED }),
+            text(format!("\u{2713} {} params", format_count(app.cfg.predict_sizes().total_params)))
+                .size(10.5)
+                .color(style::OK),
+            button(
+                text("Go to Train \u{2192}")
+                    .size(12)
+                    .font(style::STRONG)
+                    .color(style::BLACK),
+            )
+            .padding([7, 14])
+            .on_press(Message::SelectStage(PipelineStage::Train))
+            .style(style::primary_button)
+            .into(),
+        ]
+        .align_y(Center)
+        .spacing(10),
+        text("Pick your data, choose the model shape, check the hardware \u{2014} then Train is where the run actually happens.")
+            .size(11.5)
+            .color(style::GREY),
+    ]
+    .spacing(6)
+    .padding([14, 16]);
+
+    let form = column![
+        container(setup_note)
+            .width(Fill)
+            .style(|_theme| {
+                iced::container::Style::default()
+                    .background(style::PANEL_2)
+                    .border(iced::Border {
+                        color: style::BORDER,
+                        width: 1.0,
+                        radius: 12.0.into(),
+                    })
+            }),
+        banner_notice(app),
+        section,
+        space().height(36),
+    ]
+    .spacing(16)
+    .max_width(600)
+    .padding([8, 24]);
 
     scrollable(container(form).width(Fill).center_x(Fill))
         .width(Fill)
@@ -542,8 +595,10 @@ fn mix_view(app: &App) -> Element<'_, Message> {
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
             space().width(Fill),
+            docs_jump_link("Pros & Cons ›", DocsTopic::OptionTradeoffs),
             docs_jump_link("Guide: Combining Datasets ›", DocsTopic::Datasets),
         ]
+        .spacing(10)
         .align_y(Center),
         adv,
     ]
@@ -839,8 +894,10 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
             space().width(Fill),
+            docs_jump_link("Pros & Cons ›", DocsTopic::OptionTradeoffs),
             docs_jump_link("Guide: Tokenizers ›", DocsTopic::Tokenizers),
         ]
+        .spacing(10)
         .align_y(Center),
         adv,
     ]
@@ -1345,8 +1402,10 @@ fn model_tab(app: &App) -> Element<'_, Message> {
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
             space().width(Fill),
+            docs_jump_link("Pros & Cons ›", DocsTopic::OptionTradeoffs),
             docs_jump_link("Guide: Model Size, Ratio & Steps ›", DocsTopic::ModelScaling),
         ]
+        .spacing(10)
         .align_y(Center),
         adv,
     ]
@@ -1628,15 +1687,134 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         .spacing(6),
         capacity_card(app),
         column![group_title("Execution Tuning"), grouped_card(compute_rows)].spacing(6),
+        bench_card(app),
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
             space().width(Fill),
+            docs_jump_link("Pros & Cons ›", DocsTopic::OptionTradeoffs),
             docs_jump_link("Guide: Benchmark & Workload Modes ›", DocsTopic::HardwareModes),
         ]
+        .spacing(10)
         .align_y(Center),
         adv,
     ]
     .spacing(16)
+    .into()
+}
+
+/// The Training Speed Test: runs real forward/backward/optimizer steps on the
+/// user's own machine at four model levels, then estimates how long a real
+/// training run of each size would take here. No dataset or tokenizer needed.
+fn bench_card(app: &App) -> Element<'_, Message> {
+    let seq_opts = [32usize, 64, 128, 256]
+        .iter()
+        .map(|&v| {
+            (
+                format!("{} tokens", v),
+                app.bench_seq_len == v,
+                Message::SelectBenchSeqLen(v),
+            )
+        })
+        .collect();
+    let batch_opts = [1usize, 2, 4, 8]
+        .iter()
+        .map(|&v| {
+            (
+                format!("{} ×", v),
+                app.bench_batch == v,
+                Message::SelectBenchBatch(v),
+            )
+        })
+        .collect();
+    let steps_opts = [10usize, 20, 40]
+        .iter()
+        .map(|&v| {
+            (
+                format!("{} steps", v),
+                app.bench_steps == v,
+                Message::SelectBenchSteps(v),
+            )
+        })
+        .collect();
+
+    let mut rows: Vec<Element<'_, Message>> = vec![
+        pill_choice_row_dyn("Sequence Length", seq_opts),
+        pill_choice_row_dyn("Batch Size", batch_opts),
+        pill_choice_row_dyn("Steps per Level", steps_opts),
+    ];
+
+    // Results + live status
+    if !app.bench_rows.is_empty() || app.bench_busy {
+        let has_rows = !app.bench_rows.is_empty();
+        if has_rows {
+            rows.push(stat_row(
+                "Level",
+                "params · ms/step · tokens/s · ≈ 100K steps here".to_owned(),
+            ));
+        }
+        for r in &app.bench_rows {
+            rows.push(stat_row(
+                format!("{} ✓", r.preset.label()),
+                format!(
+                    "{} · {:.0} ms · {}/s · {}",
+                    format_count(r.total_params),
+                    r.ms_per_step,
+                    format_count(r.tokens_per_sec as usize),
+                    crate::bench::format_bench_secs(r.estimate_secs(100_000))
+                ),
+            ));
+        }
+        if let Some(live) = &app.bench_live {
+            if let Some(preset) = live.preset {
+                rows.push(stat_row(
+                    format!("{} — running", preset.label()),
+                    format!(
+                        "step {}/{} · last {:.0} ms",
+                        live.step, live.total_steps, live.last_ms
+                    ),
+                ));
+            }
+        }
+    }
+
+    let action: Element<'_, Message> = if app.bench_busy {
+        button(
+            text("Stop Benchmark").size(12.5).font(style::STRONG).color(style::WHITE),
+        )
+        .padding([8, 18])
+        .on_press(Message::StopBenchmark)
+        .style(style::quiet_button)
+        .into()
+    } else {
+        button(
+            text("Run Training Speed Test").size(12.5).font(style::STRONG).color(style::BLACK),
+        )
+        .padding([8, 18])
+        .on_press(Message::StartBenchmark)
+        .style(style::primary_button)
+        .into()
+    };
+
+    rows.push(
+        row![
+            action,
+            space().width(Fill),
+            text("Real training engine, random data — no dataset needed.")
+                .size(10.5)
+                .color(style::MUTED),
+        ]
+        .align_y(Center)
+        .spacing(10),
+    );
+
+    column![
+        group_title("Training Speed Test — how long will YOUR training take?"),
+        grouped_card(rows),
+        group_footer(
+            "Runs Nano → Base models with real forward + backward passes on this machine, then estimates wall-clock time for a 100K-step run at each level.",
+        ),
+    ]
+    .spacing(6)
     .into()
 }
 
@@ -1761,8 +1939,10 @@ fn seeds_tab(app: &App) -> Element<'_, Message> {
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
             space().width(Fill),
+            docs_jump_link("Pros & Cons ›", DocsTopic::OptionTradeoffs),
             docs_jump_link("Guide: Pause & Resume ›", DocsTopic::PauseResume),
         ]
+        .spacing(10)
         .align_y(Center),
         adv,
     ]

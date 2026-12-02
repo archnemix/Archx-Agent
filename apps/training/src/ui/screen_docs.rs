@@ -26,6 +26,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         DocsTopic::HardwareModes => hardware_chapter(),
         DocsTopic::PauseResume => pause_resume_chapter(),
         DocsTopic::Troubleshooting => fixes_chapter(),
+        DocsTopic::OptionTradeoffs => option_tradeoffs_chapter(),
     };
 
     let content = column![body, space().height(40)]
@@ -541,6 +542,269 @@ fn fixes_chapter() -> Element<'static, Message> {
                 "Train for 3 Passes over your dataset mix, or raise Repetition Penalty and Temperature slightly in Playground.",
             ),
         ]),
+    ]
+    .spacing(16)
+    .into()
+}
+
+// ── OPTIONS — PROS & CONS (advanced trade-offs) ─────────────────────────────
+
+/// One advanced option with its pros, cons, and a plain "when to use" verdict.
+fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    container(
+        column![
+            text(option).size(13.5).font(style::STRONG).color(style::WHITE),
+            row![
+                text("+  ").size(12).color(style::OK).width(18),
+                text(pros).size(12).color(style::TEXT_2),
+            ]
+            .spacing(2),
+            row![
+                text("-  ").size(12).color(style::FAILURE).width(18),
+                text(cons).size(12).color(style::TEXT_2),
+            ]
+            .spacing(2),
+            row![
+                text("→  ").size(12).color(style::GREY).width(18),
+                text(verdict).size(12).color(style::GREY),
+            ]
+            .spacing(2),
+        ]
+        .spacing(5),
+    )
+    .width(Fill)
+    .padding([12, 14])
+    .into()
+}
+
+fn option_tradeoffs_chapter() -> Element<'static, Message> {
+    column![
+        column![
+            text("Options — Pros & Cons")
+                .size(22)
+                .font(style::STRONG)
+                .color(style::WHITE),
+            text("Every advanced option, with its trade-off in plain terms. The → line is the honest default.")
+                .size(13)
+                .color(style::GREY),
+        ]
+        .spacing(4),
+        column![
+            group_title("Optimizer"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "AdamW",
+                    "Adaptive per-parameter step; the safe, well-understood default. Handles noisy tiny batches well.",
+                    "Slower to converge than Muon on well-conditioned problems; keeps 2× param state (memory).",
+                    "Default. Pick this unless you have a specific reason.",
+                ),
+                tradeoff_item(
+                    "Muon",
+                    "Orthogonalizes matrix updates — faster, lower loss on well-tuned matrix-dominant models.",
+                    "More moving parts; can be less stable on very small or MoE models.",
+                    "Try it when you want to squeeze more quality out of a fixed step budget.",
+                ),
+                tradeoff_item(
+                    "Lion",
+                    "Single momentum term — less memory than Adam, very competitive on large batches.",
+                    "Needs a smaller LR; less forgiving on small batches.",
+                    "Good when memory is tight and batch size is decent.",
+                ),
+                tradeoff_item(
+                    "SGD + Nesterov",
+                    "Tiny memory, extremely stable, easy to reason about.",
+                    "Needs a careful LR schedule; usually slower early than adaptive methods.",
+                    "When you want the simplest, most predictable baseline.",
+                ),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Learning-Rate Schedule"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "Cosine",
+                    "Smooth decay to a low floor; the safe default, rarely wrong.",
+                    "Can under-train the last stretch if the run is long.",
+                    "Default for most runs.",
+                ),
+                tradeoff_item(
+                    "WSD (warm-stable-decay)",
+                    "Strong stable phase then a sharp decay; great for long, resumable runs.",
+                    "The final decay must be planned or you waste it.",
+                    "Long runs you will pause/resume around.",
+                ),
+                tradeoff_item(
+                    "Linear",
+                    "Simple, predictable, easy to compare.",
+                    "No warm-up, no smooth finish — can spike early.",
+                    "Short, controlled ablations.",
+                ),
+                tradeoff_item(
+                    "Inv-Sqrt",
+                    "Classical, keeps LR meaningful over very long runs.",
+                    "Can stay too high late, hurting final quality.",
+                    "Very long runs.",
+                ),
+                tradeoff_item(
+                    "Constant",
+                    "Zero scheduling surprises.",
+                    "No decay — usually worse final loss.",
+                    "Pure ablations only.",
+                ),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Activation & Norm"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "SwiGLU (default)",
+                    "Gated, strong quality; the modern standard for small transformers.",
+                    "3 FFN matrices = more compute than a plain GELU.",
+                    "Default — best quality per parameter.",
+                ),
+                tradeoff_item(
+                    "GeGLU / SiLU / ReLU²",
+                    "GeGLU similar to SwiGLU; SiLU/ReLU² are cheap.",
+                    "ReLU²/SiLU generally a bit weaker quality for the size.",
+                    "When you want to probe the gain of gating.",
+                ),
+                tradeoff_item(
+                    "RMSNorm (default)",
+                    "Cheaper than LayerNorm (no mean/shift); stable.",
+                    "Slightly less expressive than full LayerNorm.",
+                    "Default for speed + stability.",
+                ),
+                tradeoff_item(
+                    "LayerNorm",
+                    "Full normalization; marginally more expressive.",
+                    "Extra ops; can be less numerically stable on tiny models.",
+                    "Only if you suspect RMSNorm is leaving quality on the table.",
+                ),
+                tradeoff_item(
+                    "Pre-Norm (default)",
+                    "Trains stably, smooth gradients, forgiving of LR.",
+                    "Slightly worse final quality than well-tuned Post/Sandwich.",
+                    "Default — stability first.",
+                ),
+                tradeoff_item(
+                    "Post-Norm / Sandwich",
+                    "Can reach a bit lower loss.",
+                    "Harder to train, more sensitive to LR & warm-up.",
+                    "Advanced runs with a solid warm-up.",
+                ),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Positional Encoding"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "RoPE (default)",
+                    "Relative, extrapolates well, the LLM standard.",
+                    "A little more compute than none.",
+                    "Default.",
+                ),
+                tradeoff_item(
+                    "Sinusoidal",
+                    "Fixed, no learned params, cheap.",
+                    "Weaker than RoPE on language.",
+                    "Baselines / probing.",
+                ),
+                tradeoff_item(
+                    "Learned",
+                    "Flexible, can fit the data.",
+                    "Extra params; poor extrapolation past seen lengths.",
+                    "Short, fixed-length tasks.",
+                ),
+                tradeoff_item(
+                    "None",
+                    "Cheapest; order-invariant.",
+                    "Loses position signal — weaker on language.",
+                    "Ablations only.",
+                ),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Precision & Compute"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "FP32 Strict",
+                    "Most precise, most stable; the reference.",
+                    "Largest memory & slowest.",
+                    "Debugging / small models / exact reproducibility.",
+                ),
+                tradeoff_item(
+                    "BF16 Mixed",
+                    "Half the memory of FP32, robust range, near-identical quality.",
+                    "Needs the hardware path; tiny models gain little.",
+                    "The best default speed/quality trade on capable hardware.",
+                ),
+                tradeoff_item(
+                    "FP16",
+                    "Smallest fast format.",
+                    "Narrow range — can overflow; needs care.",
+                    "When you specifically need the smallest fast path.",
+                ),
+                tradeoff_item(
+                    "CPU Threads — up",
+                    "More parallelism = faster steps, up to a point.",
+                    "Past ~logical cores you hit contention & RAM pressure; can get slower.",
+                    "Set near your physical-core count, then verify with the speed test.",
+                ),
+                tradeoff_item(
+                    "Micro-Batch Size",
+                    "Bigger batch = fewer, faster steps; better GPU/CPU utilization.",
+                    "More peak RAM; can jump the cliff if too big.",
+                    "Raise it until RAM/speed plateaus (see speed test).",
+                ),
+                tradeoff_item(
+                    "Gradient Accumulation",
+                    "Same effective batch in less RAM by splitting micro-steps.",
+                    "More micro-steps per optimizer step = more overhead.",
+                    "The main lever to fit a big effective batch in limited RAM.",
+                ),
+                tradeoff_item(
+                    "Activation Slicing",
+                    "Dramatically cuts peak activation memory.",
+                    "Recomputes activations, so slower per step.",
+                    "On when you are RAM-bound; off when you are speed-bound.",
+                ),
+            ]),
+        ]
+        .spacing(6),
+        column![
+            group_title("Tokenizer & Routing"),
+            grouped_card(vec![
+                tradeoff_item(
+                    "Larger Vocab",
+                    "Fewer tokens per word → shorter sequences, faster per character.",
+                    "Embedding + LM-head grow with vocab (params & RAM).",
+                    "Bigger when your data is dense and you have the params.",
+                ),
+                tradeoff_item(
+                    "Sequence Packing (on)",
+                    "No wasted context — packs documents up to seq_len.",
+                    "Documents share one window; needs attention to boundaries.",
+                    "On to use the context fully on long sequences.",
+                ),
+                tradeoff_item(
+                    "Dense FFN (default)",
+                    "Simple, all params active, predictable.",
+                    "You pay full FFN compute on every token.",
+                    "Default for small models.",
+                ),
+                tradeoff_item(
+                    "MoE FFN",
+                    "More capacity for the same active compute — only top-k experts fire.",
+                    "Routing instability & extra complexity; can be finicky at small scale.",
+                    "Scale-up experiments where capacity must grow faster than compute.",
+                ),
+            ]),
+        ]
+        .spacing(6),
     ]
     .spacing(16)
     .into()

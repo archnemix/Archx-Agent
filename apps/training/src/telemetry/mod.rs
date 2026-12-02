@@ -12,16 +12,19 @@ pub enum TelemetryMode {
     Every25 = 1,
     Every10 = 2,
     OnPauseOnly = 3,
+    /// Sample every single step — the live neural activity view on the Train screen.
+    Live = 4,
 }
 
 impl TelemetryMode {
-    pub const ALL: [Self; 4] = [Self::Off, Self::Every25, Self::Every10, Self::OnPauseOnly];
+    pub const ALL: [Self; 5] = [Self::Off, Self::Every25, Self::Every10, Self::OnPauseOnly, Self::Live];
 
     pub fn from_u8(v: u8) -> Self {
         match v {
             1 => Self::Every25,
             2 => Self::Every10,
             3 => Self::OnPauseOnly,
+            4 => Self::Live,
             _ => Self::Off,
         }
     }
@@ -32,6 +35,7 @@ impl TelemetryMode {
             Self::Every25 => "Sample every 25 steps · <1%",
             Self::Every10 => "Sample every 10 steps · ~1%",
             Self::OnPauseOnly => "Snapshot on pause only",
+            Self::Live => "Live \u{00b7} every step \u{00b7} ~2% overhead",
         }
     }
 
@@ -41,6 +45,7 @@ impl TelemetryMode {
             Self::Every25 => "<1% SAMPLED",
             Self::Every10 => "~1% SAMPLED",
             Self::OnPauseOnly => "ON PAUSE",
+            Self::Live => "LIVE",
         }
     }
 
@@ -52,6 +57,7 @@ impl TelemetryMode {
             Self::Off | Self::OnPauseOnly => false,
             Self::Every25 => step == 1 || step % 25 == 0,
             Self::Every10 => step == 1 || step % 10 == 0,
+            Self::Live => true,
         }
     }
 }

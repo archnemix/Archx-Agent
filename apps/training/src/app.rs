@@ -14,6 +14,7 @@ use archx_shared::credentials::{Provider, Vault};
 use archx_shared::persist::{DisplaySettings, PersistedSettings};
 use archx_shared::storage;
 
+use crate::bench::BenchEvent;
 use crate::config::{
     ComputeTarget, DatasetEntry, DatasetSource, ModelSubcategory, Preset, ResidualScaleMode,
     RunConfig, TokenizerKind, UiComplexity, UnicodeNorm, WorkloadMode,
@@ -59,10 +60,11 @@ pub enum DocsTopic {
     HardwareModes,
     PauseResume,
     Troubleshooting,
+    OptionTradeoffs,
 }
 
 impl DocsTopic {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::QuickStart,
         Self::Datasets,
         Self::ModelScaling,
@@ -70,6 +72,7 @@ impl DocsTopic {
         Self::HardwareModes,
         Self::PauseResume,
         Self::Troubleshooting,
+        Self::OptionTradeoffs,
     ];
 
     pub fn label(self) -> &'static str {
@@ -81,6 +84,7 @@ impl DocsTopic {
             Self::HardwareModes => "Hardware",
             Self::PauseResume => "Pause & Resume",
             Self::Troubleshooting => "Fixes",
+            Self::OptionTradeoffs => "Options — Pros & Cons",
         }
     }
 }
@@ -215,6 +219,15 @@ pub enum OpenPicker {
 
 pub use crate::message::Message;
 
+/// Live status of the running benchmark level.
+#[derive(Debug, Clone, Default)]
+pub struct BenchLive {
+    pub preset: Option<crate::config::Preset>,
+    pub step: usize,
+    pub total_steps: usize,
+    pub last_ms: f64,
+}
+
 pub struct App {
     /// Read by the launcher after `update`: `true` returns the window to Discover.
     pub left_for_launcher: bool,
@@ -271,6 +284,15 @@ pub struct App {
     pub compute_benchmark: Option<ComputeBenchmarkReport>,
     pub tokenizer_arena: Vec<TokenizerArenaRow>,
     pub genesis_report: Option<GenesisStateReport>,
+
+    // Benchmark — real speed test on the user's own machine
+    pub bench_busy: bool,
+    pub bench_rows: Vec<crate::bench::BenchRow>,
+    pub bench_live: Option<BenchLive>,
+    pub bench_stop: Arc<AtomicBool>,
+    pub bench_seq_len: usize,
+    pub bench_batch: usize,
+    pub bench_steps: usize,
 
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
@@ -488,6 +510,13 @@ impl App {
             compute_benchmark: None,
             tokenizer_arena: initial_arena,
             genesis_report: initial_genesis,
+            bench_busy: false,
+            bench_rows: Vec::new(),
+            bench_live: None,
+            bench_stop: Arc::new(AtomicBool::new(false)),
+            bench_seq_len: 128,
+            bench_batch: 2,
+            bench_steps: 20,
             remote_entry_cache,
             dataset: initial_ds,
             corpus_train_tokens: initial_train_tokens,
@@ -503,7 +532,7 @@ impl App {
             train_handle: None,
             history: Vec::new(),
             log_loss_chart: stored_settings.log_loss_chart,
-            telemetry_mode: TelemetryMode::Off,
+            telemetry_mode: TelemetryMode::Live,
             inspected_layer: 0,
             latest_neural: None,
             playground_ckpt: CheckpointChoice::Best,
@@ -1019,6 +1048,53 @@ impl App {
         task
     }
 
+    fn launch_benchmark_task(&mut self) -> Task<Message> {
+        if self.bench_busy {
+            return Task::none();
+        }
+        self.bench_stop = Arc::new(AtomicBool::new(false));
+        self.bench_busy = true;
+        self.bench_rows.clear();
+        self.bench_live = None;
+        let stop = self.bench_stop.clone();
+        let run_cfg = self.cfg.clone();
+        let seq_len = self.bench_seq_len;
+        let batch = self.bench_batch;
+        let steps = self.bench_steps;
+        let levels: [crate::config::Preset; 4] =
+            [crate::config::Preset::Nano, crate::config::Preset::Micro, crate::config::Preset::Small, crate::config::Preset::Base];
+        self.banner = Some((true, "Benchmark running — real training steps on random data, measuring this machine…".into()));
+        let task = Task::sip(
+            sipper(async move |mut sender| {
+                let (tx, mut rx) =
+                    tokio::sync::mpsc::unbounded_channel::<BenchEvent>();
+                let worker = tokio::task::spawn_blocking(move || {
+                    crate::bench::run_benchmark(
+                        &run_cfg,
+                        &levels,
+                        seq_len,
+                        batch,
+                        steps,
+                        &stop,
+                        &|ev| {
+                            let _ = tx.send(ev);
+                        },
+                    )
+                });
+                while let Some(ev) = rx.recv().await {
+                    sender.send(ev).await;
+                }
+                match worker.await {
+                    Ok(rows) => Ok(rows),
+                    Err(e) => Err(format!("Benchmark thread panicked: {e}")),
+                }
+            }),
+            Message::BenchProgress,
+            Message::BenchDone,
+        );
+        task
+    }
+
     fn recompute_plan(&mut self) {
         self.optimization_plan = OptimizationPlan::compile(&self.hardware, &self.cfg);
     }
@@ -1103,6 +1179,9 @@ impl App {
             Message::SelectStage(st) => {
                 self.surface = Surface::Pipeline;
                 self.stage = st;
+                // The user navigated to a stage explicitly (ribbon chip, in-screen
+                // button, or doc link) — show the stage, not the lab prompt.
+                self.lab_open = true;
             }
             Message::SelectDataStep(step) => {
                 self.data_step = step;
@@ -2690,6 +2769,97 @@ impl App {
                 self.persist_runs();
                 if let Err(err) = res {
                     self.log_event("train-error", &err);
+                    self.banner = Some((false, err));
+                }
+            }
+
+            // Benchmark — speed test on the user's own machine
+            Message::StartBenchmark => {
+                return self.launch_benchmark_task();
+            }
+            Message::StopBenchmark => {
+                self.bench_stop.store(true, Ordering::Relaxed);
+                self.banner = Some((true, "Stopping the benchmark after this step…".into()));
+            }
+            Message::SelectBenchSeqLen(v) => {
+                self.bench_seq_len = v;
+            }
+            Message::SelectBenchBatch(v) => {
+                self.bench_batch = v;
+            }
+            Message::SelectBenchSteps(v) => {
+                self.bench_steps = v;
+            }
+            Message::BenchProgress(ev) => match ev {
+                BenchEvent::LevelStarted {
+                    preset,
+                    params,
+                    total_steps,
+                } => {
+                    self.bench_live = Some(BenchLive {
+                        preset: Some(preset),
+                        step: 0,
+                        total_steps,
+                        last_ms: 0.0,
+                    });
+                    self.banner = Some((true, format!(
+                        "Benchmark running — {label} ({p} params), step 0 / {t}…",
+                        label = preset.label(),
+                        p = crate::config::format_count(params),
+                        t = total_steps
+                    )));
+                }
+                BenchEvent::StepDone { preset, step, step_ms } => {
+                    let total = match &self.bench_live {
+                        Some(l) if l.preset == Some(preset) => l.total_steps,
+                        _ => 0,
+                    };
+                    self.bench_live = Some(BenchLive {
+                        preset: Some(preset),
+                        step,
+                        total_steps: total,
+                        last_ms: step_ms,
+                    });
+                }
+                BenchEvent::LevelDone { preset, row } => {
+                    self.bench_rows.retain(|r| r.preset != preset);
+                    self.bench_rows.push(row);
+                    self.bench_rows.sort_by_key(|r| {
+                        crate::config::Preset::ALL
+                            .iter()
+                            .position(|p| *p == r.preset)
+                            .unwrap_or(0)
+                    });
+                }
+                BenchEvent::Finished { rows } => {
+                    if !rows.is_empty() {
+                        self.bench_rows = rows;
+                        if let Some(r) = self
+                            .bench_rows
+                            .iter()
+                            .find(|r| r.preset == crate::config::Preset::Small)
+                        {
+                            let secs = r.estimate_secs(100_000);
+                            self.log_event(
+                                "bench",
+                                format!(
+                                    "Benchmark: Small model ({p} params) ≈ {est} for 100K steps on this machine.",
+                                    p = crate::config::format_count(r.total_params),
+                                    est = crate::bench::format_bench_secs(secs)
+                                ),
+                            );
+                        }
+                        self.banner = Some((true, "Benchmark finished — results in the Hardware tab.".into()));
+                    }
+                }
+            }
+            Message::BenchDone(res) => {
+                if self.bench_busy {
+                    self.bench_busy = false;
+                    self.bench_live = None;
+                }
+                if let Err(err) = res {
+                    self.log_event("bench-error", &err);
                     self.banner = Some((false, err));
                 }
             }

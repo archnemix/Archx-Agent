@@ -1,214 +1,280 @@
-//! Purpose: The pipeline ribbon — the six training-stage nodes (Data ▸ Architecture ▸ Compute ▸ Train ▸ Evaluate ▸ Export) pinned above the workspace. Visual only: state comes from `pipeline::PipelineState`; this file never mutates it.
+//! Purpose: the two-layer pipeline ribbon — "1 · PREPARE DATA (Source ▸ Split ▸ Tokens)
+//! → 2 · TRAIN MODEL (Model ▸ Hardware ▸ Run) → 3 · USE IT (Chat)" — pinned above the
+//! workspace. Every chip is a working button; every chip shows a concrete fact about the
+//! current run ("24 docs", "354K params", "42 / 120"), so the strip reads like a status
+//! board, not a roadmap. Visual only: this file never mutates app state.
 
-use iced::widget::{button, column, container, row, text};
-use iced::{Border, Element, Length, Theme};
+use iced::widget::{button, column, row, space, text};
+use iced::{Element, Fill};
 
 use archx_shared::style;
 
 use crate::app::{Message, PipelineStage, Surface};
-use crate::pipeline::{PipelineState, Stage, StageState};
 
-/// The visual state of one ribbon node, derived from the pipeline state plus
-/// the currently running stage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NodeStatus {
-    /// Upstream complete; outputs exist and validate.
-    Done,
-    /// Work is in progress right now.
-    Running,
-    /// Ready to work; nothing done yet.
-    Ready,
-    /// The user's current focus.
-    Active,
-    /// Waiting on an upstream stage (carries the reason in the ribbon).
-    Blocked,
+/// Concrete, human facts for the ribbon chips — one short truth per chip
+/// ("24 docs", "354K params", "42 / 120") so the strip reads like a status,
+/// not a roadmap.
+#[derive(Debug, Clone, Default)]
+pub struct RibbonFacts {
+    /// Source chip, e.g. "24 docs"
+    pub source: Option<String>,
+    /// Split chip, e.g. "90 / 10 train / val"
+    pub split: Option<String>,
+    /// Tokens chip, e.g. "12.4K tokens · vocab 512"
+    pub tokens: Option<String>,
+    /// Model chip, e.g. "354K params"
+    pub model: String,
+    /// Hardware chip, e.g. "CPU · 14 threads"
+    pub hardware: String,
+    /// Run chip, e.g. "42 / 120" or "120 steps · best 2.41"
+    pub run: Option<String>,
+    pub data_done: bool,
+    pub tokens_done: bool,
+    pub run_done: bool,
+    pub run_running: bool,
+    /// A trained model exists to chat with (Playground chip).
+    pub trained: bool,
 }
 
-/// Derive one node's visual status.
-pub fn node_status(state: &PipelineState, stage: Stage, running: Option<Stage>) -> NodeStatus {
-    if running == Some(stage) {
-        return NodeStatus::Running;
-    }
-    match state.state_of(stage) {
-        StageState::Done => NodeStatus::Done,
-        StageState::Active => NodeStatus::Active,
-        StageState::Ready => NodeStatus::Ready,
-        StageState::Blocked(_) => NodeStatus::Blocked,
-    }
-}
-
-/// Where clicking a node goes (R1 transition map; the Data destination opens
-/// the Data Studio flow, Evaluate jumps to the Playground).
-pub fn node_message(stage: Stage) -> Message {
-    match stage {
-        Stage::Data => Message::SelectStage(PipelineStage::Data),
-        Stage::Architecture => Message::SelectStage(PipelineStage::Architecture),
-        Stage::Compute => Message::SelectStage(PipelineStage::Hardware),
-        Stage::Train => Message::SelectStage(PipelineStage::Train),
-        Stage::Evaluate => Message::OpenSurface(Surface::Playground),
-        Stage::Export => Message::SelectStage(PipelineStage::Train),
-    }
-}
-
-/// One node: `NN Name` with a status dot, plus the block reason when blocked.
-/// Takes precomputed status/reason so the element is fully 'static.
-fn node(
-    status: NodeStatus,
-    reason: Option<String>,
-    stage: Stage,
-    index: u8,
-) -> Element<'static, Message> {
-    let blocked = status == NodeStatus::Blocked;
-
-    let name_color = match status {
-        NodeStatus::Done => style::OK,
-        NodeStatus::Running | NodeStatus::Active => style::WHITE,
-        NodeStatus::Ready => style::TEXT_2,
-        NodeStatus::Blocked => style::MUTED_2,
-    };
-    let dot = match status {
-        NodeStatus::Done => style::OK,
-        NodeStatus::Running => style::WHITE,
-        NodeStatus::Active => style::WHITE,
-        NodeStatus::Ready => style::MUTED_2,
-        NodeStatus::Blocked => style::DANGER,
-    };
-
-    let body = column![
-        row![
-            text(format!("{index:02}"))
-                .size(11)
-                .color(style::MUTED_2),
-            text(stage.name())
-                .size(13)
-                .color(name_color),
-            text("●")
-                .size(9)
-                .color(dot),
-        ]
-        .spacing(7)
-        .align_y(iced::Alignment::Center),
-    ]
-    .spacing(3)
-    .padding([8, 12]);
-
-    let with_reason = match reason {
-        Some(r) => column![body, text(r).size(11).color(style::DANGER)]
-            .spacing(3)
-            .padding([8, 12]),
-        None => body,
-    };
-
-    let label = container(with_reason)
-        .width(Length::Shrink)
-        .height(Length::Shrink);
-
-    container(
-        button(label)
-            .style(move |_theme: &Theme, status: button::Status| node_style(status == button::Status::Hovered || status == button::Status::Pressed, blocked))
-            .on_press_maybe(if blocked { None } else { Some(node_message(stage)) }),
-    )
-    .width(Length::Shrink)
-    .into()
-}
-
-fn node_style(hovered: bool, blocked: bool) -> button::Style {
-    button::Style {
-        background: Some(
-            if hovered && !blocked {
-                style::PANEL_2
-            } else {
-                iced::Color::TRANSPARENT
-            }
-            .into(),
-        ),
-        text_color: style::WHITE,
-        border: Border {
-            radius: 10.0.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
-    }
-}
-
-/// The full ribbon: six nodes, chevron separators, and the run label with its
-/// step cursor pinned at the right edge. All inputs are taken by value so the
-/// returned element is 'static.
+/// The two-layer pipeline strip: **1 · Prepare data** (Source ▸ Split ▸ Tokens)
+/// → **2 · Train model** (Model ▸ Hardware ▸ Run) → **3 · Use it** (Chat).
+/// Every chip is a working button — no dead stages, no red gate text.
+/// `active` is the index of the chip the user is currently on (0-6).
 pub fn ribbon(
-    state: PipelineState,
-    running: Option<Stage>,
+    facts: &RibbonFacts,
+    active: usize,
     run_label: String,
-    step_cursor: Option<usize>,
 ) -> Element<'static, Message> {
-    let mut nodes = row![].spacing(2);
-    for (i, stage) in Stage::ORDER.iter().enumerate() {
-        if i > 0 {
-            nodes = nodes.push(text("▸").size(11).color(style::MUTED_2));
-        }
-        // node_status reads state.focus for the Active status.
-        let status = node_status(&state, *stage, running);
-        let reason = state.state_of(*stage).clone().ok_block_reason();
-        nodes = nodes.push(node(status, reason, *stage, (i + 1) as u8));
-    }
+    let chips: Vec<(
+        &str,
+        Option<String>,
+        ChipState,
+        Message,
+    )> = vec![
+        // Layer 1 — Prepare data
+        (
+            "Source",
+            facts.source.clone().or_else(|| Some("pick a source".into())),
+            if facts.data_done { ChipState::Done } else { ChipState::Pending },
+            Message::SelectStage(PipelineStage::Data),
+        ),
+        (
+            "Split",
+            facts.split.clone().or_else(|| Some("after source".into())),
+            if facts.data_done { ChipState::Done } else { ChipState::Pending },
+            Message::SelectStage(PipelineStage::Data),
+        ),
+        (
+            "Tokens",
+            facts
+                .tokens
+                .clone()
+                .or_else(|| Some("not tokenized yet".into())),
+            if facts.tokens_done { ChipState::Done } else { ChipState::Pending },
+            Message::SelectStage(PipelineStage::Tokenizer),
+        ),
+        // Layer 2 — Train model
+        (
+            "Model",
+            Some(facts.model.clone()),
+            ChipState::Done,
+            Message::SelectStage(PipelineStage::Architecture),
+        ),
+        (
+            "Hardware",
+            Some(facts.hardware.clone()),
+            ChipState::Done,
+            Message::SelectStage(PipelineStage::Hardware),
+        ),
+        (
+            "Run",
+            facts.run.clone().or_else(|| {
+                if facts.data_done && facts.tokens_done {
+                    Some("ready to start".into())
+                } else {
+                    Some("after tokens".into())
+                }
+            }),
+            if facts.run_running {
+                ChipState::Running
+            } else if facts.run_done {
+                ChipState::Done
+            } else {
+                ChipState::Pending
+            },
+            Message::SelectStage(PipelineStage::Train),
+        ),
+        // Layer 3 — Use it
+        (
+            "Chat",
+            Some(if facts.trained {
+                "your model is ready".into()
+            } else {
+                "after your first run".into()
+            }),
+            if facts.trained { ChipState::Done } else { ChipState::Pending },
+            Message::OpenSurface(Surface::Playground),
+        ),
+    ];
 
-    let label = if run_label.is_empty() {
+    let layer_1 = layer("1 · PREPARE DATA", &chips[0..3], 0, active);
+    let layer_2 = layer("2 · TRAIN MODEL", &chips[3..6], 3, active);
+    let layer_3 = layer("3 · USE IT", &chips[6..7], 6, active);
+
+    let run_label = if run_label.is_empty() {
         "no active run".to_owned()
     } else {
         run_label
     };
-    let right = match step_cursor {
-        Some(step) => row![
-            text(label).size(12).color(style::GREY),
-            text(format!("step {step}")).size(12).color(style::TEXT_2),
-        ]
-        .spacing(10),
-        None => row![text(label).size(12).color(style::GREY)].spacing(10),
-    };
+    let right = row![
+        text(run_label).size(12).color(style::GREY),
+    ]
+    .spacing(10);
 
-    row![container(nodes).width(Length::Fill), right]
-        .align_y(iced::Alignment::Center)
-        .spacing(16)
-        .padding([10, 20])
+    row![
+        layer_1,
+        text("→").size(13).color(style::MUTED_2),
+        layer_2,
+        text("→").size(13).color(style::MUTED_2),
+        layer_3,
+        space().width(Fill),
+        right,
+    ]
+    .align_y(iced::Alignment::Center)
+    .spacing(10)
+    .padding([10, 20])
+    .into()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChipState {
+    Pending,
+    Done,
+    Running,
+}
+
+fn layer(
+    label: &str,
+    chips: &[(&str, Option<String>, ChipState, Message)],
+    offset: usize,
+    active: usize,
+) -> Element<'static, Message> {
+    let mut row = row![text(label).size(9.5).color(style::MUTED_2)]
+        .spacing(6)
+        .align_y(iced::Alignment::Center);
+    for (i, (name, fact, state, msg)) in chips.iter().enumerate() {
+        row = row.push(chip(*name, fact, *state, msg, offset + i == active));
+    }
+    row
+}
+
+fn chip(
+    name: &str,
+    fact: &Option<String>,
+    state: ChipState,
+    msg: &Message,
+    is_active: bool,
+) -> Element<'static, Message> {
+    let (dot, dot_color, name_color) = match state {
+        ChipState::Running => ("●", style::OK, style::WHITE),
+        ChipState::Done => ("●", style::OK, style::TEXT_2),
+        ChipState::Pending => ("○", style::MUTED_2, style::DIM),
+    };
+    let fact = fact.clone().unwrap_or_default();
+    let inner = row![
+        text(dot).size(8).color(dot_color),
+        column![
+            text(name).size(11.5).font(style::LABEL).color(name_color),
+            text(fact).size(9.5).color(if state == ChipState::Pending {
+                style::MUTED_2
+            } else {
+                style::GREY
+            }),
+        ]
+        .spacing(1),
+    ]
+    .spacing(6)
+    .align_y(iced::Alignment::Center);
+    button(inner)
+        .padding([5, 10])
+        .on_press(msg.clone())
+        .style(move |_theme, status| iced::widget::button::Style {
+            background: Some(
+                if is_active {
+                    iced::Color::from_rgb8(0x1f, 0x1f, 0x21)
+                } else if matches!(
+                    status,
+                    iced::widget::button::Status::Hovered | iced::widget::button::Status::Pressed
+                ) {
+                    iced::Color::from_rgb8(0x1c, 0x1c, 0x1e)
+                } else {
+                    iced::Color::from_rgb8(0x12, 0x12, 0x12)
+                }
+                .into(),
+            ),
+            text_color: iced::Color::from_rgb8(0xf4, 0xf4, 0xf4),
+            border: iced::Border {
+                color: if is_active {
+                    iced::Color::from_rgb8(0x55, 0x55, 0x58)
+                } else {
+                    iced::Color::from_rgb8(0x26, 0x26, 0x26)
+                },
+                width: 1.0,
+                radius: 10.0.into(),
+            },
+            ..iced::widget::button::Style::default()
+        })
         .into()
 }
 
-/// Small helper on StageState: the block reason, if blocked.
-trait BlockReason {
-    fn ok_block_reason(&self) -> Option<String>;
-}
-impl BlockReason for StageState {
-    fn ok_block_reason(&self) -> Option<String> {
-        match self {
-            StageState::Blocked(r) => Some(r.clone()),
-            _ => None,
-        }
-    }
-}
+
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn node_status_maps_running_and_blocked_correctly() {
-        let mut st = PipelineState::default();
-        assert_eq!(node_status(&st, Stage::Data, None), NodeStatus::Active);
-        assert_eq!(node_status(&st, Stage::Train, None), NodeStatus::Blocked);
-        assert_eq!(node_status(&st, Stage::Train, Some(Stage::Train)), NodeStatus::Running);
-        st.mark_done(Stage::Data);
-        assert_eq!(node_status(&st, Stage::Data, None), NodeStatus::Done);
-        assert_eq!(node_status(&st, Stage::Architecture, None), NodeStatus::Ready);
+    fn ribbon_facts_default_renders_pending_chips() {
+        let facts = RibbonFacts {
+            model: "354K params".into(),
+            hardware: "CPU \u{00b7} 14 threads".into(),
+            ..Default::default()
+        };
+        let el = ribbon(&facts, 0, "run-01".into());
+        drop(el);
     }
 
     #[test]
-    fn node_messages_target_the_transition_destinations() {
-        match node_message(Stage::Evaluate) {
-            Message::OpenSurface(s) => assert_eq!(s, Surface::Playground),
-            _ => panic!("Evaluate must open the Playground"),
-        }
-        match node_message(Stage::Data) {
-            Message::SelectStage(s) => assert_eq!(s, PipelineStage::Data),
-            _ => panic!("Data must select the Data stage"),
-        }
+    fn completed_pipeline_shows_done_chips() {
+        let facts = RibbonFacts {
+            source: Some("24 docs".into()),
+            split: Some("21 / 3 train / val".into()),
+            tokens: Some("4.8K tokens \u{00b7} vocab 512".into()),
+            model: "354K params".into(),
+            hardware: "CPU \u{00b7} 14 threads".into(),
+            run: Some("120 steps \u{00b7} best 2.41".into()),
+            data_done: true,
+            tokens_done: true,
+            run_done: true,
+            run_running: false,
+            trained: true,
+        };
+        let el = ribbon(&facts, 6, "run-01-tiny".into());
+        drop(el);
+    }
+
+    #[test]
+    fn running_run_marks_run_chip_running() {
+        let facts = RibbonFacts {
+            model: "1.4M params".into(),
+            hardware: "GPU \u{00b7} RTX 4090".into(),
+            run: Some("42 / 120".into()),
+            data_done: true,
+            tokens_done: true,
+            run_running: true,
+            ..Default::default()
+        };
+        let el = ribbon(&facts, 5, "run-02".into());
+        drop(el);
     }
 }

@@ -1,6 +1,7 @@
 //! Purpose: Root module for `archx-training` — the native-Rust model-creation pipeline hosted by Archx AI Lab and the standalone `archx-training` desktop binary.
 
 pub mod app;
+pub mod bench;
 pub mod compute;
 pub mod config;
 pub mod data;

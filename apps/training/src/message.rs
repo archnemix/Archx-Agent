@@ -8,6 +8,7 @@ use crate::config::{
     PosEncoding, PrecisionMode, PreTokenizeMode, Preset, ResidualScaleMode, RopeScalingMode, Routing,
     TokenizerKind, UnicodeNorm, UiComplexity, WorkloadMode,
 };
+use crate::bench::BenchEvent;
 use crate::compute::ReferenceHardwarePreset;
 use crate::data::PreparedDataset;
 use crate::engine::{GenerationEvent, TrainEvent};
@@ -188,6 +189,15 @@ pub enum Message {
     ToggleLossLogScale,
     TrainProgress(TrainEvent),
     TrainDone(Result<(), String>),
+
+    // Benchmark — small real speed test on the user's own machine
+    StartBenchmark,
+    StopBenchmark,
+    SelectBenchSeqLen(usize),
+    SelectBenchBatch(usize),
+    SelectBenchSteps(usize),
+    BenchProgress(BenchEvent),
+    BenchDone(Result<Vec<crate::bench::BenchRow>, String>),
 
     // Neural Live View
     SelectTelemetryMode(TelemetryMode),
