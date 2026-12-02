@@ -102,7 +102,7 @@ fn run_one_level(
     let wall_start = Instant::now();
     let row = pool.install(|| -> Result<Option<BenchRow>, String> {
         let device = Device::Cpu;
-        let mut model = TransformerModel::new(&model_cfg, device.clone())
+        let model = TransformerModel::new(&model_cfg, device.clone())
             .map_err(|e| format!("Failed initializing benchmark model: {e}"))?;
         let mut optimizer = StepOptimizer::new(&model.varmap, &base.hyper)
             .map_err(|e| format!("Failed initializing optimizer: {e}"))?;
