@@ -154,6 +154,15 @@ impl CheckpointChoice {
     }
 }
 
+/// How the live neural-activity panel renders: colour heat, or exact
+/// weight numbers with the per-layer activity graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NeuralView {
+    #[default]
+    Heat,
+    Numbers,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SavedRun {
     pub id: u32,
@@ -295,6 +304,7 @@ pub struct App {
     pub bench_steps: usize,
     pub estimate_scale: f64,
     pub estimate_tokens: usize,
+    pub neural_view: NeuralView,
 
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
@@ -523,6 +533,7 @@ impl App {
             bench_steps: 20,
             estimate_scale: 1.0,
             estimate_tokens: 100_000_000,
+            neural_view: NeuralView::default(),
             remote_entry_cache,
             dataset: initial_ds,
             corpus_train_tokens: initial_train_tokens,
@@ -2472,6 +2483,9 @@ impl App {
             }
             Message::SelectEstimateTokens(tokens) => {
                 self.estimate_tokens = tokens.clamp(1_000_000, 10_000_000_000);
+            }
+            Message::SelectNeuralView(view) => {
+                self.neural_view = view;
             }
             Message::SelectSeqLen(len) => {
                 let len = len.clamp(32, 4096);

@@ -168,6 +168,8 @@ pub enum Message {
     SelectEstimateTokens(usize),
     /// Change the model's sequence length (context window) directly.
     SelectSeqLen(usize),
+    /// Switch the live neural panel between colour heat and exact numbers + graph.
+    SelectNeuralView(crate::app::NeuralView),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),

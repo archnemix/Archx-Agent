@@ -1,7 +1,7 @@
 //! Purpose: Apple-minimalist `Train` workspace — shows active Model Category -> Subcategory, combined dataset scale, live 3-tier workload switcher, and Pause-Tonight / Resume-Tomorrow controls while keeping configuration cleanly separated on `Setup`.
 
 use iced::widget::{button, column, container, row, scrollable, space, stack, svg, text};
-use iced::{Border, Center, Color, Element, Fill};
+use iced::{Alignment, Border, Center, Color, Element, Fill};
 
 use archx_shared::style;
 
@@ -390,49 +390,98 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
     let neural_on = app.telemetry_mode != crate::telemetry::TelemetryMode::Off;
     let neural_strip: Element<'a, Message> = if neural_on {
         match &app.latest_neural {
-            Some(snap) => column![
-                row![
-                    text(format!(
-                        "Neural activity · layer {} · step {}",
-                        snap.inspected_layer, snap.step
-                    ))
-                    .size(12.5)
-                    .color(style::GREY),
-                    space().width(Fill),
-                    text(snap.inspected_matrix_name.clone())
-                        .size(11)
-                        .color(style::MUTED_2),
+            Some(snap) => {
+                let numbers = app.neural_view == crate::app::NeuralView::Numbers;
+                let view_pills = row![
+                    button(text("Heat").size(11))
+                        .padding([3, 9])
+                        .on_press(Message::SelectNeuralView(crate::app::NeuralView::Heat))
+                        .style(move |t, s| style::mini_toggle(!numbers, t, s)),
+                    button(text("Numbers + graph").size(11))
+                        .padding([3, 9])
+                        .on_press(Message::SelectNeuralView(crate::app::NeuralView::Numbers))
+                        .style(move |t, s| style::mini_toggle(numbers, t, s)),
                 ]
-                .spacing(8),
-                row![
-                    column![
-                        text("Weights 16×16").size(11).color(style::MUTED_2),
-                        svg(heatmap_16x16_svg(&snap.weight_tile, false)),
-                        text(format!("peak {:.3}", snap.weight_peak))
+                .spacing(4)
+                .align_y(Center);
+                let visuals: Element<'a, Message> = if numbers {
+                    row![
+                        column![
+                            text("Exact weights 16×16 (normalized to peak)")
+                                .size(11)
+                                .color(style::MUTED_2),
+                            text(tile_grid(&snap.weight_tile))
+                                .size(9.5)
+                                .color(style::GREY),
+                            text(format!(
+                                "peak {:.3} · grad peak {:.3}",
+                                snap.weight_peak, snap.grad_peak
+                            ))
+                            .size(11)
+                            .color(style::MUTED_2),
+                        ]
+                        .spacing(4),
+                        space().width(14),
+                        column![
+                            text("Layer activity (live)").size(11).color(style::MUTED_2),
+                            svg(crate::charts::nn_graph_svg(&snap.layers)),
+                        ]
+                        .spacing(4),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Start)
+                    .into()
+                } else {
+                    row![
+                        column![
+                            text("Weights 16×16").size(11).color(style::MUTED_2),
+                            svg(heatmap_16x16_svg(&snap.weight_tile, false)),
+                            text(format!("peak {:.3}", snap.weight_peak))
+                                .size(11)
+                                .color(style::MUTED_2),
+                        ]
+                        .spacing(4),
+                        space().width(14),
+                        column![
+                            text("Gradients 16×16").size(11).color(style::MUTED_2),
+                            svg(heatmap_16x16_svg(&snap.grad_tile, false)),
+                            text(format!("peak {:.3}", snap.grad_peak))
+                                .size(11)
+                                .color(style::MUTED_2),
+                        ]
+                        .spacing(4),
+                        space().width(14),
+                        column![
+                            text("Expert load").size(11).color(style::MUTED_2),
+                            svg(moe_load_svg(&snap.expert_load_pct)),
+                        ]
+                        .spacing(4),
+                    ]
+                    .spacing(8)
+                    .into()
+                };
+                column![
+                    row![
+                        text(format!(
+                            "Neural activity · layer {} · step {}",
+                            snap.inspected_layer, snap.step
+                        ))
+                        .size(12.5)
+                        .color(style::GREY),
+                        space().width(10),
+                        view_pills,
+                        space().width(Fill),
+                        text(snap.inspected_matrix_name.clone())
                             .size(11)
                             .color(style::MUTED_2),
                     ]
-                    .spacing(4),
-                    space().width(14),
-                    column![
-                        text("Gradients 16×16").size(11).color(style::MUTED_2),
-                        svg(heatmap_16x16_svg(&snap.grad_tile, false)),
-                        text(format!("peak {:.3}", snap.grad_peak))
-                            .size(11)
-                            .color(style::MUTED_2),
-                    ]
-                    .spacing(4),
-                    space().width(14),
-                    column![
-                        text("Expert load").size(11).color(style::MUTED_2),
-                        svg(moe_load_svg(&snap.expert_load_pct)),
-                    ]
-                    .spacing(4),
+                    .spacing(8)
+                    .align_y(Center),
+                    visuals,
                 ]
-                .spacing(8),
-            ]
-            .spacing(8)
-            .into(),
+                .spacing(8)
+                .into()
+            }
             None => text("Capturing neural activity…")
                 .size(12)
                 .color(style::GREY)
@@ -657,4 +706,22 @@ fn model_hierarchy_popover(app: &App) -> Element<'_, Message> {
     })
     .width(Fill)
     .into()
+}
+
+/// Render a 16×16 normalized tile as a fixed-width text grid.
+fn tile_grid(tile: &[f32]) -> String {
+    let mut out = String::new();
+    for r in 0..16 {
+        for c in 0..16 {
+            let v = tile.get(r * 16 + c).copied().unwrap_or(0.0);
+            out.push_str(&format!("{:+6.3}", v));
+            if c < 15 {
+                out.push(' ');
+            }
+        }
+        if r < 15 {
+            out.push('\n');
+        }
+    }
+    out
 }

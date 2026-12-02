@@ -299,6 +299,65 @@ pub fn arch_blueprint_svg(cfg: &TransformerConfig) -> svg::Handle {
     svg::Handle::from_memory(out.into_bytes())
 }
 
+/// Live neural-network activity graph: one node per layer (embed -> L0..Ln -> head),
+/// node brightness tracking each layer's live mean |weight| from the snapshot.
+pub fn nn_graph_svg(layers: &[crate::telemetry::LayerHealth]) -> svg::Handle {
+    let (w, h) = (250.0f32, 208.0f32);
+    let mut out = svg_header(w, h);
+    let shown = layers.len().min(12);
+    let total_nodes = shown + 2; // embed + shown layers + head
+    let gap = 4.0f32;
+    let pad = 6.0f32;
+    let node_h = ((h - 2.0 * pad - gap * (total_nodes as f32 - 1.0)) / total_nodes as f32).max(8.0);
+
+    let max_mean = layers.iter().map(|l| l.abs_mean).fold(0.0f32, f32::max).max(1e-6);
+
+    let y_of = |i: usize| pad + i as f32 * (node_h + gap);
+    // Arrows between consecutive nodes first (behind the nodes).
+    for i in 0..(total_nodes - 1) {
+        let y1 = y_of(i) + node_h;
+        let _ = writeln!(
+            out,
+            r##"<line x1="{cx:.1}" y1="{y1:.1}" x2="{cx:.1}" y2="{y2:.1}" stroke="#5c5c5c" stroke-width="1"/>"##,
+            cx = w / 2.0, y1 = y1, y2 = y1 + gap
+        );
+    }
+    // Embeddings node.
+    let _ = writeln!(
+        out,
+        r##"<rect x="{pad:.1}" y="{y:.1}" width="{bw:.1}" height="{nh:.1}" rx="3" fill="#262626" stroke="#5c5c5c" stroke-width="1"/><text x="{tx:.1}" y="{ty:.1}" fill="#8e8e8e" font-size="9" font-family="sans-serif">embeddings</text>"##,
+        y = y_of(0), bw = w - 2.0 * pad, nh = node_h, tx = pad + 4.0, ty = y_of(0) + node_h - 3.0
+    );
+    // Layer nodes with live brightness.
+    for (i, layer) in layers.iter().take(shown).enumerate() {
+        let t = (layer.abs_mean / max_mean).clamp(0.0, 1.0);
+        let grey = 0x1f + t as u32 * (0xf4 - 0x1f);
+        let fill = format!("#{:02x}{:02x}{:02x}", grey, grey, grey);
+        let y = y_of(i + 1);
+        let text_color = if t > 0.55 { "#1a1a1a" } else { "#c8c8c8" };
+        let _ = writeln!(
+            out,
+            r##"<rect x="{pad:.1}" y="{y:.1}" width="{bw:.1}" height="{nh:.1}" rx="3" fill="{fill}" stroke="#5c5c5c" stroke-width="1"/><text x="{tx:.1}" y="{ty:.1}" fill="{tc}" font-size="9" font-family="sans-serif">{lbl} \u{00b7} |w| {am:.3}</text>"##,
+            y = y, bw = w - 2.0 * pad, nh = node_h, tx = pad + 4.0, ty = y + node_h - 3.0, tc = text_color, lbl = layer.label, am = layer.abs_mean
+        );
+    }
+    // LM head node.
+    let _ = writeln!(
+        out,
+        r##"<rect x="{pad:.1}" y="{y:.1}" width="{bw:.1}" height="{nh:.1}" rx="3" fill="#363636" stroke="#8a8a8a" stroke-width="1"/><text x="{tx:.1}" y="{ty:.1}" fill="#c8c8c8" font-size="9" font-family="sans-serif">lm head</text>"##,
+        y = y_of(shown + 1), bw = w - 2.0 * pad, nh = node_h, tx = pad + 4.0, ty = y_of(shown + 1) + node_h - 3.0
+    );
+    if layers.len() > shown {
+        let _ = writeln!(
+            out,
+            r##"<text x="{:.1}" y="{:.1}" fill="#8e8e8e" font-size="9" font-family="sans-serif">+{} more layers</text>"##,
+            w - pad - 4.0, pad + 9.0, layers.len() - shown
+        );
+    }
+    out.push_str("</svg>");
+    svg::Handle::from_memory(out.into_bytes())
+}
+
 fn svg_header(w: f32, h: f32) -> String {
     let mut s = String::with_capacity(2048);
     let _ = writeln!(
