@@ -170,6 +170,10 @@ pub enum Message {
     SelectSeqLen(usize),
     /// Switch the live neural panel between colour heat and exact numbers + graph.
     SelectNeuralView(crate::app::NeuralView),
+    /// Open a run's checkpoint folder in the OS file manager.
+    OpenRunFolder(u32),
+    /// Toggle the Playground's saved-models list.
+    TogglePlaygroundModels,
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),

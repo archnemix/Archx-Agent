@@ -305,6 +305,7 @@ pub struct App {
     pub estimate_scale: f64,
     pub estimate_tokens: usize,
     pub neural_view: NeuralView,
+    pub playground_models_open: bool,
 
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
@@ -534,6 +535,7 @@ impl App {
             estimate_scale: 1.0,
             estimate_tokens: 100_000_000,
             neural_view: NeuralView::default(),
+            playground_models_open: false,
             remote_entry_cache,
             dataset: initial_ds,
             corpus_train_tokens: initial_train_tokens,
@@ -2486,6 +2488,72 @@ impl App {
             }
             Message::SelectNeuralView(view) => {
                 self.neural_view = view;
+            }
+            Message::TogglePlaygroundModels => {
+                self.playground_models_open = !self.playground_models_open;
+            }
+            Message::OpenRunFolder(id) => {
+                let dir = self
+                    .runs
+                    .iter()
+                    .find(|r| r.id == id)
+                    .map(|r| {
+                        storage::app_dir(APP_ID)
+                            .unwrap_or_else(|| {
+                                std::env::temp_dir().join("archx-training")
+                            })
+                            .join("checkpoints")
+                            .join(&r.slug)
+                    });
+                match dir {
+                    Some(d) if d.exists() => {
+                        let mut opened = false;
+                        #[cfg(target_os = "windows")]
+                        {
+                            opened = std::process::Command::new("cmd")
+                                .args(["/c", "start", "", d.to_str().unwrap_or_default()])
+                                .spawn()
+                                .is_ok();
+                        }
+                        #[cfg(target_os = "macos")]
+                        {
+                            opened = std::process::Command::new("open")
+                                .arg(&d)
+                                .spawn()
+                                .is_ok();
+                        }
+                        #[cfg(target_os = "linux")]
+                        {
+                            opened = std::process::Command::new("xdg-open")
+                                .arg(&d)
+                                .spawn()
+                                .is_ok();
+                        }
+                        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+                        {
+                            let _ = d;
+                        }
+                        if opened {
+                            self.banner =
+                                Some((true, format!("Opened {}", d.display())));
+                        } else {
+                            self.banner = Some((
+                                false,
+                                format!(
+                                    "Could not launch the file manager; folder is {}",
+                                    d.display()
+                                ),
+                            ));
+                        }
+                    }
+                    _ => {
+                        self.banner = Some((
+                            false,
+                            "No checkpoint folder exists for that model yet."
+                                .to_owned(),
+                        ));
+                    }
+                }
             }
             Message::SelectSeqLen(len) => {
                 let len = len.clamp(32, 4096);

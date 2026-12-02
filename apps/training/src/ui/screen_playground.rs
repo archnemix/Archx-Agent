@@ -31,6 +31,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .on_press(Message::TogglePicker(Some(OpenPicker::PlaygroundCkpt)))
             .style(style::topbar_pill),
             space().width(Fill),
+            button(text(format!("Models \u{00b7} {}", app.runs.len())).size(11.5))
+                .padding([5, 11])
+                .on_press(Message::TogglePlaygroundModels)
+                .style(move |t, s| style::mini_toggle(app.playground_models_open, t, s)),
             button(text("A/B").size(11.5))
                 .padding([5, 11])
                 .on_press(Message::ToggleAbCompare)
@@ -173,7 +177,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
     .center_x(Fill)
     .padding([12, 24]);
 
-    let page = column![topbar, messages_area, composer]
+    let models_panel: Element<'_, Message> = if app.playground_models_open {
+        models_list(app)
+    } else {
+        space().height(0).into()
+    };
+
+    let page = column![topbar, models_panel, messages_area, composer]
         .width(Fill)
         .height(Fill);
 
@@ -265,5 +275,90 @@ fn ckpt_popover(app: &App) -> Element<'_, Message> {
         left: 22.0,
     })
     .width(Fill)
+    .into()
+}
+
+/// The saved-models shelf: every trained run, with Use / open folder / delete.
+fn models_list(app: &App) -> Element<'_, Message> {
+    let mut rows: Vec<Element<'_, Message>> = Vec::new();
+    for run in &app.runs {
+        let trained = run.has_best_ckpt || run.has_latest_ckpt;
+        let steps = if run.completed_steps > 0 {
+            format!("{} steps", run.completed_steps)
+        } else {
+            "not trained yet".to_owned()
+        };
+        let is_active = run.id == app.active_run_id;
+        let name = if is_active {
+            format!("{} \u{00b7} active", run.config.name)
+        } else {
+            run.config.name.clone()
+        };
+        let use_btn = if is_active {
+            container(text("In use").size(11.5).color(style::DIM))
+                .padding([5, 10])
+                .into()
+        } else {
+            button(text("Use").size(11.5))
+                .padding([5, 10])
+                .on_press(Message::SelectRun(run.id))
+                .style(style::ghost_button)
+                .into()
+        };
+        let delete_btn = if is_active && app.training_busy {
+            container(text("\u{2014}").size(11.5).color(style::DIM))
+                .padding([5, 10])
+                .into()
+        } else {
+            button(text("Delete").size(11.5).color(style::DIM))
+                .padding([5, 10])
+                .on_press(Message::DeleteRun(run.id))
+                .style(style::ghost_button)
+                .into()
+        };
+        rows.push(
+            row![
+                text(name).size(12.5).font(style::LABEL).color(style::WHITE),
+                space().width(8),
+                text(format!("{} \u{00b7} {}", steps, if trained { "checkpoint saved" } else { "no checkpoint" }))
+                    .size(11)
+                    .color(style::MUTED_2),
+                space().width(Fill),
+                button(text("Folder").size(11.5))
+                    .padding([5, 10])
+                    .on_press(Message::OpenRunFolder(run.id))
+                    .style(style::ghost_button),
+                space().width(6),
+                use_btn,
+                space().width(6),
+                delete_btn,
+            ]
+            .spacing(8)
+            .align_y(Center),
+        );
+    }
+    container(
+        column![
+            text("Your models").size(12.5).font(style::LABEL).color(style::GREY),
+            space().height(8),
+            {
+                let mut inner = column![].spacing(8);
+                for r in rows {
+                    inner = inner.push(r);
+                }
+                inner
+            },
+            text("Each model keeps its own checkpoints, tokenizer and saved config in a folder named after it.")
+                .size(10.5)
+                .color(style::DIM),
+        ]
+        .spacing(8)
+        .padding([12, 16]),
+    )
+    .width(Fill)
+    .max_width(960)
+    .center_x(Fill)
+    .margin([0, 0, 10, 0])
+    .style(style::card)
     .into()
 }
