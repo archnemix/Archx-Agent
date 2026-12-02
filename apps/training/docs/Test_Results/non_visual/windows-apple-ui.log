@@ -40,84 +40,157 @@ COMMAND: cargo test -p archx-training --locked
     [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[0m[1m[97m: invalid format string: expected `}`, found `b`[0m
-   [1m[96m--> [0mapps\training\src\ui\charts.rs:340:228
-    [1m[96m|[0m
-[1m[96m340[0m [1m[96m|[0m [1m[96m...[0mfont-size="9" font-family="sans-serif">{lbl} \u{00b7} |w| {am:.3}</text>"##,
-    [1m[96m|[0m                                                   [1m[96m-[0m  [1m[91m^[0m [1m[91mexpected `}` in format string[0m
-    [1m[96m|[0m                                                   [1m[96m|[0m
-    [1m[96m|[0m                                                   [1m[96mbecause of this opening brace[0m
-    [1m[96m|[0m
-    [1m[96m= [0m[1m[97mnote[0m: if you intended to print `{`, you can escape it using `{{`
+[1m[93mwarning[0m[1m[97m: type `NativeRuntime` is more private than the item `tokenization::engine::RuntimeTokenizer::Native::0`[0m
+  [1m[96m--> [0mapps\training\src\tokenization\engine.rs:81:12
+   [1m[96m|[0m
+[1m[96m81[0m [1m[96m|[0m     Native(NativeRuntime),
+   [1m[96m|[0m            [1m[93m^^^^^^^^^^^^^[0m [1m[93mfield `tokenization::engine::RuntimeTokenizer::Native::0` is reachable at visibility `pub(crate)`[0m
+   [1m[96m|[0m
+[1m[92mnote[0m: but type `NativeRuntime` is only usable at visibility `pub(self)`
+  [1m[96m--> [0mapps\training\src\tokenization\engine.rs:86:1
+   [1m[96m|[0m
+[1m[96m86[0m [1m[96m|[0m struct NativeRuntime {
+   [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
 
-[1m[91merror[E0308][0m[1m[97m: mismatched types[0m
-   [1m[96m--> [0mapps\training\src\ui\screen_playground.rs:320:13
-    [1m[96m|[0m
-[1m[96m319[0m [1m[96m|[0m           rows.push(
-    [1m[96m|[0m                [1m[96m----[0m [1m[96marguments to this method are incorrect[0m
-[1m[96m320[0m [1m[96m|[0m [1m[91m/[0m             row![
-[1m[96m321[0m [1m[96m|[0m [1m[91m|[0m                 text(name).size(12.5).font(style::LABEL).color(style::WHITE),
-[1m[96m322[0m [1m[96m|[0m [1m[91m|[0m                 space().width(8),
-[1m[96m323[0m [1m[96m|[0m [1m[91m|[0m                 text(format!("{} \u{00b7} {}", steps, if trained { "checkpoint saved" } else { "no checkpoint" }))
-[1m[96m...[0m   [1m[91m|[0m
-[1m[96m336[0m [1m[96m|[0m [1m[91m|[0m             .spacing(8)
-[1m[96m337[0m [1m[96m|[0m [1m[91m|[0m             .align_y(Center),
-    [1m[96m|[0m [1m[91m|____________________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Row<'_, Message, Theme, _>`[0m
-    [1m[96m|[0m
-    [1m[96m= [0m[1m[97mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
-               found struct `[1m[35miced::widget::Row<'_, message::Message, Theme, _>[0m`
-[1m[92mnote[0m: method defined here
-   [1m[96m--> [0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc\src\vec\mod.rs:962:11
-[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Row<'_, message::Message, Theme, _>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
-    [1m[96m|[0m
-[1m[96m337[0m [1m[96m| [0m            .align_y(Center)[92m.into()[0m,
-    [1m[96m|[0m                             [92m+++++++[0m
-
-[1m[91merror[E0599][0m[1m[97m: no method named `margin` found for struct `Container<'a, Message, Theme, Renderer>` in the current scope[0m
-   [1m[96m--> [0mapps\training\src\ui\screen_playground.rs:361:6
-    [1m[96m|[0m
-[1m[96m340[0m [1m[96m|[0m     container(
-[1m[96m341[0m [1m[96m|[0m         column![
-[1m[96m342[0m [1m[96m|[0m             text("Your models").size(12.5).font(style::LABEL).color(style::GREY),
-[1m[96m343[0m [1m[96m|[0m             space().height(8),
-[1m[96m344[0m [1m[96m|[0m             {
-[1m[96m345[0m [1m[96m|[0m                 let mut inner = column![].spacing(8);
-[1m[96m346[0m [1m[96m|[0m                 for r in rows {
-[1m[96m347[0m [1m[96m|[0m                     inner = inner.push(r);
-[1m[96m348[0m [1m[96m|[0m                 }
-[1m[96m349[0m [1m[96m|[0m                 inner
-[1m[96m350[0m [1m[96m|[0m             },
-[1m[96m351[0m [1m[96m|[0m             text("Each model keeps its own checkpoints, tokenizer and saved config in a folder named after it.")
-[1m[96m352[0m [1m[96m|[0m                 .size(10.5)
-[1m[96m353[0m [1m[96m|[0m                 .color(style::DIM),
-[1m[96m354[0m [1m[96m|[0m         ]
-[1m[96m355[0m [1m[96m|[0m         .spacing(8)
-[1m[96m356[0m [1m[96m|[0m         .padding([12, 16]),
-[1m[96m357[0m [1m[96m|[0m     )
-[1m[96m358[0m [1m[96m|[0m     .width(Fill)
-[1m[96m359[0m [1m[96m|[0m     .max_width(960)
-[1m[96m360[0m [1m[96m|[0m     .center_x(Fill)
-[1m[96m361[0m [1m[96m|[0m     .margin([0, 0, 10, 0])
-    [1m[96m|[0m      [1m[91m^^^^^^[0m [1m[91mmethod not found in `Container<'_, message::Message>`[0m
-
-[1m[93mwarning[0m[1m[97m: value assigned to `opened` is never read[0m
-    [1m[96m--> [0mapps\training\src\app.rs:2510:42
-     [1m[96m|[0m
-[1m[96m2510[0m [1m[96m|[0m                           let mut opened = false;
-     [1m[96m|[0m                                            [1m[93m^^^^^[0m [1m[93mthis value is reassigned later and never used[0m
-[1m[96m...[0m
-[1m[96m2513[0m [1m[96m|[0m [1m[96m/[0m                             opened = std::process::Command::new("cmd")
-[1m[96m2514[0m [1m[96m|[0m [1m[96m|[0m                                 .args(["/c", "start", "", d.to_str().unwrap_or_default()])
-[1m[96m2515[0m [1m[96m|[0m [1m[96m|[0m                                 .spawn()
-[1m[96m2516[0m [1m[96m|[0m [1m[96m|[0m                                 .is_ok();
-     [1m[96m|[0m [1m[96m|________________________________________-[0m [1m[96m`opened` is overwritten here before the previous value is read[0m
-     [1m[96m|[0m
-     [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
-
-[1m[97mSome errors have detailed explanations: E0308, E0599.[0m
-[1m[97mFor more information about an error, try `rustc --explain E0308`.[0m
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 3 previous errors; 1 warning emitted
-[1m[93mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[93mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 3 previous errors; 1 warning emitted
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 00s
+[1m[92m     Running[0m unittests src\lib.rs (target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.exe)
+
+running 54 tests
+test app::tests::bundle_hash_is_deterministic_64_hex ... ok
+test app::tests::manifest_satisfies_archx_shared_ready_and_file_contract ... ok
+test bench::tests::benchmark_nano_level_runs_real_steps ... ok
+test compute::tests::live_compute_benchmark_runs_cleanly_on_any_host ... ok
+test compute::tests::live_hardware_probe_and_optimization_plan_succeed ... ok
+test compute::tests::three_workload_tiers_scale_resources_and_respect_cpu_only_hosts ... ok
+test config::tests::lion_uses_less_optimizer_memory_than_adamw_and_checkpointing_shrinks_activations ... ok
+test config::tests::moe_increases_total_params_more_than_active_params ... ok
+test config::tests::ratio_actively_resizes_model_without_overwriting_user_steps ... ok
+test config::tests::sanitize_keeps_head_and_kv_divisibility_valid ... ok
+test config::tests::size_prediction_and_chinchilla_ratio_adjuster_work ... ok
+test data::tests::builtin_dataset_deduplicates_and_splits_deterministically ... ok
+test data::tests::jsonl_and_csv_parsers_extract_prompt_response_and_columns ... ok
+test engine::optim::tests::all_four_optimizers_reduce_quadratic_objective ... ok
+test data::tests::multi_dataset_combiner_tracks_current_and_final_sizes ... ok
+test engine::optim::tests::lr_schedules_warm_up_and_stay_bounded ... ok
+test engine::optim::tests::per_micro_batch_accum_matches_full_batch_gradient_step_exactly ... ok
+test engine::report::tests::markdown_contains_provenance_and_step_table ... ok
+test engine::report::tests::report_roundtrips_through_json ... ok
+test engine::rng::tests::greedy_and_top_k_sampling_respect_constraints ... ok
+test engine::rng::tests::same_seed_yields_identical_sequences_across_all_four_prng_engines ... ok
+test engine::rng::tests::truncated_normal_respects_sigma_clip_and_seed_hierarchy_separates_domains ... ok
+test engine::repro::tests::genesis_sha256_is_deterministic_and_provenance_bundle_exports_cleanly ... ok
+test app::tests::host_contract_hooks_map_surfaces_and_back_to_launcher ... ok
+test app::tests::persisted_documents_pass_credential_guard_and_never_touch_agent_files ... ok
+test engine::tests::moe_pipeline_with_muon_trains_and_records_expert_load ... ok
+test engine::tests::end_to_end_pipeline_trains_exports_genesis_and_provenance_and_generates_tokens ... ok
+test labs::tests::all_six_labs_are_distinct_with_names_and_status ... ok
+test labs::tests::code_lab_leads_with_code_corpus_language_lab_with_dialogues ... ok
+test labs::tests::every_lab_has_a_full_descriptor ... ok
+test labs::tests::live_engines_cover_the_language_code_and_encoder_labs ... ok
+test models::tests::chunked_cross_entropy_matches_full_logits_and_gradients ... ok
+test models::tests::sandwich_norm_softcap_and_sparse_moe_backpropagate_cleanly ... ok
+test models::tests::seeded_init_is_deterministic_and_genesis_safetensors_reloads_across_seeds ... ok
+test pipeline::stages::tests::builtin_source_counts_as_concrete_external_does_not ... ok
+test pipeline::stages::tests::data_step_order_and_state_propagation ... ok
+test pipeline::stages::tests::empty_sources_block_the_flow_with_a_reason ... ok
+test pipeline::stages::tests::ready_requires_a_packed_nonempty_bundle ... ok
+test pipeline::stages::tests::tiny_vocab_blocks_tokenize ... ok
+test pipeline::stages::tests::zero_train_split_blocks_mix_even_with_sources ... ok
+test pipeline::tests::completing_upstream_unlocks_downstream_in_order ... ok
+test pipeline::tests::fresh_pipeline_blocks_everything_past_data ... ok
+test pipeline::tests::invalidating_a_stage_cascades_downstream ... ok
+test pipeline::tests::stage_order_and_neighbours_are_sane ... ok
+test tokenization::tests::byte_bpe_roundtrips_utf8_custom_specials_and_single_digits_losslessly ... ok
+test tokenization::tests::sequence_packing_builds_uniform_causal_windows ... ok
+test tokenization::tests::wordpiece_unigram_and_char_tokenizers_encode_and_arena_compares_all_four ... ok
+test engine::tests::pause_and_resume_tomorrow_continues_training_across_restart ... ok
+test ui::pipeline_canvas::tests::completed_pipeline_shows_done_chips ... ok
+test ui::pipeline_canvas::tests::ribbon_facts_default_renders_pending_chips ... ok
+test ui::pipeline_canvas::tests::running_run_marks_run_chip_running ... ok
+test ui::chrome::tests::all_surfaces_and_pipeline_stages_render_without_panicking ... ok
+test engine::tests::encoder_only_pipeline_learns_masked_token_prediction ... ok
+test engine::tests::real_learning_memorizes_pattern_and_mutates_safetensors_weights ... ok
+
+test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.87s
+
+[1m[92m     Running[0m unittests src\bin\archx-training.rs (target\debug\build\archx-training/3c2617e712f2c5ba\out\archx_training-3c2617e712f2c5ba.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests\deep_e2e.rs (target\debug\build\archx-training/fb4335d796babbb2\out\deep_e2e-fb4335d796babbb2.exe)
+
+running 1 test
+test deep_end_to_end_training_proof has been running for over 60 seconds
+test deep_end_to_end_training_proof ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1698.78s
+
+[1m[92m   Doc-tests[0m archx_training
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
+[1m[92m   Compiling[0m archx-training v0.1.0 (D:\a\Archx-Agent\Archx-Agent\apps\training)
+[1m[92m   Compiling[0m archx-shared v0.1.0 (D:\a\Archx-Agent\Archx-Agent\shared)
+[1m[93mwarning[0m[1m[97m: unused import: `json`[0m
+ [1m[96m--> [0mshared\src\endpoints.rs:9:18
+  [1m[96m|[0m
+[1m[96m9[0m [1m[96m|[0m use serde_json::{json, Value};
+  [1m[96m|[0m                  [1m[93m^^^^[0m
+  [1m[96m|[0m
+  [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused variable: `count`[0m
+   [1m[96m--> [0mshared\src\usage.rs:140:9
+    [1m[96m|[0m
+[1m[96m140[0m [1m[96m|[0m     let count = |key: &str| data.get(key).and_then(Value::as_u64);
+    [1m[96m|[0m         [1m[93m^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_count`[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: trait `CredentialStore` is more private than the item `Vault<S>`[0m
+   [1m[96m--> [0mshared\src\credentials.rs:134:1
+    [1m[96m|[0m
+[1m[96m134[0m [1m[96m|[0m impl<S: CredentialStore> Vault<S> {
+    [1m[96m|[0m [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[93mimplementation `Vault<S>` is reachable at visibility `pub`[0m
+    [1m[96m|[0m
+[1m[92mnote[0m: but trait `CredentialStore` is only usable at visibility `pub(crate)`
+   [1m[96m--> [0mshared\src\credentials.rs:91:1
+    [1m[96m|[0m
+[1m[96m 91[0m [1m[96m|[0m pub(crate) trait CredentialStore {
+    [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_bounds)]` on by default
+
+[1m[93mwarning[0m[1m[97m: function `repo_root` is never used[0m
+   [1m[96m--> [0mshared\src\apps.rs:338:4
+    [1m[96m|[0m
+[1m[96m338[0m [1m[96m|[0m fn repo_root() -> PathBuf {
+    [1m[96m|[0m    [1m[93m^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[93mwarning[0m[1m[97m: type `NativeRuntime` is more private than the item `tokenization::engine::RuntimeTokenizer::Native::0`[0m
+  [1m[96m--> [0mapps\training\src\tokenization\engine.rs:81:12
+   [1m[96m|[0m
+[1m[96m81[0m [1m[96m|[0m     Native(NativeRuntime),
+   [1m[96m|[0m            [1m[93m^^^^^^^^^^^^^[0m [1m[93mfield `tokenization::engine::RuntimeTokenizer::Native::0` is reachable at visibility `pub(crate)`[0m
+   [1m[96m|[0m
+[1m[92mnote[0m: but type `NativeRuntime` is only usable at visibility `pub(self)`
+  [1m[96m--> [0mapps\training\src\tokenization\engine.rs:86:1
+   [1m[96m|[0m
+[1m[96m86[0m [1m[96m|[0m struct NativeRuntime {
+   [1m[96m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
+
+[1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 12s
+PASS: Windows GUI subsystem 2 (no console)
+PASS: Archnemix Windows product metadata verified
