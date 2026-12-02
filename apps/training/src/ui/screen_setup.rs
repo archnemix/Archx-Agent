@@ -2200,7 +2200,7 @@ fn preview_source_block(app: &App) -> Element<'_, Message> {
 
     let action: Element<'_, Message> = action_row(
         "Preview before download",
-        if remote { label } else { "Focus a remote source (HF / Kaggle / URL)" },
+        if remote { label } else { "Focus a remote source (HF / Kaggle / URL)".to_string() },
         if app.dataset_busy { "Previewing…" } else { "Preview" },
         (remote && !app.dataset_busy).then_some(Message::PreviewSource),
     );
