@@ -812,15 +812,23 @@ fn saved_run_panel(state: &SettingsState) -> Element<'static, Message> {
     ].spacing(10).align_y(iced::alignment::Vertical::Top).into()
 }
 
-fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
-    let query = state.free_search.trim().to_lowercase();
-    let mut providers: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for entry in &state.free_rows {
-        if query.is_empty() || entry.provider.to_lowercase().contains(&query)
-            || entry.model.to_lowercase().contains(&query) || entry.details.to_lowercase().contains(&query) {
-            *providers.entry(entry.provider.clone()).or_default() += 1;
-        }
+fn free_row_matches(row: &archx_shared::free_tiers::Row, query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    query.is_empty() || row.provider.to_lowercase().contains(&query)
+        || row.model.to_lowercase().contains(&query) || row.details.to_lowercase().contains(&query)
+        || row.provider_info.to_lowercase().contains(&query)
+}
+
+fn free_provider_counts(rows: &[archx_shared::free_tiers::Row], query: &str) -> std::collections::BTreeMap<String, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    for row in rows.iter().filter(|row| free_row_matches(row, query)) {
+        *counts.entry(row.provider.clone()).or_default() += 1;
     }
+    counts
+}
+
+fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
+    let providers = free_provider_counts(&state.free_rows, &state.free_search);
     let mut list: iced::widget::Column<'static, Message> = column![].spacing(6).width(Fill);
     for (provider, count) in providers {
         list = list.push(button(row![
@@ -828,8 +836,11 @@ fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
             text(format!("{count} matching models  ›")).size(11).color(style::GREY)
         ].align_y(Center)).width(Fill).padding(12).on_press(Message::FreeProviderOpen(provider)).style(style::control_button));
     }
-    let checked = state.free_checked.map(|at| format!("Last fetched: Unix timestamp {at}"))
-        .unwrap_or_else(|| "No downloaded list yet".into());
+    let checked = state.free_checked.map(|at| {
+        let age = archx_shared::storage::now_secs().saturating_sub(at);
+        format!("Last fetched {} minutes ago{}", age / 60,
+            if age >= archx_shared::free_tiers::REFRESH_SECS { " · cached list may be stale" } else { "" })
+    }).unwrap_or_else(|| "No downloaded list yet".into());
     let list_area: Element<'static, Message> = if state.free_rows.is_empty() {
         text("No list available. Refresh to fetch it.").size(12).color(style::GREY).into()
     } else { scrollable(list).height(500).style(style::quiet_scroll).into() };
@@ -838,6 +849,7 @@ fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
             text("Source: github.com/mnfst/awesome-free-llm-apis").size(12).color(style::WHITE),
             text("The community list can be outdated. Limits vary by account and region; verify with the provider. Fetching contacts GitHub without your API keys.").size(11.5).color(style::GREY),
             text(checked).size(11).color(style::DIM),
+            text("Automatically refreshed every two hours while the app is running; opening this page also refreshes a stale list.").size(11).color(style::DIM),
             button(text(if state.free_busy { "Refreshing…" } else { "Refresh list" }).size(11))
                 .on_press_maybe((!state.free_busy).then_some(Message::RefreshFreeList)).style(style::tiny_button)
         ].spacing(8).width(Fill)),
@@ -850,16 +862,17 @@ fn free_tiers(state: &SettingsState) -> Element<'static, Message> {
 
 pub fn free_provider_overlay(state: &SettingsState) -> Element<'static, Message> {
     let provider = state.free_provider.clone().unwrap_or_default();
-    let query = state.free_search.trim().to_lowercase();
-    let provider_matches = provider.to_lowercase().contains(&query);
+    let info = state.free_rows.iter().find(|item| item.provider == provider)
+        .map(|item| item.provider_info.to_string()).unwrap_or_default();
     let mut items: iced::widget::Column<'static, Message> = column![].spacing(6).width(Fill);
     for item in state.free_rows.iter().filter(|item| item.provider == provider) {
-        if !query.is_empty() && !provider_matches && !item.model.to_lowercase().contains(&query) && !item.details.to_lowercase().contains(&query) { continue; }
+        if !free_row_matches(item, &state.free_search) { continue; }
         items = items.push(container(column![text(item.model.clone()).size(12).font(style::STRONG).color(style::WHITE), text(item.details.clone()).size(11).color(style::GREY)].spacing(3)).padding(9).width(Fill).style(style::card));
     }
     let dialog = container(column![
         row![text(provider).size(18).font(style::STRONG).color(style::WHITE).width(Fill), button(text("Close").size(11)).on_press(Message::FreeProviderClose).style(style::tiny_button)].align_y(Center),
         text("Community source; model availability and limits can change. Verify with the provider.").size(11).color(style::GREY),
+        text(info).size(11).color(style::GREY),
         scrollable(items).height(420).style(style::quiet_scroll)
     ].spacing(10).width(Fill)).max_width(680).width(Fill).padding(20).style(style::modal_card);
     stack![button(text(" ")).width(Fill).height(Fill).on_press(Message::FreeProviderClose).style(style::catalog_scrim), container(dialog).center_x(Fill).center_y(Fill).width(Fill).height(Fill)].width(Fill).height(Fill).into()
@@ -1152,6 +1165,22 @@ mod catalog_tests {
         assert_eq!(available.len(), 45);
         assert!(available.iter().all(|(_, item)| !state.models[0].contains(&item.id)));
         assert_eq!(available_catalog(&state, "model-119").len(), 1);
+    }
+
+    #[test]
+    fn free_tier_search_groups_all_matching_providers_and_models() {
+        use archx_shared::free_tiers::Row;
+        let rows = vec![
+            Row { provider: "Alpha".into(), model: "Llama-3".into(), details: "30 RPM".into(), provider_info: "No card required".into() },
+            Row { provider: "Alpha".into(), model: "Other".into(), details: "10 RPM".into(), provider_info: "No card required".into() },
+            Row { provider: "Beta".into(), model: "Llama-3".into(), details: "5 RPM".into(), provider_info: "Card required".into() },
+        ];
+        assert_eq!(free_provider_counts(&rows, " LLAMA ").into_iter().collect::<Vec<_>>(), vec![("Alpha".into(), 1), ("Beta".into(), 1)]);
+        assert_eq!(free_provider_counts(&rows, "alpha").get("Alpha"), Some(&2));
+        assert_eq!(free_provider_counts(&rows, "5 rpm").get("Beta"), Some(&1));
+        assert!(free_provider_counts(&rows, "missing").is_empty());
+        assert!(free_row_matches(&rows[1], "alpha"));
+        assert!(!free_row_matches(&rows[1], "llama"));
     }
 
     #[test]

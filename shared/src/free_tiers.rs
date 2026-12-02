@@ -11,24 +11,43 @@ pub struct Row {
     pub provider: String,
     pub model: String,
     pub details: String,
+    /// Shared across the provider's models to avoid duplicating its description.
+    pub provider_info: std::sync::Arc<str>,
 }
 
 /// Extract only provider headings and model table rows; links and HTML are never executed.
 pub fn parse(markdown: &str) -> Vec<Row> {
     let mut provider = String::new();
+    let mut info: std::sync::Arc<str> = "".into();
+    let mut model_table = false;
     let mut rows = Vec::new();
     for line in markdown.lines() {
         if let Some(heading) = line.strip_prefix("### [") {
             provider = heading.split(']').next().unwrap_or("").chars().take(100).collect();
-        } else if !provider.is_empty() && line.starts_with('|') && line.contains('`') {
-            let cells: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
-            if let Some(first) = cells.first() {
-                if !first.starts_with('`') { continue; }
+            info = "".into();
+            model_table = false;
+        } else if line.starts_with("## ") {
+            provider.clear();
+            model_table = false;
+        } else if !provider.is_empty() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('|') {
+                let cells: Vec<_> = trimmed.trim_matches('|').split('|').map(str::trim).collect();
+                let Some(first) = cells.first() else { continue; };
+                if first.eq_ignore_ascii_case("model name") || first.eq_ignore_ascii_case("model") {
+                    model_table = true;
+                    continue;
+                }
+                if !model_table || first.is_empty() || first.chars().all(|c| c == '-' || c == ':') { continue; }
                 let model = first.trim_matches('`').chars().take(200).collect::<String>();
-                if model.is_empty() { continue; }
                 let details = cells.iter().skip(1).map(|s| s.replace('`', "")).collect::<Vec<_>>().join(" · ");
-                rows.push(Row { provider: provider.clone(), model, details: details.chars().take(400).collect() });
+                rows.push(Row { provider: provider.clone(), model, details: details.chars().take(400).collect(), provider_info: info.clone() });
                 if rows.len() >= 5000 { break; }
+            } else if !trimmed.is_empty() {
+                if model_table { model_table = false; }
+                if info.is_empty() && !trimmed.starts_with("Base URL:") && !trimmed.starts_with("Native API base URL:") {
+                    info = trimmed.chars().take(600).collect::<String>().into();
+                }
             }
         }
     }
@@ -68,6 +87,16 @@ pub fn load() -> Option<(Vec<Row>, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn parses_plain_and_code_model_names_without_treating_other_tables_as_models() {
+        let rows = parse("### [Alpha](https://example.test)\n\nNo card required.\n\n| Model Name | Context |\n| --- | --- |\n| Model A | 128K |\n| `model/b` | 32K |\n\n## Glossary\n| Model | Meaning |\n| --- | --- |\n| not-a-model | bad |\n");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].model, "Model A");
+        assert_eq!(rows[1].model, "model/b");
+        assert_eq!(&*rows[0].provider_info, "No card required.");
+        assert!(std::sync::Arc::ptr_eq(&rows[0].provider_info, &rows[1].provider_info));
+    }
+
     #[test]
     fn parser_preserves_provider_and_rate_fields_without_executing_links() {
         let rows = parse("### [Groq](https://example.test)\n| Model | Context | Rate |\n| `llama` | 128K | 30 RPM |\n");
