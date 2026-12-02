@@ -22,8 +22,8 @@ use crate::hardware::compute_workload_tiers;
 use crate::rng::PrngAlgorithm;
 use crate::views::{
     banner_notice, disclosure_row, group_footer, group_title, grouped_card, metric_strip,
-    picker_row, picker_row_gated, pill_choice_row, pill_choice_row_dyn, segmented_bar, stat_row,
-    stepper_row, surface_card, toggle_row,
+    group_title_help, picker_row, picker_row_gated, pill_choice_row, pill_choice_row_dyn,
+    segmented_bar, stat_row, stepper_row, surface_card, toggle_row,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -122,7 +122,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         space().height(36),
     ]
     .spacing(16)
-    .max_width(600)
+    .max_width(820)
     .padding([8, 24]);
 
     scrollable(container(form).width(Fill).center_x(Fill))
@@ -486,13 +486,13 @@ fn sources_view(app: &App) -> Element<'_, Message> {
             ("Final Tokens", format_count(final_tokens)),
         ]),
         column![
-            group_title("Built-in Corpora"),
+            group_title_help("Built-in Corpora", DocsTopic::Datasets),
             grouped_card(builtin_rows),
             group_footer("Lab-relevant corpora are listed first for the active lab."),
         ]
         .spacing(6),
         column![
-            group_title("External Sources"),
+            group_title_help("External Sources", DocsTopic::Datasets),
             grouped_card(external_rows),
             group_footer("Local files, Hugging Face repos, Kaggle datasets and direct URLs — weighted ×1…×8."),
         ]
@@ -853,7 +853,7 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
 
     column![
         column![
-            group_title("Tokenizer"),
+            group_title_help("Tokenizer", DocsTopic::Tokenizers),
             grouped_card(vec![
                 picker_row(
                     "Algorithm",
@@ -1311,7 +1311,7 @@ fn model_tab(app: &App) -> Element<'_, Message> {
         ]),
         live_spec_card(app),
         column![
-            group_title("Model Family"),
+            group_title_help("Model Family", DocsTopic::ModelScaling),
             grouped_card(vec![
                 picker_row_gated(
                     "Category",
@@ -1677,7 +1677,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
             ("Run ETA", format_eta(active_tier.est_duration_secs)),
         ]),
         column![
-            group_title("Workload Setups"),
+            group_title_help("Workload Setups", DocsTopic::HardwareModes),
             grouped_card(tier_rows),
             group_footer(if has_real_gpu {
                 "Select Idle PC for peak throughput, Light Work for everyday use, or Heavy Work for minimal background footprint."
@@ -1687,7 +1687,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         ]
         .spacing(6),
         capacity_card(app),
-        column![group_title("Execution Tuning"), grouped_card(compute_rows)].spacing(6),
+        column![group_title_help("Execution Tuning", DocsTopic::OptionTradeoffs), grouped_card(compute_rows)].spacing(6),
         bench_card(app),
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),
@@ -1810,7 +1810,7 @@ fn bench_card(app: &App) -> Element<'_, Message> {
     );
 
     column![
-        group_title("Training Speed Test — how long will YOUR training take?"),
+        group_title_help("Training Speed Test — how long will YOUR training take?", DocsTopic::HardwareModes),
         grouped_card(rows),
         group_footer(
             "Runs Nano → Base models with real forward + backward passes on this machine, then estimates wall-clock time for a 100K-step run at each level.",

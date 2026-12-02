@@ -5,7 +5,7 @@ use iced::{Border, Center, Color, Element, Fill, Theme};
 
 use archx_shared::style;
 
-use crate::app::{App, Message, OpenPicker, PipelineStage, Surface};
+use crate::app::{App, DocsTopic, Message, OpenPicker, PipelineStage, Surface};
 
 const ICON_MONITOR: &[u8] = include_bytes!("../../../../shared/assets/icons/monitor.svg");
 const ICON_CHAT: &[u8] = include_bytes!("../../../../shared/assets/icons/message-square.svg");
@@ -15,7 +15,14 @@ const ICON_PLUS: &[u8] = include_bytes!("../../../../shared/assets/icons/plus.sv
 const ICON_SEND: &[u8] = include_bytes!("../../../../shared/assets/icons/send.svg");
 const ICON_STOP: &[u8] = include_bytes!("../../../../shared/assets/icons/stop.svg");
 const ICON_ACTIVITY: &[u8] = include_bytes!("../../../../shared/assets/icons/info.svg");
-const ICON_DOCS: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#;
+const ICON_DOCS: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z\"/><path d=\"M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z\"/></svg>"#;
+const ICON_DATABASE: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/></svg>"#;
+const ICON_HASH: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\"/><line x1=\"4\" x2=\"20\" y1=\"15\" y2=\"15\"/><line x1=\"10\" x2=\"8\" y1=\"3\" y2=\"21\"/><line x1=\"16\" x2=\"14\" y1=\"3\" y2=\"21\"/></svg>"#;
+const ICON_BOX: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/></svg>"#;
+const ICON_CPU: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\"/><path d=\"M15 2v2\"/><path d=\"M15 20v2\"/><path d=\"M2 15h2\"/><path d=\"M2 9h2\"/><path d=\"M20 15h2\"/><path d=\"M20 9h2\"/><path d=\"M9 2v2\"/><path d=\"M9 20v2\"/></svg>"#;
+const ICON_PLAY: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>"#;
+const ICON_HELP: &[u8] = br#"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/></svg>"#;
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>"#;
 
 #[derive(Clone, Copy)]
 pub enum Glyph {
@@ -28,6 +35,12 @@ pub enum Glyph {
     Stop,
     Activity,
     Docs,
+    Database,
+    Hash,
+    Box,
+    Cpu,
+    Play,
+    Help,
 }
 
 pub fn icon(glyph: Glyph, size: u32, color: Color) -> Element<'static, Message> {
@@ -41,6 +54,12 @@ pub fn icon(glyph: Glyph, size: u32, color: Color) -> Element<'static, Message> 
         Glyph::Stop => ICON_STOP,
         Glyph::Activity => ICON_ACTIVITY,
         Glyph::Docs => ICON_DOCS,
+        Glyph::Database => ICON_DATABASE,
+        Glyph::Hash => ICON_HASH,
+        Glyph::Box => ICON_BOX,
+        Glyph::Cpu => ICON_CPU,
+        Glyph::Play => ICON_PLAY,
+        Glyph::Help => ICON_HELP,
     };
     svg(svg::Handle::from_memory(bytes))
         .width(size)
@@ -55,6 +74,33 @@ fn brand_mark_svg() -> svg::Handle {
 <path d="M8 14H16" stroke="#8e8e8e" stroke-width="1.8" stroke-linecap="round"/>
 </svg>"##;
     svg::Handle::from_memory(raw.as_bytes().to_vec())
+}
+
+/// Small-caps group header inside the left rail.
+fn rail_group_label(label: &str) -> Element<'static, Message> {
+    container(text(label.to_string()).size(9.5).color(style::MUTED_2))
+        .padding([0, 10])
+        .into()
+}
+
+/// Group title with a small `?` that opens the matching Docs chapter.
+pub fn group_title_help(title: &'static str, topic: DocsTopic) -> Element<'static, Message> {
+    row![
+        group_title(title),
+        button(
+            container(icon(Glyph::Help, 13, style::DIM))
+                .center_x(22)
+                .center_y(22),
+        )
+        .width(22)
+        .height(22)
+        .padding(0)
+        .on_press(Message::OpenDocsTopic(topic))
+        .style(style::ghost_button),
+    ]
+    .align_y(Center)
+    .spacing(8)
+    .into()
 }
 
 /// Full-bleed `1px` divider.
@@ -613,9 +659,15 @@ pub fn banner_notice(app: &App) -> Element<'_, Message> {
 
 /// Minimal `208px` Apple-style sidebar: zero competing white primary buttons, single-word navigation, quiet run list.
 pub fn left_rail(app: &App) -> Element<'_, Message> {
-    let on_train = app.surface == Surface::Pipeline && app.stage == PipelineStage::Train;
-    let on_setup = (app.surface == Surface::Pipeline && app.stage != PipelineStage::Train)
-        || app.surface == Surface::Settings;
+    let on_stage = |st: PipelineStage| {
+        app.surface == Surface::Pipeline && app.stage == st
+    };
+    let on_sources = on_stage(PipelineStage::Data);
+    let on_tokens = on_stage(PipelineStage::Tokenizer);
+    let on_model = on_stage(PipelineStage::Architecture) || app.surface == Surface::Settings;
+    let on_hardware = on_stage(PipelineStage::Hardware);
+    let on_repro = on_stage(PipelineStage::Repro);
+    let on_train = on_stage(PipelineStage::Train);
     let on_playground = app.surface == Surface::Playground;
     let on_monitor = matches!(app.surface, Surface::NeuralLive | Surface::Journal);
     let on_docs = app.surface == Surface::Docs;
@@ -709,18 +761,46 @@ pub fn left_rail(app: &App) -> Element<'_, Message> {
             .padding([4, 4]),
             space().height(12),
             column![
+                rail_group_label("1 \u{00b7} Prepare data"),
                 nav_item(
-                    Glyph::Monitor,
+                    Glyph::Database,
+                    "Sources",
+                    on_sources,
+                    Message::SelectStage(PipelineStage::Data)
+                ),
+                nav_item(
+                    Glyph::Hash,
+                    "Tokenize",
+                    on_tokens,
+                    Message::SelectStage(PipelineStage::Tokenizer)
+                ),
+                space().height(8),
+                rail_group_label("2 \u{00b7} Train model"),
+                nav_item(
+                    Glyph::Box,
+                    "Model",
+                    on_model,
+                    Message::SelectStage(PipelineStage::Architecture)
+                ),
+                nav_item(
+                    Glyph::Cpu,
+                    "Hardware",
+                    on_hardware,
+                    Message::SelectStage(PipelineStage::Hardware)
+                ),
+                nav_item(
+                    Glyph::Sliders,
+                    "Repro",
+                    on_repro,
+                    Message::SelectStage(PipelineStage::Repro)
+                ),
+                nav_item(
+                    Glyph::Play,
                     "Train",
                     on_train,
                     Message::SelectStage(PipelineStage::Train)
                 ),
-                nav_item(
-                    Glyph::Sliders,
-                    "Setup",
-                    on_setup,
-                    Message::SelectStage(PipelineStage::Data)
-                ),
+                space().height(8),
                 nav_item(
                     Glyph::Chat,
                     "Playground",
@@ -842,18 +922,10 @@ pub fn root_view(app: &App) -> Element<'_, Message> {
             },
         };
         let ribbon = crate::ui::pipeline_canvas::ribbon(&facts, active, run_label);
-        let lab_pills: Vec<(&'static str, bool, Message)> = crate::labs::LabId::ALL
-            .iter()
-            .map(|l| (l.short_name(), app.lab == *l, Message::SelectLab(*l)))
-            .collect();
         column![
             container(ribbon)
                 .width(Fill)
                 .padding([0, 0]),
-            hairline(),
-            container(segmented_bar(lab_pills))
-                .width(Fill)
-                .padding([8, 20]),
             hairline(),
             content,
         ]

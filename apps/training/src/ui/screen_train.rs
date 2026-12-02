@@ -242,7 +242,7 @@ fn launch_state<'a>(app: &'a App, sz: &crate::config::SizePrediction) -> Element
         space().height(36),
     ]
     .align_x(Center)
-    .max_width(520)
+    .max_width(760)
     .padding([12, 24])
     .into()
 }
@@ -476,22 +476,39 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
         ]),
         space().height(16),
         row![
-            toggle_row(
-                "Neural activity — LIVE watch the parameters change (updates every step)",
-                neural_on,
-                Message::SelectTelemetryMode(if neural_on {
-                    crate::telemetry::TelemetryMode::Off
-                } else {
-                    crate::telemetry::TelemetryMode::Live
-                }),
-            ),
-            space().width(Fill),
+            container(
+                toggle_row(
+                    "Neural activity — LIVE watch the parameters change (updates every step)",
+                    neural_on,
+                    Message::SelectTelemetryMode(if neural_on {
+                        crate::telemetry::TelemetryMode::Off
+                    } else {
+                        crate::telemetry::TelemetryMode::Live
+                    }),
+                ),
+            )
+            .width(Fill),
+            button(
+                row![
+                    crate::ui::chrome::icon(
+                        crate::ui::chrome::Glyph::Help,
+                        13,
+                        style::DIM,
+                    ),
+                    text("slows training slightly").size(10.5).color(style::MUTED_2),
+                ]
+                .spacing(5)
+                .align_y(Center),
+            )
+            .padding([6, 10])
+            .on_press(Message::OpenDocsTopic(DocsTopic::OptionTradeoffs))
+            .style(style::ghost_button),
         ]
         .align_y(Center),
         neural_strip,
         space().height(36),
     ]
-    .max_width(680)
+    .max_width(820)
     .padding([12, 24])
     .into()
 }

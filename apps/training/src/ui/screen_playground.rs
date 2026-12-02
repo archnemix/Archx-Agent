@@ -77,7 +77,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     },
                 ]
                 .align_x(Center)
-                .max_width(480),
+                .max_width(620),
             )
             .width(Fill)
             .height(Fill)
@@ -87,7 +87,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         } else {
             let mut feed = column![banner_notice(app)]
                 .spacing(18)
-                .max_width(680)
+                .max_width(820)
                 .width(Fill);
             for turn in &app.playground_turns {
                 feed = feed.push(turn_block(
@@ -164,7 +164,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .spacing(4)
             .align_y(Center),
         )
-        .max_width(640)
+        .max_width(820)
         .width(Fill)
         .padding([6, 8])
         .style(style::card),
@@ -204,7 +204,7 @@ fn turn_block<'a>(
         space().width(Fill),
         container(text(user_msg).size(14.5).color(style::WHITE))
             .padding([9, 14])
-            .max_width(500)
+            .max_width(640)
             .style(style::card),
     ];
 
