@@ -417,77 +417,69 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m                 [92m+++++++[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:320:13
+[1m[91merror[E0277][0m[1m: the trait bound `Padding: From<[{integer}; 4]>` is not satisfied[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:181:45
     [1m[94m|[0m
-[1m[94m319[0m [1m[94m|[0m           rows.push(
-    [1m[94m|[0m                [1m[94m----[0m [1m[94marguments to this method are incorrect[0m
-[1m[94m320[0m [1m[94m|[0m [1m[91m/[0m             row![
-[1m[94m321[0m [1m[94m|[0m [1m[91m|[0m                 text(name).size(12.5).font(style::LABEL).color(style::WHITE),
-[1m[94m322[0m [1m[94m|[0m [1m[91m|[0m                 space().width(8),
-[1m[94m323[0m [1m[94m|[0m [1m[91m|[0m                 text(format!("{} \u{00b7} {}", steps, if trained { "checkpoint saved" } else { "no checkpoint" }))
-[1m[94m...[0m   [1m[91m|[0m
-[1m[94m336[0m [1m[94m|[0m [1m[91m|[0m             .spacing(8)
-[1m[94m337[0m [1m[94m|[0m [1m[91m|[0m             .align_y(Center),
-    [1m[94m|[0m [1m[91m|____________________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Row<'_, Message, Theme, _>`[0m
+[1m[94m181[0m [1m[94m|[0m         container(models_list(app)).padding([0, 0, 10, 0]).into()
+    [1m[94m|[0m                                     [1m[94m-------[0m [1m[91m^^^^^^^^^^^^^[0m [1m[91mthe trait `From<[{integer}; 4]>` is not implemented for `Padding`[0m
+    [1m[94m|[0m                                     [1m[94m|[0m
+    [1m[94m|[0m                                     [1m[94mrequired by a bound introduced by this call[0m
     [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
-               found struct `[1m[35miced::widget::Row<'_, message::Message, Theme, _>[0m`
-[1m[92mnote[0m: method defined here
-   [1m[94m--> [0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/vec/mod.rs:962:11
-[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Row<'_, message::Message, Theme, _>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+    [1m[94m= [0m[1mhelp[0m: `Padding` implements trait `From<T>`:
+              From<[f32; 2]>
+              From<[u16; 2]>
+              From<f32>
+              From<iced::Pixels>
+              From<u16>
+    [1m[94m= [0m[1mnote[0m: required for `[{integer}; 4]` to implement `Into<Padding>`
+[1m[92mnote[0m: required by a bound in `Container::<'a, Message, Theme, Renderer>::padding`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:115:23
     [1m[94m|[0m
-[1m[94m337[0m [1m[94m| [0m            .align_y(Center)[92m.into()[0m,
-    [1m[94m|[0m                             [92m+++++++[0m
-
-[1m[91merror[E0599][0m[1m: no method named `margin` found for struct `Container<'a, Message, Theme, Renderer>` in the current scope[0m
-   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:361:6
-    [1m[94m|[0m
-[1m[94m340[0m [1m[94m|[0m     container(
-[1m[94m341[0m [1m[94m|[0m         column![
-[1m[94m342[0m [1m[94m|[0m             text("Your models").size(12.5).font(style::LABEL).color(style::GREY),
-[1m[94m343[0m [1m[94m|[0m             space().height(8),
-[1m[94m344[0m [1m[94m|[0m             {
-[1m[94m345[0m [1m[94m|[0m                 let mut inner = column![].spacing(8);
-[1m[94m346[0m [1m[94m|[0m                 for r in rows {
-[1m[94m347[0m [1m[94m|[0m                     inner = inner.push(r);
-[1m[94m348[0m [1m[94m|[0m                 }
-[1m[94m349[0m [1m[94m|[0m                 inner
-[1m[94m350[0m [1m[94m|[0m             },
-[1m[94m351[0m [1m[94m|[0m             text("Each model keeps its own checkpoints, tokenizer and saved config in a folder named after it.")
-[1m[94m352[0m [1m[94m|[0m                 .size(10.5)
-[1m[94m353[0m [1m[94m|[0m                 .color(style::DIM),
-[1m[94m354[0m [1m[94m|[0m         ]
-[1m[94m355[0m [1m[94m|[0m         .spacing(8)
-[1m[94m356[0m [1m[94m|[0m         .padding([12, 16]),
-[1m[94m357[0m [1m[94m|[0m     )
-[1m[94m358[0m [1m[94m|[0m     .width(Fill)
-[1m[94m359[0m [1m[94m|[0m     .max_width(960)
-[1m[94m360[0m [1m[94m|[0m     .center_x(Fill)
-[1m[94m361[0m [1m[94m|[0m     .margin([0, 0, 10, 0])
-    [1m[94m|[0m      [1m[91m^^^^^^[0m [1m[91mmethod not found in `Container<'_, message::Message>`[0m
-
-[1m[33mwarning[0m[1m: value assigned to `opened` is never read[0m
-    [1m[94m--> [0mapps/training/src/app.rs:2510:42
-     [1m[94m|[0m
-[1m[94m2510[0m [1m[94m|[0m                           let mut opened = false;
-     [1m[94m|[0m                                            [1m[33m^^^^^[0m [1m[33mthis value is reassigned later and never used[0m
+[1m[94m 81[0m [1m[94m|[0m impl<'a, Message, Theme, Renderer> Container<'a, Message, Theme, Renderer>
 [1m[94m...[0m
-[1m[94m2527[0m [1m[94m|[0m [1m[94m/[0m                             opened = std::process::Command::new("xdg-open")
-[1m[94m2528[0m [1m[94m|[0m [1m[94m|[0m                                 .arg(&d)
-[1m[94m2529[0m [1m[94m|[0m [1m[94m|[0m                                 .spawn()
-[1m[94m2530[0m [1m[94m|[0m [1m[94m|[0m                                 .is_ok();
-     [1m[94m|[0m [1m[94m|________________________________________-[0m [1m[94m`opened` is overwritten here before the previous value is read[0m
-     [1m[94m|[0m
-     [1m[94m= [0m[1mnote[0m: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+[1m[94m115[0m [1m[94m|[0m     pub fn padding<P: Into<Padding>>(mut self, padding: P) -> Self {
+    [1m[94m|[0m                       [1m[92m^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `Container::<'a, Message, Theme, Renderer>::padding`[0m
+
+[1m[91merror[E0283][0m[1m: type annotations needed[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:299:18
+    [1m[94m|[0m
+[1m[94m297[0m [1m[94m|[0m             container(text("In use").size(11.5).color(style::DIM))
+    [1m[94m|[0m             [1m[94m------------------------------------------------------[0m [1m[94mtype must be known at this point[0m
+[1m[94m298[0m [1m[94m|[0m                 .padding([5, 10])
+[1m[94m299[0m [1m[94m|[0m                 .into()
+    [1m[94m|[0m                  [1m[91m^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: the type must implement `iced::widget::container::Catalog`
+[1m[96mhelp[0m: the trait `iced::widget::container::Catalog` [1m[35mis[0m implemented for `[1m[35mTheme[0m`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:560:1
+    [1m[94m|[0m
+[1m[94m560[0m [1m[94m|[0m impl Catalog for Theme {
+    [1m[94m|[0m [1m[96m^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[94m= [0m[1mnote[0m: cannot satisfy `<_ as iced::widget::container::Catalog>::Class<'_> == _`
+[1m[92mnote[0m: required by a bound in `container`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/helpers.rs:241:12
+    [1m[94m|[0m
+[1m[94m237[0m [1m[94m|[0m pub fn container<'a, Message, Theme, Renderer>(
+[1m[94m...[0m
+[1m[94m241[0m [1m[94m|[0m     Theme: container::Catalog + 'a,
+    [1m[94m|[0m            [1m[92m^^^^^^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `container`[0m
+[1m[92mnote[0m: required because it appears within the type `Container<'_, _, _, _>`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:59:12
+    [1m[94m|[0m
+[1m[94m 59[0m [1m[94m|[0m pub struct Container<
+    [1m[94m|[0m            [1m[92m^^^^^^^^^[0m
+    [1m[94m= [0m[1mnote[0m: the return type of a function must have a statically known size
+[1m[96mhelp[0m: try using a fully qualified path to specify the expected types
+    [1m[94m|[0m
+[1m[94m297[0m [92m~ [0m            [92m<Container<'_, Message, Theme, Renderer> as Into<T>>::into([0mcontainer(text("In use").size(11.5).color(style::DIM))
+[1m[94m298[0m [92m~ [0m                .padding([5, 10])[92m)[0m
+    [1m[94m|[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1mSome errors have detailed explanations: E0308, E0599.[0m
-[1mFor more information about an error, try `rustc --explain E0308`.[0m
-[1m[33mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors; 1 warning emitted
+[1mSome errors have detailed explanations: E0277, E0283.[0m
+[1mFor more information about an error, try `rustc --explain E0277`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors; 1 warning emitted
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
