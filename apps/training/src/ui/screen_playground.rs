@@ -178,11 +178,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
     .padding([12, 24]);
 
     let models_panel: Element<'_, Message> = if app.playground_models_open {
-        models_list(app)
+        container(models_list(app)).padding([0, 0, 10, 0]).into()
     } else {
         space().height(0).into()
     };
-
     let page = column![topbar, models_panel, messages_area, composer]
         .width(Fill)
         .height(Fill);
@@ -334,7 +333,8 @@ fn models_list(app: &App) -> Element<'_, Message> {
                 delete_btn,
             ]
             .spacing(8)
-            .align_y(Center),
+            .align_y(Center)
+            .into(),
         );
     }
     container(
@@ -358,7 +358,7 @@ fn models_list(app: &App) -> Element<'_, Message> {
     .width(Fill)
     .max_width(960)
     .center_x(Fill)
-    .margin([0, 0, 10, 0])
     .style(style::card)
     .into()
 }
+
