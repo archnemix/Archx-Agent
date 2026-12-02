@@ -3,7 +3,7 @@
 Status: in progress. Do not mark complete until tested and included in a rebuilt Windows executable. Keep the current visual identity; apply clear hierarchy, consistent labels and uncluttered controls rather than copying another company's assets.
 
 - [x] Deselect models that fail an explicit test in both the import dialog and added-model bulk selection; distinguish transient provider/key failures from model invalidity.
-- [ ] Show saved key counts per provider, with loading/error/unknown states instead of inventing counts.
+- [x] Show saved key counts per provider, with loading/error/unknown states instead of inventing counts.
 - [ ] Fix chat not finding vault keys when model tests and usage checks can use them; preserve drafts and explain actual vault errors. Test after restart and provider switch.
 - [ ] Provide opt-in detailed request/response inspection and useful export in Debug. Never record credentials, redact authorization and key material, and clearly warn that prompts, replies and provider responses are sensitive. Account for streaming, failures, and exported files.
 - [ ] Make Memory a category with separate subpages, including Runtime memory; explain each stage and ensure controls actually work.
@@ -22,7 +22,7 @@ Existing open context caps, summarization, request pacing, and runtime-memory wo
 ## Progress and verification
 
 - Model-test failures are deselected in both views, while unsent and unattempted rows remain selected. Temporary/provider/key failures are not treated as proof of invalidity. Latest results replace earlier results and are provider-scoped. Automated regression tests passed on Linux, Windows and macOS in GUI run 46880590333; rebuilt Windows executable published by run 46882303673. Live provider credentials were not used in this verification.
-- The provider picker can show vault key counts. Chat refreshes an empty key list before sending and preserves the draft on lookup failure. Key cooldowns and model health are scoped per provider; resting keys are not picked. Automated tests cover provider switches, but the live Windows vault journey still needs checking.
+- The provider picker shows per-provider vault counts and distinct unknown, loading and error states. Regression tests cover stale asynchronous results and passed on Linux, Windows and macOS; Windows executable rebuilt in `ac0fa7f`. OS vaults were simulated for these tests; live vault verification remains part of the chat-vault item. Chat refreshes an empty key list before sending and preserves the draft on lookup failure. Key cooldowns and model health are scoped per provider; resting keys are not picked.
 - Memory now has a Runtime memory subpage with stage labels. Stage transitions apply supported cache decisions, with regression tests; catalog release is disabled because catalogs share the chat storage document, and GUI and live behavior still need verification.
 - Free-tier models are grouped by provider with search and a detail dialog. Source and staleness are shown; verify against live provider data before relying on limits.
 - App-specific scale, Agent scope, and chat wipe controls were removed from launcher settings. General → Personalisation now contains optional names and Agent display controls; names are sent to the selected provider with chat requests.
