@@ -3,6 +3,7 @@
 //! Pipeline: prepare data (sources, tokenizing, modality) -> train a named model (benchmark-informed
 //! settings, checkpoint policy, live telemetry) -> benchmark -> estimate -> playground.
 //! Every long-running process shares one CPU resource budget (Low/Medium/High/Max).
+//! Data sources can be previewed (splits, fields, sample) before downloading.
 
 pub mod app;
 pub mod bench;

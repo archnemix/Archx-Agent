@@ -94,13 +94,24 @@ jobs:
           git commit -m 'Record Training UI screenshots and Linux test log'
           # The other workflows' record steps push to the same branch while this
           # one is running, so a plain push can lose a race. Retry with a
-          # rebase; recording the log is an audit artifact, never a build signal.
+          # rebase; if the concurrent bot edited the same log files, keep the
+          # files recorded here and continue the rebase. Recording the log is
+          # an audit artifact, never a build signal.
+          record_push() {
+            if git pull --rebase origin "${{ github.ref_name }}" >/dev/null 2>&1; then
+              git push origin "HEAD:${{ github.ref_name }}" && return 0
+            fi
+            git checkout --theirs -- apps/training/docs/Test_Results/ 2>/dev/null || true
+            git add apps/training/docs/Test_Results/ 2>/dev/null || true
+            GIT_EDITOR=true git rebase --continue >/dev/null 2>&1 || true
+            git push origin "HEAD:${{ github.ref_name }}" && return 0
+            git rebase --abort >/dev/null 2>&1 || true
+            return 1
+          }
           for attempt in 1 2 3; do
-            if git pull --rebase origin "${{ github.ref_name }}" >/dev/null 2>&1 \
-              && git push origin "HEAD:${{ github.ref_name }}"; then
+            if record_push; then
               exit 0
             fi
-            git rebase --abort >/dev/null 2>&1 || true
             echo "Record push attempt $attempt lost a race; retrying..."
             sleep 15
           done
