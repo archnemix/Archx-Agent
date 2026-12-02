@@ -337,7 +337,7 @@ pub fn nn_graph_svg(layers: &[crate::telemetry::LayerHealth]) -> svg::Handle {
         let text_color = if t > 0.55 { "#1a1a1a" } else { "#c8c8c8" };
         let _ = writeln!(
             out,
-            r##"<rect x="{pad:.1}" y="{y:.1}" width="{bw:.1}" height="{nh:.1}" rx="3" fill="{fill}" stroke="#5c5c5c" stroke-width="1"/><text x="{tx:.1}" y="{ty:.1}" fill="{tc}" font-size="9" font-family="sans-serif">{lbl} \u{00b7} |w| {am:.3}</text>"##,
+            r##"<rect x="{pad:.1}" y="{y:.1}" width="{bw:.1}" height="{nh:.1}" rx="3" fill="{fill}" stroke="#5c5c5c" stroke-width="1"/><text x="{tx:.1}" y="{ty:.1}" fill="{tc}" font-size="9" font-family="sans-serif">{lbl} · |w| {am:.3}</text>"##,
             y = y, bw = w - 2.0 * pad, nh = node_h, tx = pad + 4.0, ty = y + node_h - 3.0, tc = text_color, lbl = layer.label, am = layer.abs_mean
         );
     }
