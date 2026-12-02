@@ -54,213 +54,6 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(private_bounds)]` on by default
 
-[1m[91merror[0m[1m: unknown start of token: \u{203a}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:266:19
-    [1m[94m|[0m
-[1m[94m266[0m [1m[94m|[0m             text("›").size(15).color(style::DIM),
-    [1m[94m|[0m                   [1m[91m^[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: Unicode character '›' (Single Right-Pointing Angle Quotation Mark) looks like '>' (Greater-Than Sign), but it is not
-    [1m[94m|[0m
-[1m[94m266[0m [91m- [0m            text("[91m›[0m").size(15).color(style::DIM),
-[1m[94m266[0m [92m+ [0m            text("[92m>[0m").size(15).color(style::DIM),
-    [1m[94m|[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{2212}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:340:30
-    [1m[94m|[0m
-[1m[94m340[0m [1m[94m|[0m                 button(text("−").size(13))
-    [1m[94m|[0m                              [1m[91m^[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: Unicode character '−' (Minus Sign) looks like '-' (Minus/Hyphen), but it is not
-    [1m[94m|[0m
-[1m[94m340[0m [91m- [0m                button(text("[91m−[0m").size(13))
-[1m[94m340[0m [92m+ [0m                button(text("[92m-[0m").size(13))
-    [1m[94m|[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{25b4}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:387:40
-    [1m[94m|[0m
-[1m[94m387[0m [1m[94m|[0m                     text(if is_open { "▴" } else { "▾" })
-    [1m[94m|[0m                                        [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{25be}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:387:53
-    [1m[94m|[0m
-[1m[94m387[0m [1m[94m|[0m                     text(if is_open { "▴" } else { "▾" })
-    [1m[94m|[0m                                                     [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{2713}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:411:31
-    [1m[94m|[0m
-[1m[94m411[0m [1m[94m|[0m             text(if active { "✓" } else { "" })
-    [1m[94m|[0m                               [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{25b4}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:462:40
-    [1m[94m|[0m
-[1m[94m462[0m [1m[94m|[0m                     text(if is_open { "▴" } else { "▾" })
-    [1m[94m|[0m                                        [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{25be}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:462:53
-    [1m[94m|[0m
-[1m[94m462[0m [1m[94m|[0m                     text(if is_open { "▴" } else { "▾" })
-    [1m[94m|[0m                                                     [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{2713}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:488:14
-    [1m[94m|[0m
-[1m[94m488[0m [1m[94m|[0m             "✓".to_owned()
-    [1m[94m|[0m              [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{2304}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:596:29
-    [1m[94m|[0m
-[1m[94m596[0m [1m[94m|[0m             text(if open { "⌄" } else { "›" })
-    [1m[94m|[0m                             [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{203a}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:596:42
-    [1m[94m|[0m
-[1m[94m596[0m [1m[94m|[0m             text(if open { "⌄" } else { "›" })
-    [1m[94m|[0m                                          [1m[91m^[0m
-    [1m[94m|[0m
-[1m[96mhelp[0m: Unicode character '›' (Single Right-Pointing Angle Quotation Mark) looks like '>' (Greater-Than Sign), but it is not
-    [1m[94m|[0m
-[1m[94m596[0m [91m- [0m            text(if open { "⌄" } else { "[91m›[0m" })
-[1m[94m596[0m [92m+ [0m            text(if open { "⌄" } else { "[92m>[0m" })
-    [1m[94m|[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{d7}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:646:26
-    [1m[94m|[0m
-[1m[94m646[0m [1m[94m|[0m             button(text("×").size(14).color(style::GREY))
-    [1m[94m|[0m                          [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \u{d7}[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:726:34
-    [1m[94m|[0m
-[1m[94m726[0m [1m[94m|[0m                     button(text("×").size(12).color(style::DIM))
-    [1m[94m|[0m                                  [1m[91m^[0m
-
-[1m[91merror[0m[1m: unknown start of token: \[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:764:37
-    [1m[94m|[0m
-[1m[94m764[0m [1m[94m|[0m                 rail_group_label("1 \u{00b7} Prepare data"),
-    [1m[94m|[0m                                     [1m[91m^[0m
-
-[1m[91merror[0m[1m: prefix `data` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:764:54
-    [1m[94m|[0m
-[1m[94m764[0m [1m[94m|[0m                 rail_group_label("1 \u{00b7} Prepare data"),
-    [1m[94m|[0m                                                      [1m[91m^^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m764[0m [1m[94m| [0m                rail_group_label("1 \u{00b7} Prepare data[92m [0m"),
-    [1m[94m|[0m                                                          [92m+[0m
-
-[1m[91merror[0m[1m: unknown start of token: \[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:778:37
-    [1m[94m|[0m
-[1m[94m778[0m [1m[94m|[0m                 rail_group_label("2 \u{00b7} Train model"),
-    [1m[94m|[0m                                     [1m[91m^[0m
-
-[1m[91merror[0m[1m: prefix `model` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:778:52
-    [1m[94m|[0m
-[1m[94m778[0m [1m[94m|[0m                 rail_group_label("2 \u{00b7} Train model"),
-    [1m[94m|[0m                                                    [1m[91m^^^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m778[0m [1m[94m| [0m                rail_group_label("2 \u{00b7} Train model[92m [0m"),
-    [1m[94m|[0m                                                         [92m+[0m
-
-[1m[91merror[0m[1m: prefix `docs` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:871:38
-    [1m[94m|[0m
-[1m[94m871[0m [1m[94m|[0m                 .map(|d| format!("{} docs", fmt_count(d.train_docs.len()))),
-    [1m[94m|[0m                                      [1m[91m^^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m871[0m [1m[94m| [0m                .map(|d| format!("{} docs[92m [0m", fmt_count(d.train_docs.len()))),
-    [1m[94m|[0m                                          [92m+[0m
-
-[1m[91merror[0m[1m: prefix `val` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:874:36
-    [1m[94m|[0m
-[1m[94m874[0m [1m[94m|[0m                     "{}/{} train / val",
-    [1m[94m|[0m                                    [1m[91m^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m874[0m [1m[94m| [0m                    "{}/{} train / val[92m [0m",
-    [1m[94m|[0m                                       [92m+[0m
-
-[1m[91merror[0m[1m: unknown start of token: \[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:883:36
-    [1m[94m|[0m
-[1m[94m883[0m [1m[94m|[0m                 format!("{} tokens \u{00b7} vocab {}", toks, fmt_count(tk.vocab_size()))
-    [1m[94m|[0m                                    [1m[91m^[0m
-
-[1m[91merror[0m[1m: prefix `params` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:886:21
-    [1m[94m|[0m
-[1m[94m886[0m [1m[94m|[0m                 "{} params",
-    [1m[94m|[0m                     [1m[91m^^^^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m886[0m [1m[94m| [0m                "{} params[92m [0m",
-    [1m[94m|[0m                           [92m+[0m
-
-[1m[91merror[0m[1m: unknown start of token: \[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:898:30
-    [1m[94m|[0m
-[1m[94m898[0m [1m[94m|[0m                 format!("CPU \u{00b7} {} threads", app.cfg.hyper.compute_threads)
-    [1m[94m|[0m                              [1m[91m^[0m
-
-[1m[91merror[0m[1m: prefix `threads` is unknown[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:898:42
-    [1m[94m|[0m
-[1m[94m898[0m [1m[94m|[0m                 format!("CPU \u{00b7} {} threads", app.cfg.hyper.compute_threads)
-    [1m[94m|[0m                                          [1m[91m^^^^^^^[0m [1m[91munknown prefix[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: prefixed identifiers and literals are reserved since Rust 2021
-[1m[96mhelp[0m: consider inserting whitespace here
-    [1m[94m|[0m
-[1m[94m898[0m [1m[94m| [0m                format!("CPU \u{00b7} {} threads[92m [0m", app.cfg.hyper.compute_threads)
-    [1m[94m|[0m                                                 [92m+[0m
-
-[1m[91merror[0m[1m: unknown start of token: \[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:904:39
-    [1m[94m|[0m
-[1m[94m904[0m [1m[94m|[0m                     format!("{} steps \u{00b7} best {:.2}", p.step, best_loss)
-    [1m[94m|[0m                                       [1m[91m^[0m
-
-[1m[91merror[E0765][0m[1m: unterminated double quote string[0m
-   [1m[94m--> [0mapps/training/src/ui/chrome.rs:963:39
-    [1m[94m|[0m
-[1m[94m963[0m [1m[94m|[0m           app.prepare_snapshot("pipeline");
-    [1m[94m|[0m [1m[91m _______________________________________^[0m
-[1m[94m964[0m [1m[94m|[0m [1m[91m|[0m
-[1m[94m965[0m [1m[94m|[0m [1m[91m|[0m         for complexity in UiComplexity::ALL {
-[1m[94m966[0m [1m[94m|[0m [1m[91m|[0m             app.ui_complexity = complexity;
-[1m[94m...[0m   [1m[91m|[0m
-[1m[94m993[0m [1m[94m|[0m [1m[91m|[0m }
-    [1m[94m|[0m [1m[91m|__^[0m
-
-[1mFor more information about this error, try `rustc --explain E0765`.[0m
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 24 previous errors
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashSet`[0m
   [1m[94m--> [0mapps/archx-agent/src/app.rs:12:5
    [1m[94m|[0m
@@ -299,7 +92,20 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
-[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[91merror[E0428][0m[1m: the name `EditRunName` is defined multiple times[0m
+   [1m[94m--> [0mapps/training/src/message.rs:164:5
+    [1m[94m|[0m
+[1m[94m 42[0m [1m[94m|[0m     EditRunName(String),
+    [1m[94m|[0m     [1m[94m-------------------[0m [1m[94mprevious definition of the type `EditRunName` here[0m
+[1m[94m...[0m
+[1m[94m164[0m [1m[94m|[0m     EditRunName(String),
+    [1m[94m|[0m     [1m[91m^^^^^^^^^^^^^^^^^^^[0m [1m[91m`EditRunName` redefined here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `EditRunName` must be defined only once in the type namespace of this enum
+
+[1mFor more information about this error, try `rustc --explain E0428`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
     [1m[94m|[0m
@@ -624,5 +430,6 @@ COMMAND: cargo test --workspace --locked
 [1m[94m932[0m [1m[94m| [0m                [92mlet _ = [0mself.persist_settings();
     [1m[94m|[0m                 [92m+++++++[0m
 
+[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
