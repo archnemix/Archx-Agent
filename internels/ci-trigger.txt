@@ -2,3 +2,5 @@
 initial GUI shell
 
 Rebuild Windows executable for user testing.
+
+Rebuild Windows executable for completed model-test selection fixes.
