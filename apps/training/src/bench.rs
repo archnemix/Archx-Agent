@@ -190,7 +190,7 @@ fn run_one_level(
             tokens_per_sec,
             final_loss,
             wall_secs: wall,
-        })
+        }))
     });
     let Some(row) = row? else {
         return Ok(None);
