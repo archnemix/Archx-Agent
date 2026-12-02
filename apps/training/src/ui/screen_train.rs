@@ -64,10 +64,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
         active_state(app, resumable)
     };
 
-    let train_note = text("Train \u{2014} where the run happens: start, watch, pause, save checkpoints. Model shape, data & hardware are set in Setup.")
-        .size(11)
-        .color(style::MUTED)
-        .padding([0, 4]);
+    let train_note = container(
+        text("Train \u{2014} where the run happens: start, watch, pause, save checkpoints. Model shape, data & hardware are set in Setup.")
+            .size(11)
+            .color(style::MUTED),
+    )
+    .width(Fill)
+    .padding([0, 4]);
 
     let page = column![
         topbar,

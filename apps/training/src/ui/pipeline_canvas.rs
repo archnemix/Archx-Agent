@@ -165,7 +165,7 @@ fn layer(
     for (i, (name, fact, state, msg)) in chips.iter().enumerate() {
         row = row.push(chip(*name, fact, *state, msg, offset + i == active));
     }
-    row
+    row.into()
 }
 
 fn chip(
@@ -175,6 +175,7 @@ fn chip(
     msg: &Message,
     is_active: bool,
 ) -> Element<'static, Message> {
+    let name = name.to_string();
     let (dot, dot_color, name_color) = match state {
         ChipState::Running => ("●", style::OK, style::WHITE),
         ChipState::Done => ("●", style::OK, style::TEXT_2),

@@ -231,6 +231,7 @@ pub fn nav_row(
 
 /// Read-only key/value row (`Label` left in grey, `Value` right in white).
 pub fn stat_row(label: impl Into<String>, value: impl Into<String>) -> Element<'static, Message> {
+    let label = label.into();
     container(
         row![
             text(label).size(13.5).color(style::GREY).width(Fill),

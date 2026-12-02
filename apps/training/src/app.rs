@@ -1085,7 +1085,7 @@ impl App {
                     sender.send(ev).await;
                 }
                 match worker.await {
-                    Ok(rows) => Ok(rows),
+                    Ok(rows) => rows,
                     Err(e) => Err(format!("Benchmark thread panicked: {e}")),
                 }
             }),

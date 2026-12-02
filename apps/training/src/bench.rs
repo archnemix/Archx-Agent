@@ -72,7 +72,7 @@ fn run_one_level(
     batch: usize,
     steps: usize,
     stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
-    emit: &dyn Fn(BenchEvent) + Send,
+    emit: &(dyn Fn(BenchEvent) + Send + Sync),
 ) -> Result<Option<BenchRow>, String> {
     let mut model_cfg = crate::config::TransformerConfig::from_preset(
         preset,
@@ -211,7 +211,7 @@ pub fn run_benchmark(
     batch: usize,
     steps: usize,
     stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
-    emit: &dyn Fn(BenchEvent) + Send,
+    emit: &(dyn Fn(BenchEvent) + Send + Sync),
 ) -> Result<Vec<BenchRow>, String> {
     let mut rows = Vec::new();
     for &preset in levels {
@@ -247,13 +247,12 @@ mod tests {
         let base = RunConfig::default();
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let events = AtomicUsize::new(0);
-        let ev_count = events.clone();
         let rows = run_benchmark(&base, &[Preset::Nano], 32, 1, 2, &stop, &|ev| {
             let _ = match ev {
                 BenchEvent::Finished { .. } => Some(1),
                 _ => None,
             };
-            ev_count.fetch_add(1, AOrdering::Relaxed);
+            events.fetch_add(1, AOrdering::Relaxed);
         })
         .expect("benchmark should complete");
         assert_eq!(rows.len(), 1);

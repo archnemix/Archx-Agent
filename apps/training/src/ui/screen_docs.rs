@@ -551,6 +551,10 @@ fn fixes_chapter() -> Element<'static, Message> {
 
 /// One advanced option with its pros, cons, and a plain "when to use" verdict.
 fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    let option = option.to_string();
+    let pros = pros.to_string();
+    let cons = cons.to_string();
+    let verdict = verdict.to_string();
     container(
         column![
             text(option).size(13.5).font(style::STRONG).color(style::WHITE),

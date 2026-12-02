@@ -108,7 +108,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         container(setup_note)
             .width(Fill)
             .style(|_theme| {
-                iced::container::Style::default()
+                iced::widget::container::Style::default()
                     .background(style::PANEL_2)
                     .border(iced::Border {
                         color: style::BORDER,
@@ -1804,7 +1804,8 @@ fn bench_card(app: &App) -> Element<'_, Message> {
                 .color(style::MUTED),
         ]
         .align_y(Center)
-        .spacing(10),
+        .spacing(10)
+        .into(),
     );
 
     column![
