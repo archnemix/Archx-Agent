@@ -122,7 +122,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         space().height(36),
     ]
     .spacing(16)
-    .max_width(820)
+    .max_width(1020)
     .padding([8, 24]);
 
     scrollable(container(form).width(Fill).center_x(Fill))
@@ -1311,6 +1311,15 @@ fn model_tab(app: &App) -> Element<'_, Message> {
             ("Peak RAM", format_size_mb(sz.peak_train_ram_mb)),
         ]),
         live_spec_card(app),
+        column![
+            group_title("This model"),
+            grouped_card(vec![
+                text_input("Model name \u{2014} save points are stored under this name", &app.model_name_input)
+                    .on_input(Message::EditRunName),
+            ]),
+            group_footer("Every checkpoint, resume state and saved config lives in a folder named after this model."),
+        ]
+        .spacing(6),
         column![
             group_title_help("Model Family", DocsTopic::ModelScaling),
             grouped_card(vec![

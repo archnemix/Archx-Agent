@@ -31,7 +31,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     let content = column![body, space().height(40)]
         .spacing(18)
-        .max_width(820)
+        .max_width(1020)
         .padding([8, 24]);
 
     column![

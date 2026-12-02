@@ -11,6 +11,7 @@ use crate::config::{
     ComputeTarget, ModelCategory, ModelSubcategory, WorkloadMode, format_count, format_size_mb,
 };
 use crate::dataset::format_dataset_bytes;
+use crate::ui::chrome::pill_choice_row;
 use crate::views::{banner_notice, grouped_card, hairline, metric_strip, nav_row, surface_card, toggle_row};
 
 pub fn view(app: &App) -> Element<'_, Message> {
@@ -229,7 +230,27 @@ fn launch_state<'a>(app: &'a App, sz: &crate::config::SizePrediction) -> Element
                 hardware_summary_line(app),
                 Message::SelectStage(PipelineStage::Hardware),
             ),
+            nav_row(
+                "Model name",
+                app.cfg.name.clone(),
+                Message::SelectStage(PipelineStage::Architecture),
+            ),
         ]),
+        pill_choice_row(
+            "Checkpoint policy",
+            vec![
+                (
+                    "Keep all",
+                    app.cfg.checkpoint_policy == crate::config::CheckpointPolicy::KeepAll,
+                    Message::SelectCheckpointPolicy(crate::config::CheckpointPolicy::KeepAll),
+                ),
+                (
+                    "Keep last 3",
+                    app.cfg.checkpoint_policy == crate::config::CheckpointPolicy::KeepLast3,
+                    Message::SelectCheckpointPolicy(crate::config::CheckpointPolicy::KeepLast3),
+                ),
+            ],
+        ),
         space().height(10),
         button(
             text("How configuration settings affect training ›")
@@ -242,7 +263,7 @@ fn launch_state<'a>(app: &'a App, sz: &crate::config::SizePrediction) -> Element
         space().height(36),
     ]
     .align_x(Center)
-    .max_width(760)
+    .max_width(940)
     .padding([12, 24])
     .into()
 }
@@ -508,7 +529,7 @@ fn active_state<'a>(app: &'a App, resumable: Option<usize>) -> Element<'a, Messa
         neural_strip,
         space().height(36),
     ]
-    .max_width(820)
+    .max_width(1020)
     .padding([12, 24])
     .into()
 }

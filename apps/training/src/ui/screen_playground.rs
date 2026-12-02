@@ -87,7 +87,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         } else {
             let mut feed = column![banner_notice(app)]
                 .spacing(18)
-                .max_width(820)
+                .max_width(960)
                 .width(Fill);
             for turn in &app.playground_turns {
                 feed = feed.push(turn_block(
@@ -164,7 +164,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .spacing(4)
             .align_y(Center),
         )
-        .max_width(820)
+        .max_width(960)
         .width(Fill)
         .padding([6, 8])
         .style(style::card),

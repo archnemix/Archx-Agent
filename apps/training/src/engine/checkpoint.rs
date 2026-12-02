@@ -134,3 +134,32 @@ pub(crate) fn save_resume_bundle(
     Ok(r_dir)
 }
 
+
+/// Keep the numbered `step-…/` checkpoint history within the configured
+/// policy. `KeepAll` leaves every snapshot in place; `KeepLast3` deletes
+/// all but the three newest (the `best/`, `latest/` and `resume/`
+/// bundles are never touched).
+pub fn prune_checkpoint_history(run_dir: &Path, policy: crate::config::CheckpointPolicy) {
+    if policy == crate::config::CheckpointPolicy::KeepAll {
+        return;
+    }
+    let entries = match std::fs::read_dir(run_dir) {
+        Ok(e) => e,
+        Err(_) => return,
+    };
+    let mut snaps: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.starts_with("step-"))
+                .unwrap_or(false)
+        })
+        .collect();
+    snaps.sort();
+    let excess = snaps.len().saturating_sub(3);
+    for stale in snaps.into_iter().take(excess) {
+        let _ = std::fs::remove_dir_all(&stale);
+    }
+}

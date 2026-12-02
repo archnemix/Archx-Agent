@@ -16,7 +16,10 @@ use crate::engine::rng::{Rng};
 use crate::telemetry::{StepPoint, TelemetryMode, capture_neural_snapshot};
 use crate::tokenization::{LabTokenizer};
 use crate::models::{TransformerModel};
-use crate::engine::{TrainControl, TrainEvent, clear_resume_state, load_resume_state, save_bundle, save_resume_bundle, write_provenance_file};
+use crate::engine::{
+    TrainControl, TrainEvent, clear_resume_state, load_resume_state, prune_checkpoint_history,
+    save_bundle, save_resume_bundle, write_provenance_file,
+};
 
 /// Runs or resumes the hardware-aware training pipeline on a dedicated Rayon pool.
 /// When `resume_from_disk == true`, restores exact weights, AdamW/Muon/Lion moments, batch cursor,
@@ -549,6 +552,19 @@ where
                         loss: ce_sum,
                         path: latest_dir,
                     });
+                }
+                // Numbered history snapshot, then apply the checkpoint policy.
+                if want_periodic || step == total_steps {
+                    let snap_dir = run_dir.join(format!("step-{:06}", step));
+                    if save_bundle(&model, &tokenizer, &run_cfg, &snap_dir).is_ok() {
+                        emit(TrainEvent::Checkpoint {
+                            tag: "snapshot".into(),
+                            step,
+                            loss: ce_sum,
+                            path: snap_dir,
+                        });
+                    }
+                    prune_checkpoint_history(&run_dir, run_cfg.checkpoint_policy);
                 }
             }
 

@@ -30,6 +30,41 @@ fn default_target_ratio() -> f64 {
     20.0
 }
 
+/// What to do with the numbered checkpoint history of a run.
+///
+/// `KeepAll` never deletes a snapshot (disk-hungry). `KeepLast3` is the
+/// storage-safe default: it keeps `best/`, `latest/` and the three most
+/// recent `step-…/` snapshots and deletes anything older.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CheckpointPolicy {
+    KeepAll,
+    KeepLast3,
+}
+
+impl CheckpointPolicy {
+    pub const ALL: [Self; 2] = [Self::KeepAll, Self::KeepLast3];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::KeepAll => "Keep all",
+            Self::KeepLast3 => "Keep last 3",
+        }
+    }
+
+    pub fn blurb(self) -> &'static str {
+        match self {
+            Self::KeepAll => "every snapshot stays \u{2014} uses more disk",
+            Self::KeepLast3 => "storage-safe: older snapshots are deleted",
+        }
+    }
+}
+
+impl Default for CheckpointPolicy {
+    fn default() -> Self {
+        Self::KeepLast3
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunConfig {
     pub name: String,
@@ -54,6 +89,8 @@ pub struct RunConfig {
     pub auto_size_from_ratio: bool,
     #[serde(default = "default_target_ratio")]
     pub target_tokens_per_param: f64,
+    #[serde(default)]
+    pub checkpoint_policy: CheckpointPolicy,
 }
 
 impl Default for RunConfig {
@@ -75,6 +112,7 @@ impl Default for RunConfig {
             sampling: SamplingConfig::default(),
             auto_size_from_ratio: true,
             target_tokens_per_param: 20.0,
+            checkpoint_policy: CheckpointPolicy::default(),
         }
     }
 }

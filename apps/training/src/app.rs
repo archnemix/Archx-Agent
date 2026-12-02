@@ -304,6 +304,7 @@ pub struct App {
     pub tokenizer: Option<LabTokenizer>,
     pub tokenizer_sample: String,
     pub tokenizer_preview: TokenPreview,
+    pub model_name_input: String,
 
     // Live training state
     pub training_busy: bool,
@@ -526,6 +527,7 @@ impl App {
             tokenizer: initial_tk,
             tokenizer_sample: sample_text,
             tokenizer_preview: initial_preview,
+            model_name_input: active.config.name.clone(),
             training_busy: false,
             training_paused: false,
             train_control: None,
@@ -829,6 +831,7 @@ impl App {
     }
 
     fn sync_text_inputs(&mut self) {
+        self.model_name_input = self.cfg.name.clone();
         self.seed_input = self.cfg.hyper.master_seed.to_string();
         self.weight_seed_input = self.cfg.seeds.effective_weight_seed().to_string();
         self.data_seed_input = self.cfg.seeds.effective_data_seed().to_string();
@@ -863,6 +866,35 @@ impl App {
 
     pub fn active_run(&self) -> Option<&SavedRun> {
         self.runs.iter().find(|r| r.id == self.active_run_id)
+    }
+
+    /// Turn a user-facing model name into a folder-safe slug that is
+    /// unique among the existing runs (checkpoints live under it).
+    fn model_slug(name: &str, taken: &std::collections::HashSet<String>) -> String {
+        let raw: String = name
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c.to_ascii_lowercase()
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let base = raw
+            .split('-')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let base: String = base.chars().take(24).collect();
+        let base = if base.is_empty() { "model".to_string() } else { base };
+        let mut candidate = base.clone();
+        let mut n = 2u32;
+        while taken.contains(&candidate) {
+            candidate = format!("{}-{}", base, n);
+            n += 1;
+        }
+        candidate
     }
 
     pub fn active_run_dir(&self) -> PathBuf {
@@ -1243,9 +1275,14 @@ impl App {
                 let id = self.next_run_id;
                 self.next_run_id += 1;
                 let mut cfg = RunConfig::default();
-                cfg.name = format!("transformer-run-{id:02}");
+                cfg.name = format!("model {id:02}");
                 cfg.hyper.compute_threads = self.cfg.hyper.compute_threads;
-                let slug = format!("run-{id:02}");
+                let taken: std::collections::HashSet<String> = self
+                    .runs
+                    .iter()
+                    .map(|r| r.slug.clone())
+                    .collect();
+                let slug = Self::model_slug(&cfg.name, &taken);
                 self.runs.push(SavedRun {
                     id,
                     slug,
@@ -2377,6 +2414,54 @@ impl App {
                         threads
                     ),
                 ));
+            }
+            Message::EditRunName(v) => {
+                let clean = v.trim().to_string();
+                if clean.is_empty() {
+                    return Task::none();
+                }
+                if self.training_busy {
+                    self.banner = Some((
+                        false,
+                        "Stop the active training run before renaming the model.".into(),
+                    ));
+                    return Task::none();
+                }
+                let current_slug = self
+                    .active_run()
+                    .map(|r| r.slug.clone())
+                    .unwrap_or_default();
+                let taken: std::collections::HashSet<String> = self
+                    .runs
+                    .iter()
+                    .filter(|r| r.slug != current_slug)
+                    .map(|r| r.slug.clone())
+                    .collect();
+                let mut slug = Self::model_slug(&clean, &taken);
+                if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
+                    let old_slug = run.slug.clone();
+                    run.slug.clone_from(&slug);
+                    run.config.name = clean.clone();
+                    // Keep the checkpoint folder named after the model.
+                    let base = storage::app_dir(APP_ID)
+                        .map(|d| d.join("checkpoints"))
+                        .unwrap_or_else(|| std::env::temp_dir().join("archx-training").join("checkpoints"));
+                    if base.join(&old_slug).exists() && old_slug != slug {
+                        let _ = std::fs::rename(&base.join(&old_slug), &base.join(&slug));
+                    }
+                }
+                self.cfg.name = clean;
+                self.model_name_input = clean;
+                self.persist_settings();
+                self.sync_active_run_record();
+            }
+            Message::SelectCheckpointPolicy(policy) => {
+                self.cfg.checkpoint_policy = policy;
+                if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
+                    run.config.checkpoint_policy = policy;
+                }
+                self.persist_settings();
+                self.sync_active_run_record();
             }
             Message::SelectReferenceHardwarePreset(_preset) => {
                 // Real hardware only — never simulate fake GPUs in user UI.
