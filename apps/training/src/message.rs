@@ -6,7 +6,7 @@ use crate::config::{
     LrSchedule, Mechanism, Modality, ModelCategory, ModelSubcategory, NormKind, NormPlacement,
     OptimizerKind,
     PosEncoding, PrecisionMode, PreTokenizeMode, Preset, ResidualScaleMode, RopeScalingMode, Routing,
-    TokenizerKind, UnicodeNorm, UiComplexity, WorkloadMode,
+    ResourceProfile, TokenizerKind, UnicodeNorm, UiComplexity, WorkloadMode,
 };
 use crate::bench::BenchEvent;
 use crate::compute::ReferenceHardwarePreset;
@@ -158,6 +158,8 @@ pub enum Message {
     // Stage 04: Hardware Inspector, Real-GPU Detection, Benchmark & 3 Workload Modes
     RescanHardware,
     SelectWorkloadMode(WorkloadMode),
+    /// Set the shared CPU budget (Low/Medium/High/Max) for every process.
+    SelectResourceProfile(ResourceProfile),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),

@@ -12,7 +12,7 @@ use crate::app::{
 };
 use crate::config::{
     ActivationKind, ComputeTarget, DatasetEntry, DatasetSource, DigitPolicy,
-    EmbedScaleMode, InitDist,
+    EmbedScaleMode, InitDist, ResourceProfile,
     LrSchedule, ModelCategory, ModelSubcategory, NormKind, NormPlacement, OptimizerKind,
     PosEncoding, PreTokenizeMode, PrecisionMode, Preset, ResidualScaleMode, RopeScalingMode,
     Routing, TokenizerKind, UnicodeNorm, format_count, format_size_mb,
@@ -875,6 +875,7 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
                     Some(Message::BuildTokenizer),
                 ),
             ]),
+            group_footer(resource_profile_note(app)),
         ]
         .spacing(6),
         column![
@@ -1586,6 +1587,25 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         }
     }
 
+    let cores_now = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let active_profile = app.cfg.hardware_exec.resource_profile
+        .filter(|p| p.threads_for(cores_now) == app.cfg.hyper.compute_threads);
+    let resource_choices = ResourceProfile::ALL
+        .iter()
+        .map(|p| {
+            (
+                format!("{} \u{00b7} {}T", p.label(), p.threads_for(cores_now)),
+                active_profile == Some(*p),
+                Message::SelectResourceProfile(*p),
+            )
+        })
+        .collect();
+    compute_rows.push(pill_choice_row_dyn(
+        "CPU resources \u{2014} shared by tokenizing, benchmarking & training",
+        resource_choices,
+    ));
     compute_rows.push(stepper_row(
         "CPU Threads",
         app.cfg.hyper.compute_threads.to_string(),
@@ -2049,4 +2069,18 @@ fn vault_tab(app: &App) -> Element<'_, Message> {
     ]
     .spacing(16)
     .into()
+}
+
+/// Caption under the Tokenizer card: tokenizing obeys the shared CPU budget.
+fn resource_profile_note(app: &App) -> String {
+    let label = app
+        .cfg
+        .hardware_exec
+        .resource_profile
+        .map(|p| p.label().to_string())
+        .unwrap_or_else(|| "Custom".to_string());
+    format!(
+        "Tokenizing uses the shared CPU budget: {} \u{00b7} {} thread(s) (set on Hardware).",
+        label, app.cfg.hyper.compute_threads
+    )
 }

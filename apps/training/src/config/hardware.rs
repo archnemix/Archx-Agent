@@ -83,6 +83,53 @@ impl WorkloadMode {
     }
 }
 
+/// Coarse CPU budget shared by every long-running process in the app
+/// (tokenization, benchmarking, training). `Medium` is the default: it
+/// leaves headroom so the user can keep doing other work. Picking a
+/// profile rewrites `compute_threads`; adjusting the thread stepper by
+/// hand switches the profile back to custom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResourceProfile {
+    Low,
+    Medium,
+    High,
+    Max,
+}
+
+impl ResourceProfile {
+    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Max];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+            Self::Max => "Max",
+        }
+    }
+
+    pub fn blurb(self) -> &'static str {
+        match self {
+            Self::Low => "Quiet \u{2014} keep the machine free for other work",
+            Self::Medium => "Balanced \u{2014} the default",
+            Self::High => "Most cores, a little headroom left",
+            Self::Max => "Every core \u{2014} fastest, nothing left over",
+        }
+    }
+
+    /// Thread count for a machine with `cores` usable cores.
+    pub fn threads_for(self, cores: usize) -> usize {
+        let cores = cores.max(1);
+        let pct = match self {
+            Self::Low => 25,
+            Self::Medium => 50,
+            Self::High => 75,
+            Self::Max => 100,
+        };
+        (cores as u64 * pct as u64 / 100).max(1) as usize
+    }
+}
+
 /// Hardware execution & custom optimization preferences stored with the run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HardwareExecConfig {
@@ -95,6 +142,8 @@ pub struct HardwareExecConfig {
     pub fused_ce_chunk_tokens: usize,
     #[serde(default)]
     pub workload_mode: WorkloadMode,
+    #[serde(default)]
+    pub resource_profile: Option<ResourceProfile>,
 }
 
 impl Default for HardwareExecConfig {
@@ -108,6 +157,7 @@ impl Default for HardwareExecConfig {
             pad_vocab_for_hardware: true,
             fused_ce_chunk_tokens: 512,
             workload_mode: WorkloadMode::LightWork,
+            resource_profile: None,
         }
     }
 }

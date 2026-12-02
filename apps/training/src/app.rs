@@ -2360,6 +2360,24 @@ impl App {
                 }
                 self.sync_active_run_record();
             }
+            Message::SelectResourceProfile(profile) => {
+                let cores = std::thread::available_parallelism()
+                    .map(|n| n.get())
+                    .unwrap_or(4);
+                let threads = profile.threads_for(cores);
+                self.cfg.hardware_exec.resource_profile = Some(profile);
+                self.cfg.hyper.compute_threads = threads;
+                self.persist_settings();
+                self.sync_active_run_record();
+                self.banner = Some((
+                    true,
+                    format!(
+                        "CPU resources: {} \u{2014} {} thread(s) for tokenizing, benchmarking and training.",
+                        profile.label(),
+                        threads
+                    ),
+                ));
+            }
             Message::SelectReferenceHardwarePreset(_preset) => {
                 // Real hardware only — never simulate fake GPUs in user UI.
                 self.hw_preset = ReferenceHardwarePreset::MyDetectedPc;
@@ -3113,6 +3131,8 @@ impl App {
             Message::AdjustComputeThreads(delta) => {
                 let next = (self.cfg.hyper.compute_threads as isize + delta).clamp(1, 32) as usize;
                 self.cfg.hyper.compute_threads = next;
+                // Manual adjustment takes over from the shared profile.
+                self.cfg.hardware_exec.resource_profile = None;
                 self.persist_settings();
                 self.sync_active_run_record();
             }
