@@ -61,21 +61,32 @@ impl App {
             }
             Message::OpenProviderPicker => {
                 self.settings.provider_picker = true;
-                return Task::batch(Provider::ALL.into_iter().filter(|provider| provider.needs_key()).map(|provider| {
-                    Task::perform(async move {
+                let mut tasks = Vec::new();
+                for provider in Provider::ALL.into_iter().filter(|provider| provider.needs_key()) {
+                    let index = provider.index();
+                    self.settings.key_count_nonce[index] = self.settings.key_count_nonce[index].wrapping_add(1);
+                    let nonce = self.settings.key_count_nonce[index];
+                    self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
+                    tasks.push(Task::perform(async move {
                         tokio::task::spawn_blocking(move || Vault::os().list(provider).map(|ids| ids.len())).await
                             .unwrap_or(Err(VaultError::Unavailable))
-                    }, move |result| Message::ProviderKeyCount(provider, result))
-                }));
+                    }, move |result| Message::ProviderKeyCount(provider, nonce, result)));
+                }
+                return Task::batch(tasks);
             }
-            Message::ProviderKeyCount(provider, result) => {
-                self.settings.key_counts[provider.index()] = result.ok();
+            Message::ProviderKeyCount(provider, nonce, result) if self.settings.key_count_nonce[provider.index()] == nonce => {
+                self.settings.key_counts[provider.index()] = match result {
+                    Ok(count) => crate::settings::KeyCount::Known(count),
+                    Err(error) => crate::settings::KeyCount::Error(error),
+                };
             }
             Message::CloseProviderPicker => {
                 self.settings.provider_picker = false;
             }
             Message::RefreshKeys => {
                 let provider = self.settings.provider;
+                self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Loading;
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
                         .unwrap_or(Err(VaultError::Unavailable))
@@ -84,13 +95,18 @@ impl App {
             Message::KeysLoaded(provider, result) if self.settings.provider == provider => {
                 match result {
                     Ok(ids) => {
-                        self.settings.key_counts[provider.index()] = Some(ids.len());
+                        self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
                         self.settings.status.clear();
                         self.persist_settings();
                     }
-                    Err(error) => self.settings.status = error.message().into(),
+                    Err(error) => {
+                        self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Error(error);
+                        self.settings.status = error.message().into();
+                    }
                 }
             }
             Message::EditKey(value) => {
@@ -98,6 +114,9 @@ impl App {
             }
             Message::SaveKey if !self.settings.key_entry.0.is_empty() && !self.settings.key_busy => {
                 self.settings.key_busy = true;
+                let index = self.settings.provider.index();
+                self.settings.key_count_nonce[index] = self.settings.key_count_nonce[index].wrapping_add(1);
+                self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
                 self.settings.custom_approved = false;
                 let provider = self.settings.provider;
                 let secret = std::mem::take(&mut self.settings.key_entry).0;
@@ -119,11 +138,14 @@ impl App {
                         self.persist_settings();
                         return self.update(Message::RefreshKeys);
                     }
-                    Err(error) => self.settings.status = error.message().into(),
+                    Err(error) => { self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Error(error); self.settings.status = error.message().into(); },
                 }
             }
             Message::RemoveKey(id) if !self.settings.key_busy => {
                 self.settings.key_busy = true;
+                let index = self.settings.provider.index();
+                self.settings.key_count_nonce[index] = self.settings.key_count_nonce[index].wrapping_add(1);
+                self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
                 let provider = self.settings.provider;
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || Vault::os().remove(provider, id)).await
@@ -141,7 +163,7 @@ impl App {
                         self.persist_settings();
                         return self.update(Message::RefreshKeys);
                     }
-                    Err(error) => self.settings.status = error.message().into(),
+                    Err(error) => { self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Error(error); self.settings.status = error.message().into(); },
                 }
             }
             Message::FetchKeyUsage => {
@@ -492,7 +514,8 @@ impl App {
                 && self.settings.probe_busy && self.settings.probe_nonce == nonce => {
                 match event {
                     ProbeEvent::Keys(ids) => {
-                        self.settings.key_counts[provider.index()] = Some(ids.len());
+                        self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
                     }

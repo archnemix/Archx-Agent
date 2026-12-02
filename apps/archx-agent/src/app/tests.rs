@@ -306,6 +306,34 @@ fn the_provider_picker_opens_and_closes() {
 }
 
 #[test]
+fn provider_counts_show_loading_error_and_ignore_stale_responses() {
+    use crate::settings::KeyCount;
+    let _dir = ConfigDir::new("provider-count-states");
+    let mut app = configured();
+    let provider = Provider::OpenRouter;
+    let other = Provider::Gemini;
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Unknown);
+    let _ = app.update(Message::OpenProviderPicker);
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Loading);
+    let first = app.settings.key_count_nonce[provider.index()];
+    let _ = app.update(Message::ProviderKeyCount(provider, first, Ok(2)));
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Known(2));
+    assert_eq!(app.settings.key_counts[other.index()], KeyCount::Loading);
+    let _ = app.update(Message::OpenProviderPicker);
+    let second = app.settings.key_count_nonce[provider.index()];
+    let _ = app.update(Message::ProviderKeyCount(provider, first, Ok(99)));
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Loading);
+    let _ = app.update(Message::ProviderKeyCount(provider, second, Err(VaultError::Unavailable)));
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Error(VaultError::Unavailable));
+    assert_eq!(app.settings.key_counts[provider.index()].label(), "vault error");
+    let _ = app.update(Message::OpenProviderPicker);
+    let latest = app.settings.key_count_nonce[provider.index()];
+    let _ = app.update(Message::ProviderKeyCount(provider, latest, Ok(0)));
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Known(0));
+    assert_eq!(app.settings.key_counts[provider.index()].label(), "0 saved keys");
+}
+
+#[test]
 fn probe_results_are_saved_and_reloaded_until_overwritten() {
     let _dir = ConfigDir::new("probes");
     let mut app = configured();

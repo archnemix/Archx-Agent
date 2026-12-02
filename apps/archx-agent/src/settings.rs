@@ -50,6 +50,26 @@ impl Section {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum KeyCount {
+    #[default]
+    Unknown,
+    Loading,
+    Known(usize),
+    Error(archx_shared::credentials::VaultError),
+}
+
+impl KeyCount {
+    pub fn label(self) -> String {
+        match self {
+            Self::Unknown => "count unknown".into(),
+            Self::Loading => "loading…".into(),
+            Self::Known(n) => format!("{n} saved key{}", if n == 1 { "" } else { "s" }),
+            Self::Error(_) => "vault error".into(),
+        }
+    }
+}
+
 pub struct SettingsState {
     pub section: Section,
     pub user_name: String,
@@ -57,7 +77,8 @@ pub struct SettingsState {
     pub provider: Provider,
     pub key_entry: SecretText,
     pub key_ids: Vec<u64>,
-    pub key_counts: [Option<usize>; Provider::COUNT],
+    pub key_counts: [KeyCount; Provider::COUNT],
+    pub key_count_nonce: [u64; Provider::COUNT],
     pub reveal: Option<(u64, SecretText, Instant)>,
     pub reveal_nonce: u64,
     pub model_entry: String,
@@ -127,7 +148,7 @@ pub struct SettingsState {
 impl Default for SettingsState {
     fn default() -> Self {
         Self { section: Section::Providers, user_name: String::new(), agent_name: String::new(), provider: Provider::OpenRouter,
-            key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [None; Provider::COUNT], reveal: None,
+            key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [KeyCount::Unknown; Provider::COUNT], key_count_nonce: [0; Provider::COUNT], reveal: None,
             reveal_nonce: 0, model_entry: String::new(), catalog: std::array::from_fn(|_| Vec::new()),
             catalog_manual: std::array::from_fn(|_| Vec::new()),
             search: String::new(), catalog_modal: false, catalog_only_verified: false, catalog_page: 0, catalog_selected: std::array::from_fn(|_| Vec::new()),
@@ -342,7 +363,7 @@ fn provider_picker(state: &SettingsState, busy: bool) -> Element<'static, Messag
         list = list.push(button(row![
             text(provider.name()).size(13).color(if selected { style::WHITE } else { style::GREY }),
             space().width(Fill),
-            text(if provider.needs_key() { state.key_counts[provider.index()].map(|n| format!("{n} keys")).unwrap_or_else(|| "count unavailable".into()) } else { "no key needed".into() }).size(10).color(style::DIM)
+            text(if provider.needs_key() { state.key_counts[provider.index()].label() } else { "no key needed".into() }).size(10).color(style::DIM)
         ].align_y(Center))
             .width(Fill).padding([8, 10])
             .on_press(Message::SelectProvider(provider))
@@ -435,15 +456,21 @@ fn usage_panel(state: &SettingsState) -> Element<'static, Message> {
 }
 
 fn providers(state: &SettingsState) -> Element<'static, Message> {
-    let count_label = state.key_counts[state.provider.index()].map(|n| format!("{n} saved key(s) for {}", state.provider.name()))
-        .unwrap_or_else(|| "Saved key count not loaded".into());
+    let count_label = if state.provider.needs_key() {
+        format!("{} · {}", state.provider.name(), state.key_counts[state.provider.index()].label())
+    } else { "No key needed for this provider".into() };
     let mut keys = column![eyebrow("SAVED KEY SLOTS  /  ONE IS USED PER REQUEST"),
         text(count_label).size(11).color(style::GREY)].spacing(8);
     if state.key_ids.is_empty() {
         keys = keys.push(text(if state.provider.needs_key() {
-            if state.key_counts[state.provider.index()].is_none() { "Saved keys not loaded yet." }
-            else if state.provider == Provider::Custom { "No saved key. Custom endpoints can work without one." }
-            else { "No saved keys yet. Keys stay in the OS vault; the Agent never writes them to a file." }
+            match state.key_counts[state.provider.index()] {
+                KeyCount::Unknown => "Saved key count is unknown.",
+                KeyCount::Loading => "Reading saved keys from the OS vault…",
+                KeyCount::Error(_) => "Could not read the OS vault. The number of saved keys is unknown; retry refresh.",
+                KeyCount::Known(n) if n > 0 => "Key count is available; refresh to load the saved slots.",
+                KeyCount::Known(_) if state.provider == Provider::Custom => "No saved key. Custom endpoints can work without one.",
+                KeyCount::Known(_) => "No saved keys yet. Keys stay in the OS vault; the Agent never writes them to a file.",
+            }
         } else { "No key needed: this provider runs on this machine." }).size(12.5).color(style::GREY));
     }
     for slot in &state.key_health.slots {
