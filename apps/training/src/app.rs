@@ -20,7 +20,8 @@ use crate::config::{
     RunConfig, TokenizerKind, UiComplexity, UnicodeNorm, WorkloadMode,
 };
 use crate::dataset::{
-    PreparedDataset, fetch_entry_remote_docs, load_combined_dataset, load_local_or_builtin,
+    PreparedDataset, fetch_entry_remote_docs, fetch_source_preview, load_combined_dataset,
+    load_local_or_builtin,
 };
 use crate::hardware::{
     ComputeBenchmarkReport, HardwareProfile, OptimizationPlan, ReferenceHardwarePreset,
@@ -306,6 +307,7 @@ pub struct App {
     pub estimate_tokens: usize,
     pub neural_view: NeuralView,
     pub playground_models_open: bool,
+    pub source_preview: Option<crate::data::SourcePreview>,
 
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
@@ -536,6 +538,7 @@ impl App {
             estimate_tokens: 100_000_000,
             neural_view: NeuralView::default(),
             playground_models_open: false,
+            source_preview: None,
             remote_entry_cache,
             dataset: initial_ds,
             corpus_train_tokens: initial_train_tokens,
@@ -3313,6 +3316,86 @@ impl App {
                 self.gen_handle = None;
                 if let Err(err) = res {
                     self.banner = Some((false, err));
+                }
+            }
+
+            Message::PreviewSource => {
+                let entry = self
+                    .cfg
+                    .dataset
+                    .entries
+                    .iter()
+                    .find(|e| e.id == self.cfg.dataset.focused_entry_id)
+                    .cloned();
+                let entry = match entry {
+                    Some(e) if !e.source.is_builtin() => e,
+                    _ => {
+                        self.banner = Some((
+                            false,
+                            "Focus a remote source (Hugging Face, Kaggle or URL) to preview it."
+                                .to_owned(),
+                        ));
+                        return Task::none();
+                    }
+                };
+                if let Some(h) = self.dataset_handle.take() {
+                    h.abort();
+                }
+                self.dataset_busy = true;
+                self.source_preview = None;
+                let mut ds_cfg = self.cfg.dataset.clone();
+                ds_cfg.source = entry.source;
+                ds_cfg.hf_repo = entry.hf_repo.clone();
+                ds_cfg.hf_split = entry.hf_split.clone();
+                ds_cfg.hf_config = entry.hf_config.clone();
+                ds_cfg.kaggle_slug = entry.kaggle_slug.clone();
+                ds_cfg.kaggle_file = entry.kaggle_file.clone();
+                ds_cfg.custom_url = entry.custom_url.clone();
+                let secret = match entry.source {
+                    DatasetSource::HuggingFaceHub | DatasetSource::CustomUrl => {
+                        Self::read_vault_slot(self.hf_vault_slot)
+                    }
+                    DatasetSource::KaggleDataset => {
+                        Self::read_vault_slot(self.kaggle_vault_slot)
+                    }
+                    _ => None,
+                };
+                let task = Task::perform(
+                    async move { fetch_source_preview(&ds_cfg, secret).await },
+                    Message::PreviewSourceDone,
+                );
+                let (task, handle) = task.abortable();
+                self.dataset_handle = Some(handle);
+                return task;
+            }
+            Message::PreviewSourceDone(res) => {
+                self.dataset_busy = false;
+                self.dataset_handle = None;
+                match res {
+                    Ok(preview) => {
+                        let splits = preview
+                            .splits
+                            .iter()
+                            .map(|(s, n)| format!("{s} \u{00b7} {n}"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        self.banner = Some((
+                            true,
+                            format!(
+                                "Preview ready{}.",
+                                if splits.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(" (splits: {splits})")
+                                }
+                            ),
+                        ));
+                        self.source_preview = Some(preview);
+                    }
+                    Err(err) => {
+                        self.banner = Some((false, err));
+                        self.source_preview = None;
+                    }
                 }
             }
 

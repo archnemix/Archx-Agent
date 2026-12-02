@@ -499,6 +499,7 @@ fn sources_view(app: &App) -> Element<'_, Message> {
             group_footer("Local files, Hugging Face repos, Kaggle datasets and direct URLs — weighted ×1…×8."),
         ]
         .spacing(6),
+        preview_source_block(app),
         column![group_title("Add External Source"), grouped_card(add_rows)].spacing(6),
     ]
     .spacing(16)
@@ -2181,4 +2182,71 @@ fn resource_profile_note(app: &App) -> String {
         "Tokenizing uses the shared CPU budget: {} \u{00b7} {} thread(s) (set on Hardware).",
         label, app.cfg.hyper.compute_threads
     )
+}
+
+/// Pre-download inspection: show splits, fields and a sample of the
+/// focused remote source before the user commits to the download.
+fn preview_source_block(app: &App) -> Element<'_, Message> {
+    let focused = app
+        .cfg
+        .dataset
+        .entries
+        .iter()
+        .find(|e| e.id == app.cfg.dataset.focused_entry_id);
+    let remote = focused.filter(|e| !e.source.is_builtin()).is_some();
+    let label = focused
+        .map(|e| e.display_name())
+        .unwrap_or_else(|| "No remote source focused".to_owned());
+
+    let action: Element<'_, Message> = action_row(
+        "Preview before download",
+        if remote { label } else { "Focus a remote source (HF / Kaggle / URL)" },
+        if app.dataset_busy { "Previewing…" } else { "Preview" },
+        (remote && !app.dataset_busy).then_some(Message::PreviewSource),
+    );
+
+    let result: Element<'_, Message> = match &app.source_preview {
+        Some(pv) => {
+            let splits = pv
+                .splits
+                .iter()
+                .map(|(s, n)| format!("{s} · {}", format_count(*n as usize)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let fields = if pv.fields.len() > 12 {
+                let rest = pv.fields.len() - 12;
+                format!("{} … (+{rest} more)", pv.fields.iter().take(12).cloned().collect::<Vec<_>>().join(", "))
+            } else {
+                pv.fields.join(", ")
+            };
+            let sample = pv.sample.join("\n");
+            let splits_v = if splits.is_empty() { "—".to_string() } else { splits };
+            let fields_v = if fields.is_empty() { "—".to_string() } else { fields };
+            column![
+                stat_row("Splits / sizes", splits_v),
+                stat_row("Fields", fields_v),
+                stat_row("Source", pv.note.clone()),
+                if sample.is_empty() {
+                    Element::from(space().height(0))
+                } else {
+                    surface_card(
+                        column![
+                            text("Sample (first records)").size(11.5).color(style::DIM),
+                            space().height(4),
+                            text(sample).size(11.5).color(style::GREY),
+                        ]
+                        .spacing(4),
+                    )
+                    .into()
+                },
+            ]
+            .spacing(6)
+            .into()
+        }
+        None => space().height(0).into(),
+    };
+
+    column![group_title("What you get"), grouped_card(vec![action]), result]
+        .spacing(6)
+        .into()
 }

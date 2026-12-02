@@ -178,7 +178,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     .padding([12, 24]);
 
     let models_panel: Element<'_, Message> = if app.playground_models_open {
-        container(models_list(app)).padding([0, 0, 10, 0]).into()
+        models_list(app)
     } else {
         space().height(0).into()
     };
@@ -293,7 +293,7 @@ fn models_list(app: &App) -> Element<'_, Message> {
         } else {
             run.config.name.clone()
         };
-        let use_btn = if is_active {
+        let use_btn: Element<'_, Message> = if is_active {
             container(text("In use").size(11.5).color(style::DIM))
                 .padding([5, 10])
                 .into()
@@ -304,7 +304,7 @@ fn models_list(app: &App) -> Element<'_, Message> {
                 .style(style::ghost_button)
                 .into()
         };
-        let delete_btn = if is_active && app.training_busy {
+        let delete_btn: Element<'_, Message> = if is_active && app.training_busy {
             container(text("\u{2014}").size(11.5).color(style::DIM))
                 .padding([5, 10])
                 .into()

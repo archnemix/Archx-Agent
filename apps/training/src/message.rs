@@ -174,6 +174,10 @@ pub enum Message {
     OpenRunFolder(u32),
     /// Toggle the Playground's saved-models list.
     TogglePlaygroundModels,
+    /// Inspect the focused remote source (splits/fields/sample) before downloading.
+    PreviewSource,
+    /// Result of a source preview fetch.
+    PreviewSourceDone(Result<crate::data::SourcePreview, String>),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),
