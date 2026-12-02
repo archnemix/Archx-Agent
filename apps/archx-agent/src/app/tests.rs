@@ -637,6 +637,24 @@ fn chat_refreshes_even_a_nonempty_stale_key_cache_before_sending() {
 }
 
 #[test]
+fn successful_live_vault_lookup_continues_chat_with_those_keys() {
+    let _dir = ConfigDir::new("chat-live-vault-keys");
+    let mut app = configured();
+    app.drafts[0].text = "message for provider".into();
+    app.settings.key_ids = vec![999]; // stale list, not the actual vault answer
+    let provider = app.settings.provider;
+    let id = app.selected_draft;
+    let _ = app.send_chat(false);
+    let nonce = app.settings.key_list_nonce[provider.index()];
+    let _ = app.update(Message::ChatKeysResolved(provider, nonce, id, false, "vendor/one".into(),
+        SecretText::new("message for provider".into()), Ok(vec![7])));
+    assert_eq!(app.settings.key_ids, vec![7]);
+    assert!(app.drafts[0].busy);
+    assert_eq!(app.drafts[0].turns[0].content, "message for provider");
+    assert_eq!(app.journal.entries().last().unwrap().key_id, 7);
+}
+
+#[test]
 fn changed_vault_during_chat_lookup_never_sends_stale_keys() {
     let _dir = ConfigDir::new("chat-lookup-invalidated");
     let mut app = configured();
