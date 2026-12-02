@@ -417,69 +417,21 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m                 [92m+++++++[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0277][0m[1m: the trait bound `Padding: From<[{integer}; 4]>` is not satisfied[0m
-   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:181:45
-    [1m[94m|[0m
-[1m[94m181[0m [1m[94m|[0m         container(models_list(app)).padding([0, 0, 10, 0]).into()
-    [1m[94m|[0m                                     [1m[94m-------[0m [1m[91m^^^^^^^^^^^^^[0m [1m[91mthe trait `From<[{integer}; 4]>` is not implemented for `Padding`[0m
-    [1m[94m|[0m                                     [1m[94m|[0m
-    [1m[94m|[0m                                     [1m[94mrequired by a bound introduced by this call[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mhelp[0m: `Padding` implements trait `From<T>`:
-              From<[f32; 2]>
-              From<[u16; 2]>
-              From<f32>
-              From<iced::Pixels>
-              From<u16>
-    [1m[94m= [0m[1mnote[0m: required for `[{integer}; 4]` to implement `Into<Padding>`
-[1m[92mnote[0m: required by a bound in `Container::<'a, Message, Theme, Renderer>::padding`
-   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:115:23
-    [1m[94m|[0m
-[1m[94m 81[0m [1m[94m|[0m impl<'a, Message, Theme, Renderer> Container<'a, Message, Theme, Renderer>
-[1m[94m...[0m
-[1m[94m115[0m [1m[94m|[0m     pub fn padding<P: Into<Padding>>(mut self, padding: P) -> Self {
-    [1m[94m|[0m                       [1m[92m^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `Container::<'a, Message, Theme, Renderer>::padding`[0m
-
-[1m[91merror[E0283][0m[1m: type annotations needed[0m
-   [1m[94m--> [0mapps/training/src/ui/screen_playground.rs:299:18
-    [1m[94m|[0m
-[1m[94m297[0m [1m[94m|[0m             container(text("In use").size(11.5).color(style::DIM))
-    [1m[94m|[0m             [1m[94m------------------------------------------------------[0m [1m[94mtype must be known at this point[0m
-[1m[94m298[0m [1m[94m|[0m                 .padding([5, 10])
-[1m[94m299[0m [1m[94m|[0m                 .into()
-    [1m[94m|[0m                  [1m[91m^^^^[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: the type must implement `iced::widget::container::Catalog`
-[1m[96mhelp[0m: the trait `iced::widget::container::Catalog` [1m[35mis[0m implemented for `[1m[35mTheme[0m`
-   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:560:1
-    [1m[94m|[0m
-[1m[94m560[0m [1m[94m|[0m impl Catalog for Theme {
-    [1m[94m|[0m [1m[96m^^^^^^^^^^^^^^^^^^^^^^[0m
-    [1m[94m= [0m[1mnote[0m: cannot satisfy `<_ as iced::widget::container::Catalog>::Class<'_> == _`
-[1m[92mnote[0m: required by a bound in `container`
-   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/helpers.rs:241:12
-    [1m[94m|[0m
-[1m[94m237[0m [1m[94m|[0m pub fn container<'a, Message, Theme, Renderer>(
-[1m[94m...[0m
-[1m[94m241[0m [1m[94m|[0m     Theme: container::Catalog + 'a,
-    [1m[94m|[0m            [1m[92m^^^^^^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `container`[0m
-[1m[92mnote[0m: required because it appears within the type `Container<'_, _, _, _>`
-   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/container.rs:59:12
-    [1m[94m|[0m
-[1m[94m 59[0m [1m[94m|[0m pub struct Container<
-    [1m[94m|[0m            [1m[92m^^^^^^^^^[0m
-    [1m[94m= [0m[1mnote[0m: the return type of a function must have a statically known size
-[1m[96mhelp[0m: try using a fully qualified path to specify the expected types
-    [1m[94m|[0m
-[1m[94m297[0m [92m~ [0m            [92m<Container<'_, Message, Theme, Renderer> as Into<T>>::into([0mcontainer(text("In use").size(11.5).color(style::DIM))
-[1m[94m298[0m [92m~ [0m                .padding([5, 10])[92m)[0m
-    [1m[94m|[0m
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+    [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:2203:36
+     [1m[94m|[0m
+[1m[94m2203[0m [1m[94m|[0m         if remote { label } else { "Focus a remote source (HF / Kaggle / URL)" },
+     [1m[94m|[0m                                    [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mexpected `String`, found `&str`[0m
+     [1m[94m|[0m
+[1m[96mhelp[0m: try using a conversion method
+     [1m[94m|[0m
+[1m[94m2203[0m [1m[94m| [0m        if remote { label } else { "Focus a remote source (HF / Kaggle / URL)"[92m.to_string()[0m },
+     [1m[94m|[0m                                                                               [92m++++++++++++[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1mSome errors have detailed explanations: E0277, E0283.[0m
-[1mFor more information about an error, try `rustc --explain E0277`.[0m
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors
+[1mFor more information about this error, try `rustc --explain E0308`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error
 [1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 1 previous error
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
