@@ -494,6 +494,30 @@ fn failing_model_probe_deselects_only_the_failed_model() {
 }
 
 #[test]
+fn retest_replaces_old_success_and_provider_switch_clears_evidence() {
+    let _dir = ConfigDir::new("latest-probe-selection");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let index = provider.index();
+    app.settings.catalog[index].push(CatalogModel { id: "vendor/new".into(), name: "New".into(), free: false, router: false, reasoning: false });
+    app.settings.catalog_only_verified = true;
+    app.settings.catalog_selected[index] = vec!["vendor/new".into()];
+    app.settings.probe_busy = true;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/new".into(),
+        Ok((SecretText::new("OK".into()), 10)), crate::test_journal::Source::Provider));
+    assert_eq!(app.settings.importable_catalog_ids(), vec!["vendor/new"]);
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/new".into(),
+        Err("HTTP 429 · rate limited".into()), crate::test_journal::Source::Provider));
+    assert_eq!(app.settings.probe_results.len(), 1);
+    app.settings.catalog_selected[index] = vec!["vendor/new".into()];
+    assert!(app.settings.importable_catalog_ids().is_empty());
+    app.settings.probe_busy = false;
+    let _ = app.update(Message::SelectProvider(Provider::Gemini));
+    assert!(app.settings.probe_results.is_empty());
+}
+
+#[test]
 fn explicit_probe_distinguishes_temporary_failure_from_invalid_model() {
     let _dir = ConfigDir::new("probe-transient-classification");
     let mut app = configured();

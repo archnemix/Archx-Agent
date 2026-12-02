@@ -36,6 +36,11 @@ impl App {
                 self.settings.discard_catalog_staging();
                 self.settings.catalog_modal = false;
                 let previous = self.settings.provider;
+                if previous != provider {
+                    // Probe evidence is scoped to the provider that produced it.
+                    self.settings.probe_results.clear();
+                    self.settings.test_evidence = None;
+                }
                 self.provider_keys[previous.index()] = self.keys.clone();
                 self.provider_model_health[previous.index()] = self.model_health.clone();
                 self.keys = self.provider_keys[provider.index()].clone();
@@ -552,6 +557,9 @@ impl App {
                         self.persist_settings();
                     }
                 }
+                // One result per model: verified-only import and the visible row
+                // must use the latest attempt, not an earlier successful run.
+                self.settings.probe_results.retain(|(model, _, _)| model != &id);
                 self.settings.probe_results.push((id.clone(), ok, output.clone()));
                 test_journal::record(test_journal::Entry {
                     id, ok, output, source, at: storage::now_secs(),
@@ -1286,13 +1294,14 @@ impl App {
             if !word.is_empty() { self.settings.expected_word = word.chars().take(32).collect(); }
         }
         if let Some(results) = body.get("results").and_then(serde_json::Value::as_array) {
-            self.settings.probe_results = results.iter().take(4096).filter_map(|entry| {
-                Some((
-                    entry.get("id").and_then(serde_json::Value::as_str)?.to_owned(),
-                    entry.get("ok").and_then(serde_json::Value::as_bool)?,
-                    entry.get("output").and_then(serde_json::Value::as_str).unwrap_or("").chars().take(300).collect(),
-                ))
-            }).collect();
+            self.settings.probe_results.clear();
+            for entry in results.iter().take(4096) {
+                let Some(id) = entry.get("id").and_then(serde_json::Value::as_str) else { continue; };
+                let Some(ok) = entry.get("ok").and_then(serde_json::Value::as_bool) else { continue; };
+                let output = entry.get("output").and_then(serde_json::Value::as_str).unwrap_or("").chars().take(300).collect();
+                self.settings.probe_results.retain(|(model, _, _)| model != id);
+                self.settings.probe_results.push((id.to_owned(), ok, output));
+            }
         }
         if let Some(evidence) = body.get("evidence").and_then(serde_json::Value::as_str) {
             self.settings.test_evidence = Some(evidence.chars().take(400).collect());
