@@ -1347,7 +1347,46 @@ impl App {
                 self.persist_runs();
             }
             Message::EditRunName(name) => {
-                self.cfg.name = name.chars().take(48).collect();
+                let clean = name.trim().chars().take(48).collect::<String>();
+                if !clean.is_empty() {
+                    if !self.training_busy {
+                        let current_slug = self
+                            .active_run()
+                            .map(|r| r.slug.clone())
+                            .unwrap_or_default();
+                        let taken: std::collections::HashSet<String> = self
+                            .runs
+                            .iter()
+                            .filter(|r| r.slug != current_slug)
+                            .map(|r| r.slug.clone())
+                            .collect();
+                        let slug = Self::model_slug(&clean, &taken);
+                        if let Some(run) =
+                            self.runs.iter_mut().find(|r| r.id == self.active_run_id)
+                        {
+                            let old_slug = run.slug.clone();
+                            run.slug = slug.clone();
+                            run.config.name = clean.clone();
+                            // Keep the checkpoint folder named after the model.
+                            let base = storage::app_dir(APP_ID)
+                                .map(|d| d.join("checkpoints"))
+                                .unwrap_or_else(|| {
+                                    std::env::temp_dir()
+                                        .join("archx-training")
+                                        .join("checkpoints")
+                                });
+                            if base.join(&old_slug).exists() && old_slug != slug {
+                                let _ = std::fs::rename(
+                                    &base.join(&old_slug),
+                                    &base.join(&slug),
+                                );
+                            }
+                        }
+                    }
+                    self.cfg.name = clean.clone();
+                    self.model_name_input = clean;
+                    self.persist_settings();
+                }
                 self.sync_active_run_record();
             }
 
@@ -2414,46 +2453,6 @@ impl App {
                         threads
                     ),
                 ));
-            }
-            Message::EditRunName(v) => {
-                let clean = v.trim().to_string();
-                if clean.is_empty() {
-                    return Task::none();
-                }
-                if self.training_busy {
-                    self.banner = Some((
-                        false,
-                        "Stop the active training run before renaming the model.".into(),
-                    ));
-                    return Task::none();
-                }
-                let current_slug = self
-                    .active_run()
-                    .map(|r| r.slug.clone())
-                    .unwrap_or_default();
-                let taken: std::collections::HashSet<String> = self
-                    .runs
-                    .iter()
-                    .filter(|r| r.slug != current_slug)
-                    .map(|r| r.slug.clone())
-                    .collect();
-                let mut slug = Self::model_slug(&clean, &taken);
-                if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
-                    let old_slug = run.slug.clone();
-                    run.slug.clone_from(&slug);
-                    run.config.name = clean.clone();
-                    // Keep the checkpoint folder named after the model.
-                    let base = storage::app_dir(APP_ID)
-                        .map(|d| d.join("checkpoints"))
-                        .unwrap_or_else(|| std::env::temp_dir().join("archx-training").join("checkpoints"));
-                    if base.join(&old_slug).exists() && old_slug != slug {
-                        let _ = std::fs::rename(&base.join(&old_slug), &base.join(&slug));
-                    }
-                }
-                self.cfg.name = clean;
-                self.model_name_input = clean;
-                self.persist_settings();
-                self.sync_active_run_record();
             }
             Message::SelectCheckpointPolicy(policy) => {
                 self.cfg.checkpoint_policy = policy;

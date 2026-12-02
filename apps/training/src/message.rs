@@ -160,8 +160,6 @@ pub enum Message {
     SelectWorkloadMode(WorkloadMode),
     /// Set the shared CPU budget (Low/Medium/High/Max) for every process.
     SelectResourceProfile(ResourceProfile),
-    /// Rename the model being trained (checkpoints are saved under this name).
-    EditRunName(String),
     /// Choose how checkpoint history is retained (keep all / keep last 3).
     SelectCheckpointPolicy(CheckpointPolicy),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
