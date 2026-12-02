@@ -293,6 +293,8 @@ pub struct App {
     pub bench_seq_len: usize,
     pub bench_batch: usize,
     pub bench_steps: usize,
+    pub estimate_scale: f64,
+    pub estimate_tokens: usize,
 
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
@@ -519,6 +521,8 @@ impl App {
             bench_seq_len: 128,
             bench_batch: 2,
             bench_steps: 20,
+            estimate_scale: 1.0,
+            estimate_tokens: 100_000_000,
             remote_entry_cache,
             dataset: initial_ds,
             corpus_train_tokens: initial_train_tokens,
@@ -2459,6 +2463,21 @@ impl App {
                 self.cfg.checkpoint_policy = policy;
                 if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
                     run.config.checkpoint_policy = policy;
+                }
+                self.persist_settings();
+                self.sync_active_run_record();
+            }
+            Message::SelectEstimateScale(scale) => {
+                self.estimate_scale = scale.clamp(0.5, 4.0);
+            }
+            Message::SelectEstimateTokens(tokens) => {
+                self.estimate_tokens = tokens.clamp(1_000_000, 10_000_000_000);
+            }
+            Message::SelectSeqLen(len) => {
+                let len = len.clamp(32, 4096);
+                self.cfg.model.seq_len = len;
+                if let Some(run) = self.runs.iter_mut().find(|r| r.id == self.active_run_id) {
+                    run.config.model.seq_len = len;
                 }
                 self.persist_settings();
                 self.sync_active_run_record();

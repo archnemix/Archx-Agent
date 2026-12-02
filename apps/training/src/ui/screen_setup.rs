@@ -222,8 +222,10 @@ fn format_eta(secs: f64) -> String {
         format!("{secs:.0}s")
     } else if secs < 3600.0 {
         format!("{:.1}m", secs / 60.0)
-    } else {
+    } else if secs < 86400.0 {
         format!("{:.1}h", secs / 3600.0)
+    } else {
+        format!("{:.1}d", secs / 86400.0)
     }
 }
 
@@ -1717,6 +1719,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         ]
         .spacing(6),
         capacity_card(app),
+        scenario_card(app),
         column![group_title_help("Execution Tuning", DocsTopic::OptionTradeoffs), grouped_card(compute_rows)].spacing(6),
         bench_card(app),
         row![
@@ -1736,6 +1739,91 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
 /// The Training Speed Test: runs real forward/backward/optimizer steps on the
 /// user's own machine at four model levels, then estimates how long a real
 /// training run of each size would take here. No dataset or tokenizer needed.
+/// Stage 4 — Scenario Estimator: rotate model scale, data amount and
+/// sequence length and watch the projected size and training time update
+/// live. The rate comes from the active workload setup, which is
+/// benchmark-informed when a Training Speed Test has been run.
+fn scenario_card(app: &App) -> Element<'_, Message> {
+    let sz = app.cfg.predict_sizes();
+    let hw = &app.live_hardware;
+    let tiers = compute_workload_tiers(hw, &app.cfg, app.compute_benchmark.as_ref());
+    let active = tiers
+        .iter()
+        .find(|t| t.mode == app.cfg.hardware_exec.workload_mode)
+        .unwrap_or(&tiers[1]);
+
+    let scale_opts = [0.5f64, 1.0, 2.0, 4.0]
+        .iter()
+        .map(|&s| {
+            (
+                format!("{}\u{00d7} params", if s.fract() == 0.0 { format!("{s:.0}") } else { format!("{s:.1}") }),
+                (app.estimate_scale - s).abs() < f64::EPSILON,
+                Message::SelectEstimateScale(s),
+            )
+        })
+        .collect();
+    let token_opts = [10_000_000usize, 100_000_000, 1_000_000_000]
+        .iter()
+        .map(|&v| {
+            (
+                format_count(v),
+                app.estimate_tokens == v,
+                Message::SelectEstimateTokens(v),
+            )
+        })
+        .collect();
+    let seq_opts = [128usize, 256, 512, 1024]
+        .iter()
+        .map(|&v| {
+            (
+                format!("{v} ctx"),
+                app.cfg.model.seq_len == v,
+                Message::SelectSeqLen(v),
+            )
+        })
+        .collect();
+
+    let params = (sz.total_params as f64 * app.estimate_scale) as usize;
+    let seq_len = app.cfg.model.seq_len.max(32);
+    let base_params = sz.total_params.max(1) as f64;
+    let tps = (active.est_tokens_per_sec
+        * base_params / params.max(1) as f64
+        * (128.0 / seq_len as f64).sqrt())
+        .max(1.0);
+    let secs = app.estimate_tokens as f64 / tps;
+    let fp32_mb = params as f64 * 4.0 / (1024.0 * 1024.0);
+    let fp16_mb = params as f64 * 2.0 / (1024.0 * 1024.0);
+    let informed = match &app.compute_benchmark {
+        Some(b) if b.cpu_gflops > 0.0 => "from your benchmark",
+        _ => "estimated from detected hardware",
+    };
+
+    surface_card(column![
+        row![
+            text("What will this cost?").size(13).font(style::LABEL).color(style::GREY),
+            space().width(8),
+            text(format!("rate {informed}")).size(10.5).color(style::DIM),
+            space().width(Fill),
+            text(format_count(app.estimate_tokens)).size(11).color(style::MUTED_2),
+        ]
+        .align_y(Center),
+        space().height(8),
+        pill_choice_row_dyn("Model scale", scale_opts),
+        pill_choice_row_dyn("Training tokens", token_opts),
+        pill_choice_row_dyn("Sequence length", seq_opts),
+        space().height(6),
+        stat_row(
+            "Estimated size",
+            format!("{} params \u{00b7} {:.1} GB fp32 / {:.1} GB fp16", format_count(params), fp32_mb / 1024.0, fp16_mb / 1024.0),
+        ),
+        stat_row(
+            "Estimated training time",
+            format!("~{} at ~{}/s", format_eta(secs), format_count(tps as usize)),
+        ),
+    ]
+    .spacing(6))
+}
+
 fn bench_card(app: &App) -> Element<'_, Message> {
     let seq_opts = [32usize, 64, 128, 256]
         .iter()

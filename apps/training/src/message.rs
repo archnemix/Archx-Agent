@@ -162,6 +162,12 @@ pub enum Message {
     SelectResourceProfile(ResourceProfile),
     /// Choose how checkpoint history is retained (keep all / keep last 3).
     SelectCheckpointPolicy(CheckpointPolicy),
+    /// Scenario estimator: model size multiplier (0.5/1/2/4 of current params).
+    SelectEstimateScale(f64),
+    /// Scenario estimator: how many training tokens to project.
+    SelectEstimateTokens(usize),
+    /// Change the model's sequence length (context window) directly.
+    SelectSeqLen(usize),
     SelectReferenceHardwarePreset(ReferenceHardwarePreset),
     SelectComputeTarget(ComputeTarget),
     SelectPreferredGpu(usize),
