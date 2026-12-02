@@ -92,6 +92,20 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
+[1m[91merror[E0428][0m[1m: the name `EditRunName` is defined multiple times[0m
+   [1m[94m--> [0mapps/training/src/message.rs:164:5
+    [1m[94m|[0m
+[1m[94m 42[0m [1m[94m|[0m     EditRunName(String),
+    [1m[94m|[0m     [1m[94m-------------------[0m [1m[94mprevious definition of the type `EditRunName` here[0m
+[1m[94m...[0m
+[1m[94m164[0m [1m[94m|[0m     EditRunName(String),
+    [1m[94m|[0m     [1m[91m^^^^^^^^^^^^^^^^^^^[0m [1m[91m`EditRunName` redefined here[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `EditRunName` must be defined only once in the type namespace of this enum
+
+[1mFor more information about this error, try `rustc --explain E0428`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
     [1m[94m|[0m
@@ -417,85 +431,5 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m                 [92m+++++++[0m
 
 [1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0283][0m[1m: type annotations needed[0m
-    [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:96:14
-     [1m[94m|[0m
-[1m[94m  87[0m [1m[94m|[0m [1m[94m/[0m             button(
-[1m[94m  88[0m [1m[94m|[0m [1m[94m|[0m                 text("Go to Train \u{2192}")
-[1m[94m  89[0m [1m[94m|[0m [1m[94m|[0m                     .size(12)
-[1m[94m  90[0m [1m[94m|[0m [1m[94m|[0m                     .font(style::STRONG)
-[1m[94m  91[0m [1m[94m|[0m [1m[94m|[0m                     .color(style::BLACK),
-[1m[94m  92[0m [1m[94m|[0m [1m[94m|[0m             )
-     [1m[94m|[0m [1m[94m|_____________-[0m [1m[94mtype must be known at this point[0m
-[1m[94m...[0m
-[1m[94m  96[0m [1m[94m|[0m               .into(),
-     [1m[94m|[0m                [1m[91m^^^^[0m
-     [1m[94m|[0m
-     [1m[94m= [0m[1mnote[0m: the type must implement `iced_core::renderer::Renderer`
-[1m[96mhelp[0m: the following types implement trait `iced_core::renderer::Renderer`
-    [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_renderer-0.14.0/src/fallback.rs:37:1
-     [1m[94m|[0m
-[1m[94m  37[0m [1m[94m|[0m [1m[96m/[0m impl<A, B> core::Renderer for Renderer<A, B>
-[1m[94m  38[0m [1m[94m|[0m [1m[96m|[0m where
-[1m[94m  39[0m [1m[94m|[0m [1m[96m|[0m     A: core::Renderer,
-[1m[94m  40[0m [1m[94m|[0m [1m[96m|[0m     B: core::Renderer,
-     [1m[94m|[0m [1m[96m|______________________^[0m [1m[96m`iced_renderer::fallback::Renderer<A, B>`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_core-0.14.0/src/renderer/null.rs:10:1
-     [1m[94m|[0m
-[1m[94m  10[0m [1m[94m|[0m   impl Renderer for () {
-     [1m[94m|[0m   [1m[96m^^^^^^^^^^^^^^^^^^^^[0m [1m[96m`()`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_tiny_skia-0.14.1/src/lib.rs:202:1
-     [1m[94m|[0m
-[1m[94m 202[0m [1m[94m|[0m   impl core::Renderer for Renderer {
-     [1m[94m|[0m   [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[96m`iced_tiny_skia::Renderer`[0m
-     [1m[94m|[0m
-    [1m[94m::: [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_wgpu-0.14.0/src/lib.rs:673:1
-     [1m[94m|[0m
-[1m[94m 673[0m [1m[94m|[0m   impl core::Renderer for Renderer {
-     [1m[94m|[0m   [1m[96m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[96m`iced_wgpu::Renderer`[0m
-[1m[92mnote[0m: required by a bound in `button`
-    [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/helpers.rs:1079:15
-     [1m[94m|[0m
-[1m[94m1074[0m [1m[94m|[0m pub fn button<'a, Message, Theme, Renderer>(
-[1m[94m...[0m
-[1m[94m1079[0m [1m[94m|[0m     Renderer: core::Renderer,
-     [1m[94m|[0m               [1m[92m^^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `button`[0m
-[1m[96mhelp[0m: try using a fully qualified path to specify the expected types
-     [1m[94m|[0m
-[1m[94m  87[0m [92m~ [0m            [92m<iced::widget::Button<'_, message::Message, Theme, Renderer> as Into<T>>::into([0mbutton(
-[1m[94m  88[0m [1m[94m|[0m                 text("Go to Train \u{2192}")
- [1m[94m...[0m
-[1m[94m  94[0m [1m[94m|[0m             .on_press(Message::SelectStage(PipelineStage::Train))
-[1m[94m  95[0m [92m~ [0m            .style(style::primary_button)[92m)[0m,
-     [1m[94m|[0m
-
-[1m[33mwarning[0m[1m: variable does not need to be mutable[0m
-   [1m[94m--> [0mapps/training/src/bench.rs:105:13
-    [1m[94m|[0m
-[1m[94m105[0m [1m[94m|[0m         let mut model = TransformerModel::new(&model_cfg, device.clone())
-    [1m[94m|[0m             [1m[94m----[0m[1m[33m^^^^^[0m
-    [1m[94m|[0m             [1m[94m|[0m
-    [1m[94m|[0m             [1m[94mhelp: remove this `mut`[0m
-    [1m[94m|[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
-
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
-[1m[91merror[0m[1m: lifetime may not live long enough[0m
-   [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:168:5
-    [1m[94m|[0m
-[1m[94m157[0m [1m[94m|[0m     label: &str,
-    [1m[94m|[0m            [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'1`[0m
-[1m[94m...[0m
-[1m[94m168[0m [1m[94m|[0m     row.into()
-    [1m[94m|[0m     [1m[91m^^^^^^^^^^[0m [1m[91mreturning this value requires that `'1` must outlive `'static`[0m
-
-[1mFor more information about this error, try `rustc --explain E0283`.[0m
-[1m[33mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors; 1 warning emitted
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors; 1 warning emitted
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
-[1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
