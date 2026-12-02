@@ -87,7 +87,25 @@ jobs:
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/
-          git diff --cached --quiet || (git commit -m 'Record Training UI screenshots and Linux test log' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")
+          if git diff --cached --quiet; then
+            echo "Nothing to record."
+            exit 0
+          fi
+          git commit -m 'Record Training UI screenshots and Linux test log'
+          # The other workflows' record steps push to the same branch while this
+          # one is running, so a plain push can lose a race. Retry with a
+          # rebase; recording the log is an audit artifact, never a build signal.
+          for attempt in 1 2 3; do
+            if git pull --rebase origin "${{ github.ref_name }}" >/dev/null 2>&1 \
+              && git push origin "HEAD:${{ github.ref_name }}"; then
+              exit 0
+            fi
+            git rebase --abort >/dev/null 2>&1 || true
+            echo "Record push attempt $attempt lost a race; retrying..."
+            sleep 15
+          done
+          echo "warning: could not record the test log after 3 attempts; the build result is in this run's log."
+          exit 0
 
   windows:
     needs: linux
