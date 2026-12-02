@@ -36,8 +36,9 @@ jobs:
           set -o pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libasound2-dev xvfb > /dev/null
           mkdir -p apps/archx-agent/docs/Test_Results/Unreleased/{non_visual,visual}
-          cargo generate-lockfile > apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log 2>&1
-          (echo 'COMMAND: cargo test --workspace --locked'; cargo test --workspace --locked && echo 'COMMAND: cargo build --release --locked' && cargo build --release --locked -p archx-ai-lab) >> apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log 2>&1
+          # Test the committed dependency graph; regenerating the lockfile here
+          # races the Windows publisher and can change dependencies between jobs.
+          (echo 'COMMAND: cargo test --workspace --locked'; cargo test --workspace --locked && echo 'COMMAND: cargo build --release --locked' && cargo build --release --locked -p archx-ai-lab) > apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log 2>&1
           echo 'COMMAND: isolated synthetic cache RSS review' >> apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log
           ARCHX_ISOLATED_RSS_TEST=1 cargo test --locked -p archx-agent synthetic_cache_rss_review -- --nocapture --test-threads=1 >> apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log 2>&1
           xvfb-run -a env ARCHX_SNAPSHOT=apps/archx-agent/docs/Test_Results/Unreleased/visual/linux.png ./target/release/archx-ai-lab >> apps/archx-agent/docs/Test_Results/Unreleased/non_visual/linux.log 2>&1
@@ -108,7 +109,6 @@ jobs:
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/archx-agent/docs/Test_Results/Unreleased/non_visual/ apps/archx-agent/docs/Test_Results/Unreleased/visual/
-          if test -f Cargo.lock; then git add Cargo.lock; fi
           git diff --cached --quiet || (git commit -m 'Record Linux GUI validation' && git pull --rebase origin arena/53d9bc26-archx-agent && git push origin HEAD:arena/53d9bc26-archx-agent)
 
   windows:
