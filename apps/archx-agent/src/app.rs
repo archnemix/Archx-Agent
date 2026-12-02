@@ -1126,9 +1126,11 @@ impl App {
                     if passed {
                         self.settings.status = format!("Test passed in {} ms using key {}.",
                             outcome.trace.duration_ms, if outcome.key_id == 0 { "none".to_owned() } else { format!("#{}", outcome.key_id) });
-                    } else {
+                    } else if outcome.provider == self.settings.provider {
                         self.deselect_tested_model(&outcome.model);
-                        self.settings.status = "Test failed: expected word missing. Model deselected; you can select it again.".into();
+                        self.settings.status = "Test failed: expected word missing. Model deselected, but this does not prove it is invalid; you can select it again.".into();
+                    } else {
+                        self.settings.status = "The earlier provider's test did not return the expected word. Current provider selections were not changed.".into();
                     }
                     self.persist_tests();
                     return Task::none();
@@ -1137,14 +1139,17 @@ impl App {
             }
             Message::AttemptFailed(id, test, failure, attempts, journal_id, provider, model, failures) => {
                 let failure = *failure;
-                let tested_model = if test { self.journal.entries().iter().find(|entry| entry.id == journal_id)
-                    .filter(|entry| entry.provider == self.settings.provider.name()).map(|entry| entry.model.clone()) } else { None };
-                self.fail_attempt(&failure, attempts, journal_id, provider, &model, &failures);
+                let tested_model = if test && provider == self.settings.provider { Some(model.clone()) } else { None };
+                self.fail_attempt(&failure, attempts, journal_id, provider, &model, &failures, test);
                 if test {
                     if let Some(model) = tested_model { self.deselect_tested_model(&model); }
                     self.settings.test_busy = false;
                     self.settings.test_evidence = Some(format!("Failed: {}", failure.diagnosis.summary));
-                    self.settings.status = failure.diagnosis.summary.clone();
+                    self.settings.status = if provider == self.settings.provider {
+                        format!("Test failed; model deselected. {} This does not necessarily mean the model is invalid; you can select it again.", failure.diagnosis.summary)
+                    } else {
+                        format!("Earlier provider test failed; current selections were not changed. {}", failure.diagnosis.summary)
+                    };
                     self.persist_tests();
                     return Task::none();
                 }
@@ -1446,7 +1451,7 @@ impl App {
     }
 
     pub(crate) fn fail_attempt(&mut self, failure: &Failure, attempts: usize, journal_id: u64,
-        provider: Provider, model: &str, failures: &[(u64, Diagnosis)]) {
+        provider: Provider, model: &str, failures: &[(u64, Diagnosis)], test: bool) {
         let now = storage::now_secs();
         self.journal.finish_failed(journal_id, failure.trace.duration_ms, failure.diagnosis.clone(),
             failure.trace.provider_message.clone());
@@ -1459,7 +1464,9 @@ impl App {
             (&mut self.provider_keys[provider.index()], &mut self.provider_model_health[provider.index()])
         };
         for (key_id, diagnosis) in failures { keys.record_failure(*key_id, diagnosis, now); }
-        if let Some(note) = models.record_failure(model, &failure.diagnosis, now) { self.notice = Some(note); }
+        if !test || failure.diagnosis.retries_model() {
+            if let Some(note) = models.record_failure(model, &failure.diagnosis, now) { self.notice = Some(note); }
+        }
         let _ = attempts;
         self.persist_settings();
     }

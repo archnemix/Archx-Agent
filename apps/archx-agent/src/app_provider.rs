@@ -505,6 +505,16 @@ impl App {
                         let _ = self.persist_settings();
                         if let Some(id) = self.probe_journal_pending.take() {
                             if let Some(failure) = failure {
+                                // Use the actual structured diagnosis, never a redacted
+                                // display string or a guessed HTTP status, for health.
+                                if let Some(model) = self.journal.entries().iter().find(|entry| entry.id == id).map(|entry| entry.model.clone()) {
+                                    if failure.diagnosis.retries_model() {
+                                        if let Some(note) = self.model_health.record_failure(&model, &failure.diagnosis, storage::now_secs()) {
+                                            self.notice = Some(note);
+                                        }
+                                    }
+                                    let _ = self.persist_settings();
+                                }
                                 self.journal.finish_failed(id, ms, failure.diagnosis, failure.trace.provider_message);
                             } else {
                                 self.journal.finish_ok(id, ms, chars, 0, bytes);
@@ -531,6 +541,9 @@ impl App {
                 if source == test_journal::Source::NotSent { output = format!("Not sent · {output}"); }
                 else if source == test_journal::Source::Unconfirmed { output = format!("Delivery unconfirmed · {output}"); }
                 if !ok && source != test_journal::Source::NotSent {
+                    // A failed test is deselected, not declared an invalid model:
+                    // rate limits, transport errors and mismatched output can be transient.
+                    output.push_str(" · Deselected after failed test; this does not necessarily mean the model is invalid.");
                     self.settings.bulk_selected.remove(&id);
                     let index = self.settings.index();
                     self.settings.catalog_selected[index].retain(|selected| selected != &id);
@@ -538,7 +551,6 @@ impl App {
                         self.settings.chosen[index] = None;
                         self.persist_settings();
                     }
-                    self.probe_failure_seen(&id, &output);
                 }
                 self.settings.probe_results.push((id.clone(), ok, output.clone()));
                 test_journal::record(test_journal::Entry {
@@ -1060,18 +1072,6 @@ impl App {
 
     pub(super) fn store_probe_result(&mut self) {
         self.persist_tests();
-    }
-
-    fn probe_failure_seen(&mut self, id: &str, output: &str) {
-        // Only attribute an explicit HTTP refusal. A missing key, a timeout or
-        // an unexpected test word is not evidence that the model is broken.
-        let Some(status) = output.strip_prefix("HTTP ")
-            .and_then(|rest| rest.split_whitespace().next())
-            .and_then(|code| code.parse::<u16>().ok()) else { return; };
-        let diagnosis = diagnostics::from_http(status, Some(output));
-        if let Some(note) = self.model_health.record_failure(id, &diagnosis, storage::now_secs()) {
-            self.settings.status = note;
-        }
     }
 
     fn cancel_probe_journal(&mut self) {

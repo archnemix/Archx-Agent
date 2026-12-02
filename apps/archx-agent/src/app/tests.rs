@@ -494,6 +494,65 @@ fn failing_model_probe_deselects_only_the_failed_model() {
 }
 
 #[test]
+fn explicit_probe_distinguishes_temporary_failure_from_invalid_model() {
+    let _dir = ConfigDir::new("probe-transient-classification");
+    let mut app = configured();
+    app.settings.probe_busy = true;
+    app.keys.sync(&[1]);
+    let provider = app.settings.provider;
+    let nonce = app.settings.probe_nonce;
+    for _ in 0..4 {
+        app.settings.bulk_selected.insert("vendor/one".into());
+        app.settings.catalog_selected[provider.index()] = vec!["vendor/one".into()];
+        let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+        let failure = Failure { diagnosis: diagnostics::from_http(503, Some("overloaded")),
+            trace: provider_api::Trace::default(), may_have_billed: true };
+        let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
+        let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(),
+            Err("HTTP 503 · overloaded".into()), crate::test_journal::Source::Provider));
+        assert!(!app.settings.bulk_selected.contains("vendor/one"));
+        assert!(app.settings.catalog_selected[provider.index()].is_empty());
+    }
+    assert!(app.model_health.is_enabled("vendor/one"));
+    assert!(app.settings.probe_results.last().unwrap().2.contains("not necessarily mean"));
+}
+
+#[test]
+fn explicit_probe_uses_real_model_diagnosis_not_guessed_status() {
+    let _dir = ConfigDir::new("probe-actual-diagnosis");
+    let mut app = configured();
+    app.settings.probe_busy = true;
+    app.keys.sync(&[1]);
+    let provider = app.settings.provider;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+    let failure = Failure { diagnosis: diagnostics::from_http(400, Some("unknown model")),
+        trace: provider_api::Trace::default(), may_have_billed: true };
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
+    assert!(!app.model_health.is_enabled("vendor/one"));
+    assert!(app.model_health.is_enabled("vendor/two"));
+}
+
+#[test]
+fn late_single_test_does_not_deselect_another_provider() {
+    let _dir = ConfigDir::new("late-single-test-selection");
+    let mut app = configured();
+    let _ = app.update(Message::SelectProvider(Provider::Gemini));
+    let index = Provider::Gemini.index();
+    app.settings.models[index] = vec!["vendor/one".into()];
+    app.settings.chosen[index] = Some(0);
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.catalog_selected[index] = vec!["vendor/one".into()];
+    let outcome = AttemptOutcome { provider: Provider::OpenRouter, key_failures: vec![], model: "vendor/one".into(),
+        reply: provider_api::Reply { content: "unexpected".into(), ..Default::default() },
+        trace: provider_api::Trace::default(), attempts: 1, key_id: 1, journal_id: 0 };
+    let _ = app.update(Message::AttemptDone(0, true, Box::new(outcome)));
+    assert!(app.settings.bulk_selected.contains("vendor/one"));
+    assert_eq!(app.settings.catalog_selected[index], vec!["vendor/one"]);
+    assert_eq!(app.settings.chosen[index], Some(0));
+}
+
+#[test]
 fn vault_lookup_failure_keeps_the_unsent_draft() {
     let _dir = ConfigDir::new("vault-lookup-draft");
     let mut app = configured();
@@ -638,7 +697,7 @@ fn failed_attempt_updates_the_used_key_not_the_next_rotation_pick() {
     let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
     let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
     let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), plan[0], false, 0);
-    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(plan[0], rate)]);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(plan[0], rate)], false);
     assert!(app.keys.slot(plan[0]).unwrap().cooling(now));
     assert!(!app.keys.slot(plan[1]).unwrap().cooling(now));
 }
@@ -652,7 +711,7 @@ fn old_provider_failure_does_not_change_new_provider_key_or_model_health() {
     let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
     let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
     let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), 1, false, 0);
-    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)]);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)], false);
     assert_eq!(app.keys.slot(1).unwrap().failures, 0);
     assert_eq!(app.model_health.slots.iter().find(|slot| slot.id == "vendor/one").unwrap().provider_failures, 0);
 }
@@ -706,7 +765,7 @@ fn late_failure_is_attributed_to_inactive_provider_and_survives_reload() {
     let rate = archx_shared::diagnostics::from_http(429, Some("rate limit"));
     let failure = Failure { diagnosis: rate.clone(), trace: provider_api::Trace::default(), may_have_billed: true };
     let journal = app.journal.begin(Provider::OpenRouter.name(), "vendor/one".into(), 1, false, 0);
-    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)]);
+    app.fail_attempt(&failure, 1, journal, Provider::OpenRouter, "vendor/one", &[(1, rate)], false);
     assert!(!app.keys.slot(1).unwrap().cooling(storage::now_secs()));
     let mut restored = App::new(archx_shared::persist::PersistedSettings::load());
     let _ = restored.update(Message::SelectProvider(Provider::OpenRouter));
