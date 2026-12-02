@@ -218,7 +218,7 @@ pub enum Message {
     RefreshKeys,
     KeysLoaded(Provider, u64, Result<Vec<u64>, VaultError>),
     ProviderKeyCount(Provider, u64, Result<usize, VaultError>),
-    ChatKeysResolved(Provider, u32, bool, String, SecretText, Result<Vec<u64>, VaultError>),
+    ChatKeysResolved(Provider, u64, u32, bool, String, SecretText, Result<Vec<u64>, VaultError>),
     RemoveKey(u64),
     KeyRemoved(Provider, Result<(), VaultError>),
     RevealKey(u64),
@@ -1155,9 +1155,10 @@ impl App {
                 }
                 return self.update(Message::ChatResult(id, Err(Box::new(failure))));
             }
-            Message::ChatKeysResolved(provider, id, test, model, original, result) => {
+            Message::ChatKeysResolved(provider, nonce, id, test, model, original, result) => {
                 self.key_refresh_pending = false;
-                if self.settings.provider != provider || self.selected_draft != id
+                if self.settings.provider != provider || self.settings.key_busy
+                    || self.settings.key_list_nonce[provider.index()] != nonce || self.selected_draft != id
                     || self.settings.selected_model() != Some(model.as_str())
                     || (!test && self.current().is_none_or(|draft| draft.text.as_str() != original.0.as_str())) {
                     self.settings.status = "Selection or draft changed; no request was sent. Press Send again.".into();
@@ -1170,12 +1171,14 @@ impl App {
                         self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
-                        if !ids.is_empty() { return self.send_chat(test); }
+                        if !ids.is_empty() { return self.send_chat_with_fresh_keys(test); }
                         let message = "No keys are saved for this provider. Add one in Providers.".to_owned();
                         self.settings.status = message.clone();
                         if !test { if let Some(draft) = self.current_mut() { draft.error = Some(message); } }
                     }
                     Err(error) => {
+                        self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Error(error);
                         let message = format!("Could not read keys from the OS vault: {}", error.message());
                         self.settings.status = message.clone();
                         if !test { if let Some(draft) = self.current_mut() { draft.error = Some(message); } }
@@ -1249,6 +1252,14 @@ impl App {
     /// recorded in the journal, and a model-specific refusal disables the model
     /// (never the key).
     pub(crate) fn send_chat(&mut self, test: bool) -> Task<Message> {
+        self.send_chat_inner(test, false)
+    }
+
+    fn send_chat_with_fresh_keys(&mut self, test: bool) -> Task<Message> {
+        self.send_chat_inner(test, true)
+    }
+
+    fn send_chat_inner(&mut self, test: bool, fresh_keys: bool) -> Task<Message> {
         if self.snapshot.is_some() { return Task::none(); }
         let provider = self.settings.provider;
         let model = self.settings.selected_model().map(str::to_owned);
@@ -1264,12 +1275,13 @@ impl App {
             if let Some(draft) = self.current_mut() { draft.error = Some(message); }
             return Task::none();
         }
-        // Bulk model probes and usage checks query the vault directly, whereas
-        // chat previously relied on an initially empty in-memory key list. Load
-        // it on demand before sending; never consume the draft during lookup.
-        if provider.needs_key() && self.settings.key_ids.is_empty() {
+        // Probe and chat must consult the same live vault, even when an old
+        // cached list is nonempty. Keep the draft intact while the vault loads.
+        if provider.needs_key() && !fresh_keys {
             if self.key_refresh_pending { return Task::none(); }
             self.key_refresh_pending = true;
+            self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
+            let nonce = self.settings.key_list_nonce[provider.index()];
             let id = self.selected_draft;
             let original = SecretText::new(self.current().map(|draft| draft.text.clone()).unwrap_or_default());
             let pending_model = model.clone();
@@ -1277,7 +1289,7 @@ impl App {
             return Task::perform(async move {
                 tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
                     .unwrap_or(Err(VaultError::Unavailable))
-            }, move |result| Message::ChatKeysResolved(provider, id, test, pending_model.clone(), original.clone(), result));
+            }, move |result| Message::ChatKeysResolved(provider, nonce, id, test, pending_model.clone(), original.clone(), result));
         }
         let now = storage::now_secs();
         let keys = self.settings.key_ids.clone();

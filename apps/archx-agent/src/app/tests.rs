@@ -624,6 +624,37 @@ fn late_single_test_does_not_deselect_another_provider() {
 }
 
 #[test]
+fn chat_refreshes_even_a_nonempty_stale_key_cache_before_sending() {
+    let _dir = ConfigDir::new("chat-refresh-stale-cache");
+    let mut app = configured();
+    app.settings.key_ids = vec![1];
+    app.drafts[0].text = "keep my draft".into();
+    let _ = app.send_chat(false);
+    assert!(app.key_refresh_pending);
+    assert_eq!(app.drafts[0].text, "keep my draft");
+    assert!(app.drafts[0].turns.is_empty());
+    assert!(app.journal.entries().is_empty());
+}
+
+#[test]
+fn changed_vault_during_chat_lookup_never_sends_stale_keys() {
+    let _dir = ConfigDir::new("chat-lookup-invalidated");
+    let mut app = configured();
+    app.drafts[0].text = "keep my draft".into();
+    let provider = app.settings.provider;
+    let id = app.selected_draft;
+    let _ = app.send_chat(false);
+    let nonce = app.settings.key_list_nonce[provider.index()];
+    let _ = app.update(Message::RefreshKeys);
+    let _ = app.update(Message::ChatKeysResolved(provider, nonce, id, false, "vendor/one".into(),
+        SecretText::new("keep my draft".into()), Ok(vec![1])));
+    assert_eq!(app.drafts[0].text, "keep my draft");
+    assert!(app.drafts[0].turns.is_empty());
+    assert!(app.journal.entries().is_empty());
+    assert!(app.settings.status.contains("no request was sent"));
+}
+
+#[test]
 fn vault_lookup_failure_keeps_the_unsent_draft() {
     let _dir = ConfigDir::new("vault-lookup-draft");
     let mut app = configured();
@@ -631,7 +662,7 @@ fn vault_lookup_failure_keeps_the_unsent_draft() {
     app.key_refresh_pending = true;
     let provider = app.settings.provider;
     let id = app.selected_draft;
-    let _ = app.update(Message::ChatKeysResolved(provider, id, false, "vendor/one".into(),
+    let _ = app.update(Message::ChatKeysResolved(provider, app.settings.key_list_nonce[provider.index()], id, false, "vendor/one".into(),
         SecretText::new("do not lose this".into()), Err(VaultError::Unavailable)));
     assert_eq!(app.drafts[0].text, "do not lose this");
     assert!(!app.drafts[0].busy);
@@ -647,7 +678,7 @@ fn a_changed_draft_is_not_sent_after_a_delayed_key_lookup() {
     app.key_refresh_pending = true;
     let provider = app.settings.provider;
     let id = app.selected_draft;
-    let _ = app.update(Message::ChatKeysResolved(provider, id, false, "vendor/one".into(),
+    let _ = app.update(Message::ChatKeysResolved(provider, app.settings.key_list_nonce[provider.index()], id, false, "vendor/one".into(),
         SecretText::new("old draft".into()), Ok(vec![42])));
     assert_eq!(app.drafts[0].text, "new draft");
     assert!(!app.drafts[0].busy);
@@ -751,7 +782,7 @@ fn resting_keys_do_not_send_or_consume_the_draft() {
     app.keys.record_failure(1, &rate, now);
     app.keys.record_failure(2, &rate, now);
     app.drafts[0].text = "keep my message".into();
-    let _ = app.send_chat(false);
+    let _ = app.send_chat_with_fresh_keys(false);
     assert_eq!(app.drafts[0].text, "keep my message");
     assert!(app.drafts[0].turns.is_empty());
     assert!(app.drafts[0].error.as_deref().unwrap_or("").contains("resting"));
