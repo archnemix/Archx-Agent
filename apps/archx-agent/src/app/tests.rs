@@ -443,6 +443,58 @@ fn deleting_a_chat_leaves_a_usable_blank_one() {
 }
 
 #[test]
+fn debug_help_is_acknowledged_once_and_can_be_reopened() {
+    let _dir = ConfigDir::new("debug-help-once");
+    let mut app = configured();
+    assert!(app.debug_help_open);
+    assert!(!app.debug_help_seen);
+    let _ = app.update(Message::DebugHelpToggle);
+    assert!(app.debug_help_open, "first explanation requires OK");
+    let _ = app.update(Message::DebugHelpOk);
+    assert!(app.debug_help_seen);
+    assert!(!app.debug_help_open);
+    let mut restored = App::new(PersistedSettings::load());
+    assert!(restored.debug_help_seen);
+    assert!(!restored.debug_help_open);
+    let _ = restored.update(Message::DebugHelpToggle);
+    assert!(restored.debug_help_open);
+    let _ = restored.update(Message::DebugHelpOk);
+    assert!(!restored.debug_help_open);
+}
+
+#[test]
+fn memory_subpage_navigation_keeps_runtime_under_memory() {
+    use crate::settings::Section;
+    let _dir = ConfigDir::new("memory-navigation");
+    let mut app = configured();
+    let _ = app.update(Message::SettingsSection(Section::Memory));
+    assert_eq!(app.settings.section, Section::Memory);
+    let _ = app.update(Message::SettingsSection(Section::Runtime));
+    assert_eq!(app.settings.section, Section::Runtime);
+    assert!(Section::ALL.contains(&Section::Memory));
+    assert!(!Section::ALL.contains(&Section::Runtime));
+}
+
+#[test]
+fn synthetic_chat_render_cache_releases_on_real_stage_transition() {
+    use archx_shared::memory::{Item, Stage};
+    let _dir = ConfigDir::new("synthetic-chat-cache-stage");
+    let mut app = configured();
+    app.drafts[0].turns = (0..500).map(|i| Turn { role: "assistant", content: format!("**Reply {i}** {}", "synthetic data ".repeat(32)) }).collect();
+    app.drafts[0].reasoning = (0..500).map(|_| None).collect();
+    app.memory_budget.set(Stage::AgentIdle, Item::ChatBodies, true);
+    app.memory_budget.set(Stage::Settings, Item::ChatBodies, false);
+    app.enter_surface("agent");
+    assert_eq!(app.drafts[0].formatted.len(), 500);
+    app.enter_surface("settings");
+    assert!(app.drafts[0].formatted.is_empty());
+    assert_eq!(app.drafts[0].turns.len(), 500, "original turns survive cache eviction");
+    app.enter_surface("agent");
+    assert_eq!(app.drafts[0].formatted.len(), 500, "rendered content is rebuilt");
+    assert!(app.drafts[0].turns[499].content.starts_with("**Reply 499**"));
+}
+
+#[test]
 fn memory_is_a_settings_category_without_an_agent_memory_entry() {
     use crate::settings::Section;
     let labels: Vec<_> = Section::ALL.iter().map(|section| section.label()).collect();

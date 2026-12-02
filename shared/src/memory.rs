@@ -30,7 +30,7 @@ impl Stage {
         match self {
             Self::Launcher => "Launcher",
             Self::AgentIdle => "Agent idle",
-            Self::ChatActive => "Chat streaming",
+            Self::ChatActive => "Chat active",
             Self::Settings => "Settings open",
         }
     }
@@ -79,7 +79,7 @@ impl Item {
     pub fn detail(self) -> &'static str {
         match self {
             Self::ChatBodies => "Markdown parsed per message. Dropping it re-parses the open chat on demand; nothing is lost.",
-            Self::ModelCatalog => "Last fetched ID lists. Dropping it means the next Add-models opening re-fetches.",
+            Self::ModelCatalog => "Last fetched ID lists. Fixed in memory until it is safe to unload without losing saved catalogs.",
             Self::ModelMeta => "Modality, price and free-tier notes. Dropping it keeps the rows bare until the next refresh.",
             Self::DebugJournal => "Request metadata for the last 200 calls. Wiping it removes old requests from the Debug page.",
             Self::KeyHealth => "Which key rests until when. Kept in memory so rotation is instant; it is also on disk.",

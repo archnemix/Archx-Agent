@@ -943,7 +943,11 @@ impl App {
             }
 
             // ---------- debug page ------------------------------------------------
-            Message::DebugHelpToggle => self.debug_help_open = !self.debug_help_open,
+            Message::DebugHelpToggle => {
+                // The first explanation stays visible until explicitly acknowledged.
+                if self.debug_help_seen { self.debug_help_open = !self.debug_help_open; }
+                else { self.debug_help_open = true; }
+            },
             Message::DebugHelpOk => {
                 self.debug_help_seen = true;
                 self.debug_help_open = false;

@@ -917,18 +917,18 @@ fn runtime<'a>(_state: &'a SettingsState, usage: &'a [archx_shared::memory::Usag
             row![space().width(Fill), space().width(140),
                 text("Launcher").size(9).color(style::GREY).width(60),
                 text("Idle").size(9).color(style::GREY).width(60),
-                text("Streaming").size(9).color(style::GREY).width(60),
+                text("Chat active").size(9).color(style::GREY).width(60),
                 text("Settings").size(9).color(style::GREY).width(60)
             ].spacing(8),
             matrix,
             space().height(8),
-            text("Launcher: outside the Agent. Idle: Agent open without a request. Streaming: generating a reply. Settings: Agent settings open. The choice applies when the stage begins. A visible chat may re-parse its text when needed. Catalog, journal and key-rotation rows are fixed until they can be unloaded safely.")
+            text("Launcher: outside the Agent. Idle: Agent open without a request. Chat active: a reply is in progress, streamed or not. Settings: Agent settings open, even if a reply is active. Each column controls what to keep or drop on entry to that stage. A visible chat may re-parse its text when needed. Catalog, journal and key-rotation rows are fixed until they can be unloaded safely.")
                 .size(10.5).color(style::DIM)
         ].width(Fill)),
         surface(column![
             eyebrow("WHAT THIS CANNOT DO"),
             space().height(8),
-            text("The Agent can release its own caches and stop holding a fetched catalog or parsed chat. It cannot cap another process's or the operating system's memory, and it does not claim to. A 'drop' makes the next use re-fetch or re-parse.")
+            text("Runtime memory controls selected in-process caches, not saved chat history or future persistent memory. Parsed chat and model metadata can be dropped; catalogs, the journal and key state remain fixed for safety. This is not a cap on total process or operating-system RAM. A dropped cache may need to be re-parsed or fetched again.")
                 .size(11.5).color(style::GREY)
         ].width(Fill))
     ].spacing(14).width(Fill).into()
