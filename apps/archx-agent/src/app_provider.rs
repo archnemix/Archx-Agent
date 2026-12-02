@@ -36,6 +36,7 @@ impl App {
                 self.settings.discard_catalog_staging();
                 self.settings.catalog_modal = false;
                 let previous = self.settings.provider;
+                self.settings.key_list_nonce[previous.index()] = self.settings.key_list_nonce[previous.index()].wrapping_add(1);
                 if previous != provider {
                     // Probe evidence is scoped to the provider that produced it.
                     self.settings.probe_results.clear();
@@ -86,13 +87,15 @@ impl App {
             Message::RefreshKeys => {
                 let provider = self.settings.provider;
                 self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
+                let nonce = self.settings.key_list_nonce[provider.index()];
                 self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Loading;
                 return Task::perform(async move {
                     tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
                         .unwrap_or(Err(VaultError::Unavailable))
-                }, move |result| Message::KeysLoaded(provider, result));
+                }, move |result| Message::KeysLoaded(provider, nonce, result));
             }
-            Message::KeysLoaded(provider, result) if self.settings.provider == provider => {
+            Message::KeysLoaded(provider, nonce, result) if self.settings.provider == provider && self.settings.key_list_nonce[provider.index()] == nonce => {
                 match result {
                     Ok(ids) => {
                         self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
@@ -116,6 +119,7 @@ impl App {
                 self.settings.key_busy = true;
                 let index = self.settings.provider.index();
                 self.settings.key_count_nonce[index] = self.settings.key_count_nonce[index].wrapping_add(1);
+                self.settings.key_list_nonce[index] = self.settings.key_list_nonce[index].wrapping_add(1);
                 self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
                 self.settings.custom_approved = false;
                 let provider = self.settings.provider;
@@ -145,6 +149,7 @@ impl App {
                 self.settings.key_busy = true;
                 let index = self.settings.provider.index();
                 self.settings.key_count_nonce[index] = self.settings.key_count_nonce[index].wrapping_add(1);
+                self.settings.key_list_nonce[index] = self.settings.key_list_nonce[index].wrapping_add(1);
                 self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
                 let provider = self.settings.provider;
                 return Task::perform(async move {
@@ -515,6 +520,7 @@ impl App {
                 match event {
                     ProbeEvent::Keys(ids) => {
                         self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
                         self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);

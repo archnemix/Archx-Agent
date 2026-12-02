@@ -79,6 +79,7 @@ pub struct SettingsState {
     pub key_ids: Vec<u64>,
     pub key_counts: [KeyCount; Provider::COUNT],
     pub key_count_nonce: [u64; Provider::COUNT],
+    pub key_list_nonce: [u64; Provider::COUNT],
     pub reveal: Option<(u64, SecretText, Instant)>,
     pub reveal_nonce: u64,
     pub model_entry: String,
@@ -148,7 +149,7 @@ pub struct SettingsState {
 impl Default for SettingsState {
     fn default() -> Self {
         Self { section: Section::Providers, user_name: String::new(), agent_name: String::new(), provider: Provider::OpenRouter,
-            key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [KeyCount::Unknown; Provider::COUNT], key_count_nonce: [0; Provider::COUNT], reveal: None,
+            key_entry: SecretText::default(), key_ids: Vec::new(), key_counts: [KeyCount::Unknown; Provider::COUNT], key_count_nonce: [0; Provider::COUNT], key_list_nonce: [0; Provider::COUNT], reveal: None,
             reveal_nonce: 0, model_entry: String::new(), catalog: std::array::from_fn(|_| Vec::new()),
             catalog_manual: std::array::from_fn(|_| Vec::new()),
             search: String::new(), catalog_modal: false, catalog_only_verified: false, catalog_page: 0, catalog_selected: std::array::from_fn(|_| Vec::new()),

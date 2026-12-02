@@ -334,6 +334,25 @@ fn provider_counts_show_loading_error_and_ignore_stale_responses() {
 }
 
 #[test]
+fn stale_key_list_cannot_replace_a_newer_refresh_or_vault_mutation() {
+    use crate::settings::KeyCount;
+    let _dir = ConfigDir::new("key-list-stale");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let _ = app.update(Message::RefreshKeys);
+    let first = app.settings.key_list_nonce[provider.index()];
+    let _ = app.update(Message::RefreshKeys);
+    let second = app.settings.key_list_nonce[provider.index()];
+    let _ = app.update(Message::KeysLoaded(provider, second, Ok(vec![1, 2])));
+    let _ = app.update(Message::KeysLoaded(provider, first, Ok(vec![])));
+    assert_eq!(app.settings.key_ids, vec![1, 2]);
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Known(2));
+    let _ = app.update(Message::RemoveKey(1));
+    let _ = app.update(Message::KeysLoaded(provider, second, Ok(vec![])));
+    assert_eq!(app.settings.key_counts[provider.index()], KeyCount::Loading);
+}
+
+#[test]
 fn probe_results_are_saved_and_reloaded_until_overwritten() {
     let _dir = ConfigDir::new("probes");
     let mut app = configured();

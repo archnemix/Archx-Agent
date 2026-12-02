@@ -216,7 +216,7 @@ pub enum Message {
     SaveKey,
     KeySaved(Provider, Result<u64, VaultError>),
     RefreshKeys,
-    KeysLoaded(Provider, Result<Vec<u64>, VaultError>),
+    KeysLoaded(Provider, u64, Result<Vec<u64>, VaultError>),
     ProviderKeyCount(Provider, u64, Result<usize, VaultError>),
     ChatKeysResolved(Provider, u32, bool, String, SecretText, Result<Vec<u64>, VaultError>),
     RemoveKey(u64),
@@ -1166,6 +1166,7 @@ impl App {
                 match result {
                     Ok(ids) => {
                         self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
+                        self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
                         self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
