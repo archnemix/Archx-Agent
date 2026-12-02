@@ -1315,7 +1315,8 @@ fn model_tab(app: &App) -> Element<'_, Message> {
             group_title("This model"),
             grouped_card(vec![
                 text_input("Model name \u{2014} save points are stored under this name", &app.model_name_input)
-                    .on_input(Message::EditRunName),
+                    .on_input(Message::EditRunName)
+                    .into(),
             ]),
             group_footer("Every checkpoint, resume state and saved config lives in a folder named after this model."),
         ]

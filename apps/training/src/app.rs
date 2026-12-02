@@ -422,6 +422,7 @@ impl App {
                 .to_owned();
 
         let remote_entry_cache = std::collections::HashMap::new();
+        let model_name_seed = active.config.name.clone();
         let initial_ds = load_combined_dataset(&active.config.dataset, &remote_entry_cache)
             .or_else(|_| load_local_or_builtin(&active.config.dataset))
             .ok();
@@ -527,7 +528,7 @@ impl App {
             tokenizer: initial_tk,
             tokenizer_sample: sample_text,
             tokenizer_preview: initial_preview,
-            model_name_input: active.config.name.clone(),
+            model_name_input: model_name_seed,
             training_busy: false,
             training_paused: false,
             train_control: None,
