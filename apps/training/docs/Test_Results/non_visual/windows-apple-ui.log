@@ -55,13 +55,12 @@ COMMAND: cargo test -p archx-training --locked
 
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
 [1m[93mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 00s
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 58.49s
 [1m[92m     Running[0m unittests src\lib.rs (target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.exe)
 
 running 54 tests
 test app::tests::bundle_hash_is_deterministic_64_hex ... ok
 test app::tests::manifest_satisfies_archx_shared_ready_and_file_contract ... ok
-test bench::tests::benchmark_nano_level_runs_real_steps ... ok
 test compute::tests::live_compute_benchmark_runs_cleanly_on_any_host ... ok
 test compute::tests::live_hardware_probe_and_optimization_plan_succeed ... ok
 test compute::tests::three_workload_tiers_scale_resources_and_respect_cpu_only_hosts ... ok
@@ -72,16 +71,17 @@ test config::tests::sanitize_keeps_head_and_kv_divisibility_valid ... ok
 test config::tests::size_prediction_and_chinchilla_ratio_adjuster_work ... ok
 test data::tests::builtin_dataset_deduplicates_and_splits_deterministically ... ok
 test data::tests::jsonl_and_csv_parsers_extract_prompt_response_and_columns ... ok
-test engine::optim::tests::all_four_optimizers_reduce_quadratic_objective ... ok
 test data::tests::multi_dataset_combiner_tracks_current_and_final_sizes ... ok
+test engine::optim::tests::all_four_optimizers_reduce_quadratic_objective ... ok
 test engine::optim::tests::lr_schedules_warm_up_and_stay_bounded ... ok
 test engine::optim::tests::per_micro_batch_accum_matches_full_batch_gradient_step_exactly ... ok
 test engine::report::tests::markdown_contains_provenance_and_step_table ... ok
 test engine::report::tests::report_roundtrips_through_json ... ok
+test engine::repro::tests::genesis_sha256_is_deterministic_and_provenance_bundle_exports_cleanly ... ok
 test engine::rng::tests::greedy_and_top_k_sampling_respect_constraints ... ok
 test engine::rng::tests::same_seed_yields_identical_sequences_across_all_four_prng_engines ... ok
 test engine::rng::tests::truncated_normal_respects_sigma_clip_and_seed_hierarchy_separates_domains ... ok
-test engine::repro::tests::genesis_sha256_is_deterministic_and_provenance_bundle_exports_cleanly ... ok
+test bench::tests::benchmark_nano_level_runs_real_steps ... ok
 test app::tests::host_contract_hooks_map_surfaces_and_back_to_launcher ... ok
 test app::tests::persisted_documents_pass_credential_guard_and_never_touch_agent_files ... ok
 test engine::tests::moe_pipeline_with_muon_trains_and_records_expert_load ... ok
@@ -114,7 +114,7 @@ test ui::chrome::tests::all_surfaces_and_pipeline_stages_render_without_panickin
 test engine::tests::encoder_only_pipeline_learns_masked_token_prediction ... ok
 test engine::tests::real_learning_memorizes_pattern_and_mutates_safetensors_weights ... ok
 
-test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.87s
+test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.69s
 
 [1m[92m     Running[0m unittests src\bin\archx-training.rs (target\debug\build\archx-training/3c2617e712f2c5ba\out\archx_training-3c2617e712f2c5ba.exe)
 
@@ -128,7 +128,7 @@ running 1 test
 test deep_end_to_end_training_proof has been running for over 60 seconds
 test deep_end_to_end_training_proof ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1698.78s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1693.82s
 
 [1m[92m   Doc-tests[0m archx_training
 
@@ -191,6 +191,6 @@ COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p a
    [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
 
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 12s
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 13s
 PASS: Windows GUI subsystem 2 (no console)
 PASS: Archnemix Windows product metadata verified
