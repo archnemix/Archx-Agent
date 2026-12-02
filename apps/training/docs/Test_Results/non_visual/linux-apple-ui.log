@@ -41,6 +41,28 @@ COMMAND: cargo test --workspace --locked
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[92m   Compiling[0m archx-agent v0.1.0 (/home/runner/work/Archx-Agent/Archx-Agent/apps/archx-agent)
+[1m[91merror[0m[1m: ambiguous `+` in a type[0m
+  [1m[94m--> [0mapps/training/src/bench.rs:75:12
+   [1m[94m|[0m
+[1m[94m75[0m [1m[94m|[0m     emit: &dyn Fn(BenchEvent) + Send,
+   [1m[94m|[0m            [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+[1m[96mhelp[0m: try adding parentheses
+   [1m[94m|[0m
+[1m[94m75[0m [1m[94m| [0m    emit: &[92m([0mdyn Fn(BenchEvent) + Send[92m)[0m,
+   [1m[94m|[0m            [92m+[0m                         [92m+[0m
+
+[1m[91merror[0m[1m: ambiguous `+` in a type[0m
+   [1m[94m--> [0mapps/training/src/bench.rs:214:12
+    [1m[94m|[0m
+[1m[94m214[0m [1m[94m|[0m     emit: &dyn Fn(BenchEvent) + Send,
+    [1m[94m|[0m            [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[94m|[0m
+[1m[96mhelp[0m: try adding parentheses
+    [1m[94m|[0m
+[1m[94m214[0m [1m[94m| [0m    emit: &[92m([0mdyn Fn(BenchEvent) + Send[92m)[0m,
+    [1m[94m|[0m            [92m+[0m                         [92m+[0m
+
 [1m[33mwarning[0m[1m: trait `credentials::CredentialStore` is more private than the item `credentials::Vault<S>`[0m
    [1m[94m--> [0mshared/src/credentials.rs:134:1
     [1m[94m|[0m
@@ -54,20 +76,6 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(private_bounds)]` on by default
 
-[1m[91merror[0m[1m: mismatched closing delimiter: `}`[0m
-   [1m[94m--> [0mapps/training/src/bench.rs:184:11
-    [1m[94m|[0m
-[1m[94m103[0m [1m[94m|[0m     let row = pool.install(|| -> Result<Option<BenchRow>, String> {
-    [1m[94m|[0m                                                                   [1m[94m-[0m [1m[94mclosing delimiter possibly meant for this[0m
-[1m[94m...[0m
-[1m[94m184[0m [1m[94m|[0m         Ok(Some(BenchRow {
-    [1m[94m|[0m           [1m[91m^[0m [1m[91munclosed delimiter[0m
-[1m[94m...[0m
-[1m[94m194[0m [1m[94m|[0m     });
-    [1m[94m|[0m     [1m[91m^[0m [1m[91mmismatched closing delimiter[0m
-
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashSet`[0m
   [1m[94m--> [0mapps/archx-agent/src/app.rs:12:5
    [1m[94m|[0m
@@ -106,7 +114,12 @@ COMMAND: cargo test --workspace --locked
 [1m[94m33[0m [1m[94m|[0m use crate::{agent, debug_page, home, settings};
    [1m[94m|[0m                    [1m[33m^^^^^^^^^^[0m  [1m[33m^^^^[0m  [1m[33m^^^^^^^^[0m
 
-[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[91merror[E0433][0m[1m: cannot find `container` in `iced`[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:111:23
+    [1m[94m|[0m
+[1m[94m111[0m [1m[94m|[0m                 iced::container::Style::default()
+    [1m[94m|[0m                       [1m[91m^^^^^^^^^[0m [1m[91mcould not find `container` in `iced`[0m
+
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
     [1m[94m|[0m
@@ -431,5 +444,286 @@ COMMAND: cargo test --workspace --locked
 [1m[94m932[0m [1m[94m| [0m                [92mlet _ = [0mself.persist_settings();
     [1m[94m|[0m                 [92m+++++++[0m
 
+[1m[91merror[E0631][0m[1m: type mismatch in function arguments[0m
+    [1m[94m--> [0mapps/training/src/app.rs:1093:13
+     [1m[94m|[0m
+[1m[94m1067[0m [1m[94m|[0m         let task = Task::sip(
+     [1m[94m|[0m                    [1m[94m---------[0m [1m[94mrequired by a bound introduced by this call[0m
+[1m[94m...[0m
+[1m[94m1093[0m [1m[94m|[0m             Message::BenchDone,
+     [1m[94m|[0m             [1m[91m^^^^^^^^^^^^^^^^^^[0m [1m[91mexpected due to this[0m
+     [1m[94m|[0m
+    [1m[94m::: [0mapps/training/src/message.rs:200:5
+     [1m[94m|[0m
+[1m[94m 200[0m [1m[94m|[0m     BenchDone(Result<Vec<crate::bench::BenchRow>, String>),
+     [1m[94m|[0m     [1m[94m---------[0m [1m[94mfound signature defined here[0m
+     [1m[94m|[0m
+     [1m[94m= [0m[1mnote[0m: expected function signature `fn(Result<[1m[35mstd::result::Result[0m[1m[35m<[0mVec<_>, [1m[35mstd::string::String[0m[1m[35m>[0m, _>) -> [1m[35m_[0m`
+                found function signature `fn(Result<Vec<_>, _>) -> [1m[35m_[0m`
+[1m[92mnote[0m: required by a bound in `iced::Task::<T>::sip`
+    [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_runtime-0.14.0/src/task.rs:77:25
+     [1m[94m|[0m
+[1m[94m  29[0m [1m[94m|[0m impl<T> Task<T> {
+[1m[94m...[0m
+[1m[94m  74[0m [1m[94m|[0m     pub fn sip<S>(
+[1m[94m...[0m
+[1m[94m  77[0m [1m[94m|[0m         on_output: impl FnOnce(<S as Future>::Output) -> T + MaybeSend + 'static,
+     [1m[94m|[0m                         [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `Task::<T>::sip`[0m
+[1m[96mhelp[0m: consider wrapping the function in a closure
+     [1m[94m|[0m
+[1m[94m1093[0m [1m[94m| [0m            [92m|arg0: std::result::Result<std::result::Result<Vec<BenchRow>, std::string::String>, std::string::String>| [0mMessage::BenchDone[92m(/* std::result::Result<Vec<BenchRow>, std::string::String> */)[0m,
+     [1m[94m|[0m             [92m+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++[0m                   [92m+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++[0m
+
+[1m[91merror[E0277][0m[1m: `dyn std::ops::Fn(BenchEvent) + std::marker::Send` cannot be shared between threads safely[0m
+   [1m[94m--> [0mapps/training/src/bench.rs:103:28
+    [1m[94m|[0m
+[1m[94m103[0m [1m[94m|[0m       let row = pool.install(|| -> Result<Option<BenchRow>, String> {
+    [1m[94m|[0m [1m[91m ____________________[0m[1m[94m-------[0m[1m[91m_^[0m
+    [1m[94m|[0m [1m[91m|[0m                    [1m[94m|[0m
+    [1m[94m|[0m [1m[91m|[0m                    [1m[94mrequired by a bound introduced by this call[0m
+[1m[94m104[0m [1m[94m|[0m [1m[91m|[0m         let device = Device::Cpu;
+[1m[94m105[0m [1m[94m|[0m [1m[91m|[0m         let mut model = TransformerModel::new(&model_cfg, device.clone())
+[1m[94m106[0m [1m[94m|[0m [1m[91m|[0m             .map_err(|e| format!("Failed initializing benchmark model: {e}"))?;
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m193[0m [1m[94m|[0m [1m[91m|[0m         }))
+[1m[94m194[0m [1m[94m|[0m [1m[91m|[0m     });
+    [1m[94m|[0m [1m[91m|_____^[0m [1m[91m`dyn std::ops::Fn(BenchEvent) + std::marker::Send` cannot be shared between threads safely[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: the trait `Sync` is not implemented for `dyn std::ops::Fn(BenchEvent) + std::marker::Send`
+    [1m[94m= [0m[1mnote[0m: required for `&dyn std::ops::Fn(BenchEvent) + std::marker::Send` to implement `std::marker::Send`
+[1m[92mnote[0m: required because `*emit` is used within this closure
+   [1m[94m--> [0mapps/training/src/bench.rs:163:13
+    [1m[94m|[0m
+[1m[94m163[0m [1m[94m|[0m             emit(BenchEvent::StepDone {
+    [1m[94m|[0m             [1m[92m^^^^[0m
+[1m[92mnote[0m: required by a bound in `rayon::ThreadPool::install`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/thread_pool/mod.rs:139:29
+    [1m[94m|[0m
+[1m[94m 50[0m [1m[94m|[0m impl ThreadPool {
+[1m[94m...[0m
+[1m[94m137[0m [1m[94m|[0m     pub fn install<OP, R>(&self, op: OP) -> R
+[1m[94m138[0m [1m[94m|[0m     where
+[1m[94m139[0m [1m[94m|[0m         OP: FnOnce() -> R + Send,
+    [1m[94m|[0m                             [1m[92m^^^^[0m [1m[92mrequired by this bound in `ThreadPool::install`[0m
+[1m[96mhelp[0m: use parentheses to call this trait object
+    [1m[94m|[0m
+[1m[94m103[0m [92m~ [0m    let row = pool.install([92m([0m|| -> Result<Option<BenchRow>, String> {
+[1m[94m104[0m [1m[94m|[0m         let device = Device::Cpu;
+[1m[94m...[0m
+[1m[94m193[0m [1m[94m|[0m         }))
+[1m[94m194[0m [92m~ [0m    }[92m)(/* BenchEvent */)[0m);
+    [1m[94m|[0m
+
+[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
+[1m[91merror[E0277][0m[1m: the trait bound `impl Into<String>: IntoFragment<'_>` is not satisfied[0m
+    [1m[94m--> [0mapps/training/src/ui/chrome.rs:236:18
+     [1m[94m|[0m
+[1m[94m 236[0m [1m[94m|[0m             text(label).size(13.5).color(style::GREY).width(Fill),
+     [1m[94m|[0m             [1m[94m----[0m [1m[91m^^^^^[0m [1m[91mthe trait `IntoFragment<'_>` is not implemented for `impl Into<String>`[0m
+     [1m[94m|[0m             [1m[94m|[0m
+     [1m[94m|[0m             [1m[94mrequired by a bound introduced by this call[0m
+     [1m[94m|[0m
+[1m[92mnote[0m: required by a bound in `iced::widget::text`
+    [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/iced_widget-0.14.2/src/helpers.rs:1144:16
+     [1m[94m|[0m
+[1m[94m1143[0m [1m[94m|[0m pub fn text<'a, Theme, Renderer>(
+[1m[94m1144[0m [1m[94m|[0m     text: impl text::IntoFragment<'a>,
+     [1m[94m|[0m                [1m[92m^^^^^^^^^^^^^^^^^^^^^^[0m [1m[92mrequired by this bound in `text`[0m
+[1m[96mhelp[0m: consider restricting opaque type `impl Into<String>` with trait `IntoFragment`
+     [1m[94m|[0m
+[1m[94m 233[0m [1m[94m| [0mpub fn stat_row(label: impl Into<String>[92m + iced::widget::text::IntoFragment<'_>[0m, value: impl Into<String>) -> Element<'static, Message> {
+     [1m[94m|[0m                                          [92m++++++++++++++++++++++++++++++++++++++[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:168:5
+    [1m[94m|[0m
+[1m[94m161[0m [1m[94m|[0m ) -> Element<'static, Message> {
+    [1m[94m|[0m      [1m[94m-------------------------[0m [1m[94mexpected `Element<'static, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
+[1m[94m...[0m
+[1m[94m168[0m [1m[94m|[0m     row
+    [1m[94m|[0m     [1m[91m^^^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Row<'_, Message>`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
+               found struct `[1m[35miced::widget::Row<'_, message::Message>[0m`
+    [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/b929c12b3036d4ab/out/archx_training-b929c12b3036d4ab.long-type-8157320369747086304.txt'
+    [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Row<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+    [1m[94m|[0m
+[1m[94m168[0m [1m[94m| [0m    row[92m.into()[0m
+    [1m[94m|[0m        [92m+++++++[0m
+
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+    [1m[94m--> [0mapps/training/src/ui/screen_setup.rs:1799:9
+     [1m[94m|[0m
+[1m[94m1798[0m [1m[94m|[0m       rows.push(
+     [1m[94m|[0m            [1m[94m----[0m [1m[94marguments to this method are incorrect[0m
+[1m[94m1799[0m [1m[94m|[0m [1m[91m/[0m         row![
+[1m[94m1800[0m [1m[94m|[0m [1m[91m|[0m             action,
+[1m[94m1801[0m [1m[94m|[0m [1m[91m|[0m             space().width(Fill),
+[1m[94m1802[0m [1m[94m|[0m [1m[91m|[0m             text("Real training engine, random data — no dataset needed.")
+[1m[94m...[0m    [1m[91m|[0m
+[1m[94m1806[0m [1m[94m|[0m [1m[91m|[0m         .align_y(Center)
+[1m[94m1807[0m [1m[94m|[0m [1m[91m|[0m         .spacing(10),
+     [1m[94m|[0m [1m[91m|____________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Row<'_, Message>`[0m
+     [1m[94m|[0m
+     [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>[0m`
+                found struct `[1m[35miced::widget::Row<'_, message::Message>[0m`
+[1m[92mnote[0m: method defined here
+    [1m[94m--> [0m/rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/alloc/src/vec/mod.rs:962:11
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Row<'_, message::Message>` into `iced_core::element::Element<'_, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+     [1m[94m|[0m
+[1m[94m1807[0m [1m[94m| [0m        .spacing(10)[92m.into()[0m,
+     [1m[94m|[0m                     [92m+++++++[0m
+
+[1m[91merror[E0599][0m[1m: no method named `padding` found for struct `iced_core::widget::text::Text<'a, Theme, Renderer>` in the current scope[0m
+  [1m[94m--> [0mapps/training/src/ui/screen_train.rs:70:10
+   [1m[94m|[0m
+[1m[94m67[0m [1m[94m|[0m     let train_note = text("Train \u{2014} where the run happens: start, watch, pause, save checkpoints. Model shape, data & hardware[1m[94m...[0m
+[1m[94m68[0m [1m[94m|[0m         .size(11)
+[1m[94m69[0m [1m[94m|[0m         .color(style::MUTED)
+[1m[94m70[0m [1m[94m|[0m         .padding([0, 4]);
+   [1m[94m|[0m          [1m[91m^^^^^^^[0m [1m[91mmethod not found in `iced_core::widget::text::Text<'_, _, _>`[0m
+
+[1m[91merror[E0277][0m[1m: `dyn std::ops::Fn(bench::BenchEvent) + std::marker::Send` cannot be shared between threads safely[0m
+   [1m[94m--> [0mapps/training/src/bench.rs:103:28
+    [1m[94m|[0m
+[1m[94m103[0m [1m[94m|[0m       let row = pool.install(|| -> Result<Option<BenchRow>, String> {
+    [1m[94m|[0m [1m[91m ____________________[0m[1m[94m-------[0m[1m[91m_^[0m
+    [1m[94m|[0m [1m[91m|[0m                    [1m[94m|[0m
+    [1m[94m|[0m [1m[91m|[0m                    [1m[94mrequired by a bound introduced by this call[0m
+[1m[94m104[0m [1m[94m|[0m [1m[91m|[0m         let device = Device::Cpu;
+[1m[94m105[0m [1m[94m|[0m [1m[91m|[0m         let mut model = TransformerModel::new(&model_cfg, device.clone())
+[1m[94m106[0m [1m[94m|[0m [1m[91m|[0m             .map_err(|e| format!("Failed initializing benchmark model: {e}"))?;
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m193[0m [1m[94m|[0m [1m[91m|[0m         }))
+[1m[94m194[0m [1m[94m|[0m [1m[91m|[0m     });
+    [1m[94m|[0m [1m[91m|_____^[0m [1m[91m`dyn std::ops::Fn(bench::BenchEvent) + std::marker::Send` cannot be shared between threads safely[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mhelp[0m: the trait `Sync` is not implemented for `dyn std::ops::Fn(bench::BenchEvent) + std::marker::Send`
+    [1m[94m= [0m[1mnote[0m: required for `&dyn std::ops::Fn(bench::BenchEvent) + std::marker::Send` to implement `std::marker::Send`
+[1m[92mnote[0m: required because `*emit` is used within this closure
+   [1m[94m--> [0mapps/training/src/bench.rs:163:13
+    [1m[94m|[0m
+[1m[94m163[0m [1m[94m|[0m             emit(BenchEvent::StepDone {
+    [1m[94m|[0m             [1m[92m^^^^[0m
+[1m[92mnote[0m: required by a bound in `rayon::ThreadPool::install`
+   [1m[94m--> [0m/home/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rayon-core-1.13.0/src/thread_pool/mod.rs:139:29
+    [1m[94m|[0m
+[1m[94m 50[0m [1m[94m|[0m impl ThreadPool {
+[1m[94m...[0m
+[1m[94m137[0m [1m[94m|[0m     pub fn install<OP, R>(&self, op: OP) -> R
+[1m[94m138[0m [1m[94m|[0m     where
+[1m[94m139[0m [1m[94m|[0m         OP: FnOnce() -> R + Send,
+    [1m[94m|[0m                             [1m[92m^^^^[0m [1m[92mrequired by this bound in `ThreadPool::install`[0m
+[1m[96mhelp[0m: use parentheses to call this trait object
+    [1m[94m|[0m
+[1m[94m103[0m [92m~ [0m    let row = pool.install([92m([0m|| -> Result<Option<BenchRow>, String> {
+[1m[94m104[0m [1m[94m|[0m         let device = Device::Cpu;
+[1m[94m...[0m
+[1m[94m193[0m [1m[94m|[0m         }))
+[1m[94m194[0m [92m~ [0m    }[92m)(/* bench::BenchEvent */)[0m);
+    [1m[94m|[0m
+
+[1m[91merror[E0599][0m[1m: no method named `clone` found for struct `std::sync::atomic::Atomic<T>` in the current scope[0m
+   [1m[94m--> [0mapps/training/src/bench.rs:250:31
+    [1m[94m|[0m
+[1m[94m250[0m [1m[94m|[0m         let ev_count = events.clone();
+    [1m[94m|[0m                               [1m[91m^^^^^[0m [1m[91mmethod not found in `std::sync::atomic::Atomic<usize>`[0m
+
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+   [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:168:5
+    [1m[94m|[0m
+[1m[94m161[0m [1m[94m|[0m ) -> Element<'static, Message> {
+    [1m[94m|[0m      [1m[94m-------------------------[0m [1m[94mexpected `Element<'static, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
+[1m[94m...[0m
+[1m[94m168[0m [1m[94m|[0m     row
+    [1m[94m|[0m     [1m[91m^^^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Row<'_, Message>`[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
+               found struct `[1m[35miced::widget::Row<'_, message::Message>[0m`
+    [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/d5780f82a22f4ae8/out/archx_training-d5780f82a22f4ae8.long-type-15542477296040867592.txt'
+    [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Row<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+    [1m[94m|[0m
+[1m[94m168[0m [1m[94m| [0m    row[92m.into()[0m
+    [1m[94m|[0m        [92m+++++++[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mapps/training/src/ui/pipeline_canvas.rs:198:5
+    [1m[94m|[0m
+[1m[94m172[0m [1m[94m|[0m       name: &str,
+    [1m[94m|[0m             [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'1`[0m
+[1m[94m...[0m
+[1m[94m198[0m [1m[94m|[0m [1m[91m/[0m     button(inner)
+[1m[94m199[0m [1m[94m|[0m [1m[91m|[0m         .padding([5, 10])
+[1m[94m200[0m [1m[94m|[0m [1m[91m|[0m         .on_press(msg.clone())
+[1m[94m201[0m [1m[94m|[0m [1m[91m|[0m         .style(move |_theme, status| iced::widget::button::Style {
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m226[0m [1m[94m|[0m [1m[91m|[0m         })
+[1m[94m227[0m [1m[94m|[0m [1m[91m|[0m         .into()
+    [1m[94m|[0m [1m[91m|_______________^[0m [1m[91mreturning this value requires that `'1` must outlive `'static`[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_docs.rs:554:5
+    [1m[94m|[0m
+[1m[94m553[0m [1m[94m|[0m   fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    [1m[94m|[0m                            [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'1`[0m
+[1m[94m554[0m [1m[94m|[0m [1m[91m/[0m     container(
+[1m[94m555[0m [1m[94m|[0m [1m[91m|[0m         column![
+[1m[94m556[0m [1m[94m|[0m [1m[91m|[0m             text(option).size(13.5).font(style::STRONG).color(style::WHITE),
+[1m[94m557[0m [1m[94m|[0m [1m[91m|[0m             row![
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m576[0m [1m[94m|[0m [1m[91m|[0m     .padding([12, 14])
+[1m[94m577[0m [1m[94m|[0m [1m[91m|[0m     .into()
+    [1m[94m|[0m [1m[91m|___________^[0m [1m[91mreturning this value requires that `'1` must outlive `'static`[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_docs.rs:554:5
+    [1m[94m|[0m
+[1m[94m553[0m [1m[94m|[0m   fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    [1m[94m|[0m                                        [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'2`[0m
+[1m[94m554[0m [1m[94m|[0m [1m[91m/[0m     container(
+[1m[94m555[0m [1m[94m|[0m [1m[91m|[0m         column![
+[1m[94m556[0m [1m[94m|[0m [1m[91m|[0m             text(option).size(13.5).font(style::STRONG).color(style::WHITE),
+[1m[94m557[0m [1m[94m|[0m [1m[91m|[0m             row![
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m576[0m [1m[94m|[0m [1m[91m|[0m     .padding([12, 14])
+[1m[94m577[0m [1m[94m|[0m [1m[91m|[0m     .into()
+    [1m[94m|[0m [1m[91m|___________^[0m [1m[91mreturning this value requires that `'2` must outlive `'static`[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_docs.rs:554:5
+    [1m[94m|[0m
+[1m[94m553[0m [1m[94m|[0m   fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    [1m[94m|[0m                                                    [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'3`[0m
+[1m[94m554[0m [1m[94m|[0m [1m[91m/[0m     container(
+[1m[94m555[0m [1m[94m|[0m [1m[91m|[0m         column![
+[1m[94m556[0m [1m[94m|[0m [1m[91m|[0m             text(option).size(13.5).font(style::STRONG).color(style::WHITE),
+[1m[94m557[0m [1m[94m|[0m [1m[91m|[0m             row![
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m576[0m [1m[94m|[0m [1m[91m|[0m     .padding([12, 14])
+[1m[94m577[0m [1m[94m|[0m [1m[91m|[0m     .into()
+    [1m[94m|[0m [1m[91m|___________^[0m [1m[91mreturning this value requires that `'3` must outlive `'static`[0m
+
+[1m[91merror[0m[1m: lifetime may not live long enough[0m
+   [1m[94m--> [0mapps/training/src/ui/screen_docs.rs:554:5
+    [1m[94m|[0m
+[1m[94m553[0m [1m[94m|[0m   fn tradeoff_item(option: &str, pros: &str, cons: &str, verdict: &str) -> Element<'static, Message> {
+    [1m[94m|[0m                                                                   [1m[94m-[0m [1m[94mlet's call the lifetime of this reference `'4`[0m
+[1m[94m554[0m [1m[94m|[0m [1m[91m/[0m     container(
+[1m[94m555[0m [1m[94m|[0m [1m[91m|[0m         column![
+[1m[94m556[0m [1m[94m|[0m [1m[91m|[0m             text(option).size(13.5).font(style::STRONG).color(style::WHITE),
+[1m[94m557[0m [1m[94m|[0m [1m[91m|[0m             row![
+[1m[94m...[0m   [1m[91m|[0m
+[1m[94m576[0m [1m[94m|[0m [1m[91m|[0m     .padding([12, 14])
+[1m[94m577[0m [1m[94m|[0m [1m[91m|[0m     .into()
+    [1m[94m|[0m [1m[91m|___________^[0m [1m[91mreturning this value requires that `'4` must outlive `'static`[0m
+
+[1mSome errors have detailed explanations: E0277, E0308, E0433, E0599, E0631.[0m
+[1mFor more information about an error, try `rustc --explain E0277`.[0m
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 14 previous errors
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 15 previous errors
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
+[1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
