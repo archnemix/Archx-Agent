@@ -31,16 +31,12 @@ jobs:
           path: audit-output/debug-short.png
           if-no-files-found: error
       - name: Commit screenshot evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p apps/archx-agent/docs/Test_Results/Unreleased/visual
-          cp audit-output/debug-short.png apps/archx-agent/docs/Test_Results/Unreleased/visual/linux-debug-short-audit.png
-          git config user.name 'archx-ci[bot]'
-          git config user.email 'archx-ci[bot]@users.noreply.github.com'
-          git add apps/archx-agent/docs/Test_Results/Unreleased/visual/linux-debug-short-audit.png
-          if ! git diff --cached --quiet; then
-            git commit -m '[skip ci] Record short Debug window evidence'
-            git pull --rebase origin "$GITHUB_REF_NAME"
-            git push origin "HEAD:$GITHUB_REF_NAME"
-          fi
+          path="apps/archx-agent/docs/Test_Results/Unreleased/visual/linux-debug-short-audit.png"
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/$path" \
+            -f message='[skip ci] Record short Debug window evidence' \
+            -f branch="$GITHUB_REF_NAME" -f content="$(base64 -w 0 audit-output/debug-short.png)"
