@@ -552,7 +552,44 @@ fn mix_view(app: &App) -> Element<'_, Message> {
         space().height(0).into()
     };
 
+    let unified: Element<'_, Message> = match app.dataset.as_ref() {
+        Some(ds) if !ds.entry_stats.is_empty() => {
+            let rows: Vec<Element<'_, Message>> = ds
+                .entry_stats
+                .iter()
+                .filter(|s| s.enabled && s.raw_docs > 0)
+                .map(|s| {
+                    stat_row(
+                        s.name.clone(),
+                        format!("{} · {} docs", s.raw_format, format_count(s.raw_docs)),
+                    )
+                })
+                .collect();
+            let body: Vec<Element<'_, Message>> = if rows.is_empty() {
+                vec![
+                    text("No active sources with data yet — enable a source in step ①.")
+                        .size(12.5)
+                        .color(style::GREY)
+                        .into()
+                ]
+            } else {
+                rows
+            };
+            column![
+                group_title_help("Unified Format", DocsTopic::Datasets),
+                grouped_card(body),
+                group_footer(
+                    "Every source is converted to one clean plain-text document format before tokenizing. Field mapping (Advanced) controls how rows become text.",
+                ),
+            ]
+            .spacing(6)
+            .into()
+        }
+        _ => space().height(0).into(),
+    };
+
     column![
+        unified,
         column![
             group_title("Curate the Mix"),
             grouped_card(vec![

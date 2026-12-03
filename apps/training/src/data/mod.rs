@@ -21,6 +21,9 @@ pub struct EntryDatasetStats {
     pub raw_bytes: usize,
     pub raw_chars: usize,
     pub sample_preview: String,
+    /// Native format of this entry's raw data (shown by the Unified Format panel).
+    #[serde(default)]
+    pub raw_format: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

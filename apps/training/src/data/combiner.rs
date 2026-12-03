@@ -39,6 +39,32 @@ pub fn load_entry_raw_docs(
     }
 }
 
+/// The native format of an entry's raw data — shown in the Mix view so the
+/// conversion into the single unified plain-text document format is visible.
+fn entry_format_label(entry: &DatasetEntry) -> String {
+    match entry.source {
+        DatasetSource::BuiltinTinyDialogues
+        | DatasetSource::BuiltinRustCode
+        | DatasetSource::BuiltinLogicQa
+        | DatasetSource::BuiltinClassicVerse => "built-in text".to_owned(),
+        DatasetSource::LocalPath => {
+            let lower = entry.local_path.trim().to_ascii_lowercase();
+            if lower.ends_with(".jsonl") || lower.ends_with(".ndjson") {
+                "JSONL rows".to_owned()
+            } else if lower.ends_with(".json") {
+                "JSON rows".to_owned()
+            } else if lower.ends_with(".csv") {
+                "CSV rows".to_owned()
+            } else {
+                "plain text".to_owned()
+            }
+        }
+        DatasetSource::HuggingFaceHub => "HF rows".to_owned(),
+        DatasetSource::KaggleDataset => "Kaggle rows".to_owned(),
+        DatasetSource::CustomUrl => "URL payload".to_owned(),
+    }
+}
+
 /// Combines all enabled `DatasetEntry` items in `cfg.entries`, computes individual `EntryDatasetStats`
 /// (Current Dataset Size) AND deduplicated/split `PreparedDataset` (Final Combined Dataset Size).
 pub fn load_combined_dataset(
@@ -66,6 +92,7 @@ pub fn load_combined_dataset(
             raw_bytes,
             raw_chars,
             sample_preview: preview,
+            raw_format: entry_format_label(entry),
         });
 
         if entry.enabled && !docs.is_empty() {

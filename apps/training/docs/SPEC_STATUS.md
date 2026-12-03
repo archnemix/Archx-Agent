@@ -4,7 +4,7 @@ Live tracker for the Training Studio redesign spec. **Updated with every
 shipped slice** — each item lists its commit so progress is verifiable.
 "Shipped" = committed, pushed, and CI-green (Linux + Windows build).
 
-**Progress: 10 of 17 shipped · 1 in this slice · 6 remaining**
+**Progress: 11 of 17 shipped · 1 in this slice · 5 remaining**
 
 ## A. Pipeline chrome
 
@@ -35,8 +35,8 @@ shipped slice** — each item lists its commit so progress is verifiable.
 | # | Item | Status | Commit |
 |---|------|--------|--------|
 | 10 | Pre-download source preview (splits, fields, sample — HF/Kaggle/URL) | ✅ shipped | `624d392` |
-| 11 | Tokenize sample preview: typed text **and** real mix documents | 🔨 this slice | — |
-| 12 | Convert everything to one single format before training | ⬜ not started | |
+| 11 | Tokenize sample preview: typed text **and** real mix documents | ✅ shipped | `dd041b8` |
+| 12 | Convert everything to one single format (Unified Format panel: per-source native format → plain text) | 🔨 this slice | — |
 | 13 | Tag every item by modality | ⬜ not started | |
 | 14 | Prepared-dataset picker: choose a prepared set from a list, per-model folder | ⬜ not started | |
 
@@ -56,6 +56,6 @@ shipped slice** — each item lists its commit so progress is verifiable.
 
 ## Next up (planned order)
 
-1. ~~Tokenize sample preview on real mix data~~ (this slice)
-2. Item 12 — single-format conversion in the Mix step
+1. ~~Tokenize sample preview on real mix data~~ (`dd041b8`)
+2. ~~Single-format conversion in the Mix step~~ (this slice)
 3. Item 17 — inline `?` on every setting
