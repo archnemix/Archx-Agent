@@ -19,7 +19,7 @@ jobs:
           set -euo pipefail
           cargo test --locked -p archx-shared verified_count_refuses_missing_indexed_credentials
           dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared -- --exact credentials::tests::ci_os_vault_verified_counts' | tee audit-vault-linux.log
-          grep -E '^test credentials::tests::ci_os_vault_verified_counts \.\.\. ok' audit-vault-linux.log
+          grep -F 'test credentials::tests::ci_os_vault_verified_counts ... ok' audit-vault-linux.log
           cargo test --locked -p archx-agent provider_counts_show_loading_error_and_ignore_stale_responses
           cargo test --locked -p archx-agent stale_key_list_cannot_replace_a_newer_refresh_or_vault_mutation
           cargo test --locked -p archx-agent debug_help_is_acknowledged_once_and_can_be_reopened
@@ -42,4 +42,4 @@ jobs:
         run: |
           set -euo pipefail
           ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared -- --exact credentials::tests::ci_os_vault_verified_counts | tee audit-vault-windows.log
-          grep -E '^test credentials::tests::ci_os_vault_verified_counts \.\.\. ok' audit-vault-windows.log
+          grep -F 'test credentials::tests::ci_os_vault_verified_counts ... ok' audit-vault-windows.log
