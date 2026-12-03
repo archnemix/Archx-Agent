@@ -39,6 +39,51 @@ pub fn load_entry_raw_docs(
     }
 }
 
+/// Auto-detects the content modality tag for a set of documents:
+/// "dialogue" (chat-format markers), "code" (syntax-dense), or "text".
+fn detect_modality_tag(docs: &[String]) -> String {
+    let mut dialogue = 0usize;
+    let mut code = 0usize;
+    let mut seen = 0usize;
+    for doc in docs.iter().take(25) {
+        let s: String = doc.chars().take(500).collect();
+        if s.trim().is_empty() {
+            continue;
+        }
+        seen += 1;
+        let lower = s.to_ascii_lowercase();
+        if lower.contains("<user>")
+            || lower.contains("<assistant>")
+            || (lower.contains("user:") && lower.contains("assistant:"))
+        {
+            dialogue += 1;
+            continue;
+        }
+        let bytes = s.as_bytes();
+        let braces = bytes.iter().filter(|&&b| b == b'{').count();
+        let semis = bytes.iter().filter(|&&b| b == b';').count();
+        let arrows = bytes.windows(2).filter(|w| *w == [b'=', b'>']).count();
+        let kws = ["fn ", "def ", "class ", "func ", "return ", "const ", "import ", "let "]
+            .iter()
+            .filter(|k| lower.contains(**k))
+            .count();
+        let n = s.len().max(1);
+        if braces * 3 + semis * 2 + arrows * 4 + kws * 3 > n / 30 {
+            code += 1;
+        }
+    }
+    if seen == 0 {
+        return "text".to_owned();
+    }
+    if dialogue * 2 >= seen {
+        "dialogue".to_owned()
+    } else if code * 2 >= seen {
+        "code".to_owned()
+    } else {
+        "text".to_owned()
+    }
+}
+
 /// The native format of an entry's raw data — shown in the Mix view so the
 /// conversion into the single unified plain-text document format is visible.
 fn entry_format_label(entry: &DatasetEntry) -> String {
@@ -93,6 +138,7 @@ pub fn load_combined_dataset(
             raw_chars,
             sample_preview: preview,
             raw_format: entry_format_label(entry),
+            modality_tag: detect_modality_tag(&docs),
         });
 
         if entry.enabled && !docs.is_empty() {

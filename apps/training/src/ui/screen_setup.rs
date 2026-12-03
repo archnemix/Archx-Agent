@@ -554,17 +554,47 @@ fn mix_view(app: &App) -> Element<'_, Message> {
 
     let unified: Element<'_, Message> = match app.dataset.as_ref() {
         Some(ds) if !ds.entry_stats.is_empty() => {
-            let rows: Vec<Element<'_, Message>> = ds
+            let active: Vec<_> = ds
                 .entry_stats
                 .iter()
                 .filter(|s| s.enabled && s.raw_docs > 0)
+                .collect();
+            let rows: Vec<Element<'_, Message>> = active
+                .iter()
                 .map(|s| {
                     stat_row(
                         s.name.clone(),
-                        format!("{} · {} docs", s.raw_format, format_count(s.raw_docs)),
+                        format!(
+                            "{} · {} docs · {}",
+                            s.raw_format,
+                            format_count(s.raw_docs),
+                            s.modality_tag
+                        ),
                     )
                 })
                 .collect();
+            let summary = if active.is_empty() {
+                "No active sources yet.".to_owned()
+            } else if app.lab.data_kind() == "text" {
+                let tags: Vec<&str> = active.iter().map(|s| s.modality_tag.as_str()).collect();
+                let distinct: Vec<String> = {
+                    let mut v: Vec<String> = tags.iter().map(|t| t.to_string()).collect();
+                    v.sort();
+                    v.dedup();
+                    v
+                };
+                format!(
+                    "Model expects {} · tagged as {}",
+                    app.lab.data_kind(),
+                    distinct.join(" / ")
+                )
+            } else {
+                format!(
+                    "This lab prepares {} — every source here is text (engine: {}).",
+                    app.lab.data_kind(),
+                    app.lab.engine_status()
+                )
+            };
             let body: Vec<Element<'_, Message>> = if rows.is_empty() {
                 vec![
                     text("No active sources with data yet — enable a source in step ①.")
@@ -573,7 +603,9 @@ fn mix_view(app: &App) -> Element<'_, Message> {
                         .into()
                 ]
             } else {
-                rows
+                let mut v = rows;
+                v.push(stat_row("Model match", summary));
+                v
             };
             column![
                 group_title_help("Unified Format", DocsTopic::Datasets),

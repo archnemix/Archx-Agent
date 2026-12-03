@@ -24,6 +24,9 @@ pub struct EntryDatasetStats {
     /// Native format of this entry's raw data (shown by the Unified Format panel).
     #[serde(default)]
     pub raw_format: String,
+    /// Content modality tag, auto-detected: "text" | "code" | "dialogue".
+    #[serde(default)]
+    pub modality_tag: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
