@@ -83,6 +83,21 @@ fn rail_group_label(label: &str) -> Element<'static, Message> {
 }
 
 /// Group title with a small `?` that opens the matching Docs chapter.
+/// The small `?` button used beside individual settings — opens Docs on
+/// the topic that explains the setting.
+pub fn help_button(topic: DocsTopic) -> Element<'static, Message> {
+    button(
+        container(icon(Glyph::Help, 11, style::DIM))
+            .center_x(16)
+            .center_y(16),
+    )
+    .width(16)
+    .height(16)
+    .padding(0)
+    .on_press(Message::OpenDocsTopic(topic))
+    .style(style::ghost_button)
+}
+
 pub fn group_title_help(title: &'static str, topic: DocsTopic) -> Element<'static, Message> {
     row![
         group_title(title),
@@ -325,6 +340,43 @@ pub fn toggle_row(
     .into()
 }
 
+/// `toggle_row` with a `?` button opening Docs on `topic`.
+pub fn toggle_row_help(
+    label: &'static str,
+    on: bool,
+    on_toggle: Message,
+    topic: DocsTopic,
+) -> Element<'static, Message> {
+    let knob = container(space().width(16).height(16)).style(move |t| style::switch_knob(on, t));
+    let track_inner: Element<'static, Message> = if on {
+        row![space().width(Fill), knob].align_y(Center).into()
+    } else {
+        row![knob, space().width(Fill)].align_y(Center).into()
+    };
+    let switch = button(track_inner)
+        .width(40)
+        .height(22)
+        .padding([3, 3])
+        .on_press(on_toggle)
+        .style(move |t, s| style::switch_track(on, t, s));
+
+    container(
+        row![
+            row![
+                text(label).size(13.5).color(style::WHITE).width(Fill),
+                help_button(topic),
+            ]
+            .spacing(6),
+            switch,
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([10, 16])
+    .into()
+}
+
 /// Single-line Apple stepper row (`Label` left, `−  Value  +` right).
 pub fn stepper_row(
     label: &'static str,
@@ -335,6 +387,51 @@ pub fn stepper_row(
     container(
         row![
             text(label).size(13.5).color(style::WHITE).width(Fill),
+            row![
+                button(text("−").size(13))
+                    .padding([3, 10])
+                    .on_press(dec)
+                    .style(style::tiny_button),
+                container(
+                    text(value.into())
+                        .size(13.5)
+                        .font(style::LABEL)
+                        .color(style::WHITE),
+                )
+                .width(74)
+                .center_x(74),
+                button(text("+").size(13))
+                    .padding([3, 10])
+                    .on_press(inc)
+                    .style(style::tiny_button),
+            ]
+            .spacing(6)
+            .align_y(Center),
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([9, 16])
+    .into()
+}
+
+/// `stepper_row` with a `?` button opening Docs on `topic`.
+pub fn stepper_row_help(
+    label: &'static str,
+    value: impl Into<String>,
+    dec: Message,
+    inc: Message,
+    topic: DocsTopic,
+) -> Element<'static, Message> {
+    container(
+        row![
+            row![
+                text(label).size(13.5).color(style::WHITE),
+                help_button(topic),
+            ]
+            .spacing(6)
+            .width(Fill),
             row![
                 button(text("−").size(13))
                     .padding([3, 10])
@@ -547,6 +644,39 @@ pub fn pill_choice_row(
     container(
         row![
             text(label).size(13.5).color(style::WHITE).width(Fill),
+            pills,
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([9, 16])
+    .into()
+}
+
+/// `pill_choice_row` with a `?` button opening Docs on `topic`.
+pub fn pill_choice_row_help(
+    label: &'static str,
+    choices: Vec<(&'static str, bool, Message)>,
+    topic: DocsTopic,
+) -> Element<'static, Message> {
+    let mut pills = row![].spacing(5).align_y(Center);
+    for (lbl, active, msg) in choices {
+        pills = pills.push(
+            button(text(lbl).size(11.5))
+                .padding([4, 10])
+                .on_press(msg)
+                .style(move |t, s| style::mini_toggle(active, t, s)),
+        );
+    }
+    container(
+        row![
+            row![
+                text(label).size(13.5).color(style::WHITE),
+                help_button(topic),
+            ]
+            .spacing(6)
+            .width(Fill),
             pills,
         ]
         .spacing(12)

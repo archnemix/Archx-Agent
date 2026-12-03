@@ -4,7 +4,7 @@ Live tracker for the Training Studio redesign spec. **Updated with every
 shipped slice** — each item lists its commit so progress is verifiable.
 "Shipped" = committed, pushed, and CI-green (Linux + Windows build).
 
-**Progress: 13 of 17 shipped · 1 in this slice · 3 remaining**
+**Progress: 14 of 17 shipped · 1 in this slice · 2 remaining**
 
 ## A. Pipeline chrome
 
@@ -38,7 +38,7 @@ shipped slice** — each item lists its commit so progress is verifiable.
 | 11 | Tokenize sample preview: typed text **and** real mix documents | ✅ shipped | `dd041b8` |
 | 12 | Convert everything to one single format (Unified Format panel: per-source native format → plain text) | ✅ shipped | `9eb7d6c` |
 | 13 | Tag every item by modality (auto-detected text/code/dialogue per source + model-match line) | ✅ shipped | `fcb351c` |
-| 14 | Prepared-dataset picker: saved bundles per model folder, Use / Delete from Data-ready | 🔨 this slice | — |
+| 14 | Prepared-dataset picker: saved bundles per model folder, Use / Delete from Data-ready | ✅ shipped | `aed5453` |
 
 ## E. Quality gates & inline intelligence
 
@@ -46,18 +46,20 @@ shipped slice** — each item lists its commit so progress is verifiable.
 |---|------|--------|--------|
 | 15 | Optimization self-test: verify chosen batch/seq/threads fit this machine before training | ⬜ not started | |
 | 16 | Benchmark save-best: best throughput settings from Run Benchmark become the recommended default | ⬜ not started | |
-| 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | ⬜ not started | |
+| 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | 🔨 this slice | — |
 
 ## Acceptance
 
 - [x] App reads top-to-bottom as a real pipeline (strip + 2-category rail)
 - [x] Full-width layout
-- [x] Persistent, documented, self-explaining settings (partially — item 17 completes it)
+- [ ] Persistent, documented, self-explaining settings (item 17 — in this slice)
 
 ## Next up (planned order)
 
 1. ~~Tokenize sample preview on real mix data~~ (`dd041b8`)
 2. ~~Single-format conversion in the Mix step~~ (`9eb7d6c`)
 3. ~~Modality tags per source + model match~~ (`fcb351c`)
-4. ~~Prepared-dataset picker with per-model folder~~ (this slice)
-5. Item 17 — inline `?` on every setting
+4. ~~Prepared-dataset picker with per-model folder~~ (`aed5453`)
+5. ~~Inline `?` on every setting → Docs detail~~ (this slice)
+6. Item 15 — optimization self-test
+7. Item 16 — benchmark save-best

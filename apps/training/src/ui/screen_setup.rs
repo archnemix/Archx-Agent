@@ -24,7 +24,8 @@ use crate::tokenizer::TokenPreviewMode;
 use crate::views::{
     banner_notice, disclosure_row, group_footer, group_title, grouped_card, metric_strip,
     group_title_help, picker_row, picker_row_gated, pill_choice_row, pill_choice_row_dyn,
-    segmented_bar, stat_row, stepper_row, surface_card, toggle_row,
+    pill_choice_row_help, segmented_bar, stat_row, stepper_row, stepper_row_help, surface_card,
+    toggle_row, toggle_row_help,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -181,6 +182,37 @@ fn input_row<'a>(
     )
     .width(Fill)
     .padding([7, 16])
+    .into()
+}
+
+fn input_row_help<'a>(
+    label: &'static str,
+    placeholder: &'static str,
+    val: &'a str,
+    width: u32,
+    on_input: impl Fn(String) -> Message + 'a,
+    topic: DocsTopic,
+) -> Element<'a, Message> {
+    container(
+        row![
+            row![
+                text(label).size(13.5).color(style::WHITE),
+                crate::views::help_button(topic),
+            ]
+            .spacing(6)
+            .width(Fill),
+            text_input(placeholder, val)
+                .on_input(on_input)
+                .padding([6, 10])
+                .size(13)
+                .width(width)
+                .style(style::composer_input),
+        ]
+        .spacing(12)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([9, 16])
     .into()
 }
 
@@ -480,12 +512,13 @@ fn sources_view(app: &App) -> Element<'_, Message> {
                 240,
                 Message::EditKaggleSlug,
             ));
-            add_rows.push(input_row(
+            add_rows.push(input_row_help(
                 "File",
                 "train.jsonl",
                 &ds_cfg.kaggle_file,
                 180,
                 Message::EditKaggleFile,
+                DocsTopic::Datasets
             ));
         }
         DatasetSource::CustomUrl => add_rows.push(input_row(
@@ -554,26 +587,29 @@ fn mix_view(app: &App) -> Element<'_, Message> {
 
     let adv: Element<'_, Message> = if app.advanced_open {
         grouped_card(vec![
-            input_row(
+            input_row_help(
                 "Text Column",
                 "text",
                 &ds_cfg.text_field,
                 150,
                 Message::EditTextField,
+                DocsTopic::Datasets
             ),
-            input_row(
+            input_row_help(
                 "Prompt Column",
                 "prompt",
                 &ds_cfg.prompt_field,
                 150,
                 Message::EditPromptField,
+                DocsTopic::Datasets
             ),
-            input_row(
+            input_row_help(
                 "Reply Column",
                 "response",
                 &ds_cfg.response_field,
                 150,
                 Message::EditResponseField,
+                DocsTopic::Datasets
             ),
         ])
     } else {
@@ -653,37 +689,42 @@ fn mix_view(app: &App) -> Element<'_, Message> {
         column![
             group_title("Curate the Mix"),
             grouped_card(vec![
-                stepper_row(
+                stepper_row_help(
                     "Train Split",
                     format!("{}%", ds_cfg.train_pct),
                     Message::AdjustTrainSplit(-5),
                     Message::AdjustTrainSplit(5),
+                    DocsTopic::Datasets
                 ),
-                toggle_row(
+                toggle_row_help(
                     "Deduplicate Across Mix",
                     ds_cfg.deduplicate,
                     Message::ToggleDeduplicate,
+                    DocsTopic::OptionTradeoffs
                 ),
-                input_row(
+                input_row_help(
                     "Min Length",
                     "8",
                     &app.min_chars_input,
                     110,
                     Message::EditMinChars,
+                    DocsTopic::Datasets
                 ),
-                input_row(
+                input_row_help(
                     "Max Length",
                     "8000",
                     &app.max_chars_input,
                     110,
                     Message::EditMaxChars,
+                    DocsTopic::Datasets
                 ),
-                input_row(
+                input_row_help(
                     "Shuffle Seed",
                     "42",
                     &app.shuffle_seed_input,
                     110,
                     Message::EditShuffleSeed,
+                    DocsTopic::Datasets
                 ),
             ]),
             group_footer(format!(
@@ -845,19 +886,21 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
         .collect();
 
     let size_or_path: Element<'_, Message> = if tk_cfg.kind == TokenizerKind::PretrainedFile {
-        input_row(
+        input_row_help(
             "File",
             "/path/to/tokenizer.json",
             &tk_cfg.pretrained_path,
             260,
             Message::EditPretrainedTokenizerPath,
+            DocsTopic::Tokenizers
         )
     } else {
-        stepper_row(
+        stepper_row_help(
             "Vocab Size",
             tk_cfg.vocab_size.to_string(),
             Message::AdjustVocabSize(-64),
             Message::AdjustVocabSize(64),
+            DocsTopic::Tokenizers
         )
     };
 
@@ -898,7 +941,7 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
 
         column![
             grouped_card(vec![
-                pill_choice_row(
+                pill_choice_row_help(
                     "Boundaries",
                     vec![
                         (
@@ -922,8 +965,9 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
                             Message::SelectPreTokenize(PreTokenizeMode::RawStream),
                         ),
                     ],
+                    DocsTopic::Tokenizers
                 ),
-                pill_choice_row(
+                pill_choice_row_help(
                     "Digits",
                     vec![
                         (
@@ -942,8 +986,9 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
                             Message::SelectDigitPolicy(DigitPolicy::WholeNumbers),
                         ),
                     ],
+                    DocsTopic::Tokenizers
                 ),
-                pill_choice_row(
+                pill_choice_row_help(
                     "Unicode",
                     vec![
                         (
@@ -962,24 +1007,28 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
                             Message::SelectUnicodeNorm(UnicodeNorm::Lowercase),
                         ),
                     ],
+                    DocsTopic::Tokenizers
                 ),
-                stepper_row(
+                stepper_row_help(
                     "Subword Dropout",
                     format!("{:.2}", tk_cfg.subword_dropout),
                     Message::AdjustSubwordDropout(-0.02),
                     Message::AdjustSubwordDropout(0.02),
+                    DocsTopic::OptionTradeoffs
                 ),
-                toggle_row(
+                toggle_row_help(
                     "Byte Fallback",
                     tk_cfg.byte_fallback,
                     Message::ToggleByteFallback,
+                    DocsTopic::Tokenizers
                 ),
-                input_row(
+                input_row_help(
                     "Special Tokens",
                     "<think>,</think>",
                     &tk_cfg.custom_special_tokens,
                     220,
                     Message::EditCustomSpecials,
+                    DocsTopic::Tokenizers
                 ),
             ]),
             column![group_title("Comparison"), grouped_card(arena_rows)].spacing(6),
@@ -1068,10 +1117,11 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
                     options,
                 ),
                 size_or_path,
-                toggle_row(
+                toggle_row_help(
                     "Sequence Packing",
                     tk_cfg.sequence_packing,
                     Message::ToggleSequencePacking,
+                    DocsTopic::Tokenizers
                 ),
                 action_row(
                     "Vocabulary",
@@ -1284,29 +1334,33 @@ fn model_tab(app: &App) -> Element<'_, Message> {
             app.cfg.preset.label(),
             preset_opts,
         ),
-        stepper_row(
+        stepper_row_help(
             "Layers",
             m.n_layers.to_string(),
             Message::AdjustLayers(-1),
             Message::AdjustLayers(1),
+            DocsTopic::ModelScaling
         ),
-        stepper_row(
+        stepper_row_help(
             "Width",
             m.d_model.to_string(),
             Message::AdjustDModel(-1),
             Message::AdjustDModel(1),
+            DocsTopic::ModelScaling
         ),
-        stepper_row(
+        stepper_row_help(
             "Heads",
             m.n_heads.to_string(),
             Message::AdjustHeads(-1),
             Message::AdjustHeads(1),
+            DocsTopic::ModelScaling
         ),
-        stepper_row(
+        stepper_row_help(
             "Context",
             m.seq_len.to_string(),
             Message::AdjustSeqLen(-32),
             Message::AdjustSeqLen(32),
+            DocsTopic::ModelScaling
         ),
     ];
 
@@ -1329,26 +1383,29 @@ fn model_tab(app: &App) -> Element<'_, Message> {
 
     let adv: Element<'_, Message> = if app.advanced_open {
         grouped_card(vec![
-            stepper_row(
+            stepper_row_help(
                 "KV Heads",
                 m.n_kv_heads.to_string(),
                 Message::AdjustKvHeads(-1),
                 Message::AdjustKvHeads(1),
+                DocsTopic::ModelScaling
             ),
-            stepper_row(
+            stepper_row_help(
                 "FFN Width",
                 m.d_ff.to_string(),
                 Message::AdjustDff(-64),
                 Message::AdjustDff(64),
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Norm",
                 NormKind::ALL
                     .into_iter()
                     .map(|n| (n.label(), m.norm == n, Message::SelectNorm(n)))
                     .collect(),
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Placement",
                 vec![
                     (
@@ -1367,15 +1424,17 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectNormPlacement(NormPlacement::SandwichNorm),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Activation",
                 ActivationKind::ALL
                     .into_iter()
                     .map(|a| (a.label(), m.activation == a, Message::SelectActivation(a)))
                     .collect(),
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Position",
                 vec![
                     (
@@ -1399,8 +1458,9 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectPosEncoding(PosEncoding::None),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "RoPE Scale",
                 vec![
                     (
@@ -1424,8 +1484,9 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectRopeScaling(RopeScalingMode::NtkDynamic),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Init",
                 vec![
                     (
@@ -1449,8 +1510,9 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectInitDist(InitDist::KaimingNormal),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Embed Scale",
                 vec![
                     (
@@ -1464,8 +1526,9 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectEmbedScale(EmbedScaleMode::SqrtDModel),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            pill_choice_row(
+            pill_choice_row_help(
                 "Residual Scale",
                 vec![
                     (
@@ -1484,34 +1547,39 @@ fn model_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectResidualScaleMode(ResidualScaleMode::MuPWidthScaled),
                     ),
                 ],
+                DocsTopic::ModelScaling
             ),
-            toggle_row(
+            toggle_row_help(
                 "Tie Embeddings",
                 m.tie_embeddings,
                 Message::ToggleTieEmbeddings,
+                DocsTopic::OptionTradeoffs
             ),
-            toggle_row("QK-Norm", m.qk_norm, Message::ToggleQkNorm),
-            toggle_row("NaN Rollback", h.nan_rollback, Message::ToggleNanRollback),
-            input_row(
+            toggle_row_help("QK-Norm", m.qk_norm, Message::ToggleQkNorm, DocsTopic::OptionTradeoffs),
+            toggle_row_help("NaN Rollback", h.nan_rollback, Message::ToggleNanRollback, DocsTopic::OptionTradeoffs),
+            input_row_help(
                 "Learning Rate",
                 "0.0030",
                 &app.lr_input,
                 110,
                 Message::EditLearningRate,
+                DocsTopic::ModelScaling
             ),
-            input_row(
+            input_row_help(
                 "Weight Decay",
                 "0.010",
                 &app.weight_decay_input,
                 110,
                 Message::EditWeightDecay,
+                DocsTopic::OptionTradeoffs
             ),
-            input_row(
+            input_row_help(
                 "Grad Clip",
                 "1.00",
                 &app.grad_clip_input,
                 110,
                 Message::EditGradClip,
+                DocsTopic::OptionTradeoffs
             ),
         ])
     } else {
@@ -1560,18 +1628,20 @@ fn model_tab(app: &App) -> Element<'_, Message> {
         column![
             group_title("Ratio Model Sizing"),
             grouped_card(vec![
-                toggle_row(
+                toggle_row_help(
                     "Auto-Size Model from Ratio",
                     app.cfg.auto_size_from_ratio,
                     Message::ToggleAutoSizeFromRatio,
+                    DocsTopic::ModelScaling
                 ),
-                pill_choice_row("Tokens / Param", ratio_choices),
-                input_row(
+                pill_choice_row_help("Tokens / Param", ratio_choices, DocsTopic::ModelScaling),
+                input_row_help(
                     "Target Ratio",
                     "20",
                     &app.target_ratio_input,
                     100,
                     Message::EditTokensPerParamRatio,
+                    DocsTopic::ModelScaling
                 ),
             ]),
             group_footer(format!(
@@ -1588,20 +1658,22 @@ fn model_tab(app: &App) -> Element<'_, Message> {
         column![
             group_title("Steps & Optimizer"),
             grouped_card(vec![
-                input_row(
+                input_row_help(
                     "Steps (User-Controlled)",
                     "120",
                     &app.steps_input,
                     110,
                     Message::EditTotalSteps,
+                    DocsTopic::ModelScaling
                 ),
-                pill_choice_row(
+                pill_choice_row_help(
                     "Set Steps by Passes",
                     vec![
                         ("1 Pass", false, Message::ApplyEpochSteps(1.0)),
                         ("3 Passes", false, Message::ApplyEpochSteps(3.0)),
                         ("5 Passes", false, Message::ApplyEpochSteps(5.0)),
                     ],
+                    DocsTopic::ModelScaling
                 ),
                 picker_row(
                     "Optimizer",
@@ -2182,31 +2254,35 @@ fn seeds_tab(app: &App) -> Element<'_, Message> {
                 seeds.algorithm.label(),
                 prng_opts,
             ),
-            toggle_row(
+            toggle_row_help(
                 "Derive Sub-Seeds",
                 seeds.lock_subsystems_to_master,
                 Message::ToggleLockSubsystemsToMaster,
+                DocsTopic::QuickStart
             ),
-            input_row(
+            input_row_help(
                 "Weight Seed",
                 "42",
                 &app.weight_seed_input,
                 140,
                 Message::EditWeightSeed,
+                DocsTopic::QuickStart
             ),
-            input_row(
+            input_row_help(
                 "Data Seed",
                 "42",
                 &app.data_seed_input,
                 140,
                 Message::EditDataSeed,
+                DocsTopic::QuickStart
             ),
-            input_row(
+            input_row_help(
                 "Sample Seed",
                 "42",
                 &app.sample_seed_input,
                 140,
                 Message::EditSampleSeed,
+                DocsTopic::QuickStart
             ),
             action_row(
                 "Step-0 Hash",
@@ -2214,12 +2290,13 @@ fn seeds_tab(app: &App) -> Element<'_, Message> {
                 "Verify",
                 Some(Message::InspectGenesisNow),
             ),
-            input_row(
+            input_row_help(
                 "Reload File",
                 "genesis_step0.safetensors",
                 &seeds.genesis_reload_path,
                 240,
                 Message::EditGenesisReloadPath,
+                DocsTopic::QuickStart
             ),
         ])
     } else {
@@ -2253,10 +2330,11 @@ fn seeds_tab(app: &App) -> Element<'_, Message> {
                 .width(Fill)
                 .padding([8, 16])
                 .into(),
-                toggle_row(
+                toggle_row_help(
                     "Save Initial Weights",
                     seeds.auto_export_genesis_init,
                     Message::ToggleAutoExportGenesis,
+                    DocsTopic::QuickStart
                 ),
                 action_row(
                     "Provenance",
@@ -2327,7 +2405,7 @@ fn vault_tab(app: &App) -> Element<'_, Message> {
         column![
             group_title("Run"),
             grouped_card(vec![
-                input_row("Name", "Run name…", &app.cfg.name, 220, Message::EditRunName),
+                input_row_help("Name", "Run name…", &app.cfg.name, 220, Message::EditRunName, DocsTopic::QuickStart),
                 stat_row("Storage", dir_str),
             ]),
         ]
