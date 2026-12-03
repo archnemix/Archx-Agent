@@ -86,14 +86,17 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
     for entry in &entries {
         list = list.push(entry_row(entry, selected == Some(entry.id), entry.id));
     }
-    let mut filters = row![
+    let mut filters_top = row![
         filter_chip("All", filter == Filter::All, Message::DebugFilter(Filter::All)),
         filter_chip("Failed", filter == Filter::Failed, Message::DebugFilter(Filter::Failed))
     ].spacing(6);
-    for provider in Provider::ALL.iter().copied().filter(|provider| *provider != Provider::Custom) {
+    let mut filters_bottom = row![].spacing(6);
+    for (index, provider) in Provider::ALL.iter().copied().filter(|provider| *provider != Provider::Custom).enumerate() {
         let active = filter == Filter::Provider(provider.name());
-        filters = filters.push(filter_chip(provider.name(), active, Message::DebugFilter(Filter::Provider(provider.name()))));
+        let chip = filter_chip(provider.name(), active, Message::DebugFilter(Filter::Provider(provider.name())));
+        if index < 3 { filters_top = filters_top.push(chip); } else { filters_bottom = filters_bottom.push(chip); }
     }
+    let filters = column![filters_top, filters_bottom].spacing(4);
     let stage_legend = column![
         text("Stage tells you where it broke:").size(11.5).color(style::WHITE),
         text("request · the Agent refused to send (model, length)").size(11).color(style::GREY),
@@ -106,10 +109,7 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
             diagnostics::REQUEST_TIMEOUT_SECS, diagnostics::CATALOG_TIMEOUT_SECS)).size(11).color(style::DIM)
     ].spacing(3);
     let help: Element<'static, Message> = if help_open {
-        container(column![stage_legend, space().height(8),
-            button(text(if help_seen { "Close" } else { "OK, got it" }).size(11))
-                .on_press(Message::DebugHelpOk).style(style::tiny_button)
-        ].spacing(4)).padding(16).width(Fill).style(style::card).into()
+        container(column![stage_legend].spacing(4)).padding(16).width(Fill).style(style::card).into()
     } else { space().height(0).into() };
     let notice: Element<'static, Message> = match notice {
         Some(message) => container(row![
@@ -118,8 +118,9 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
         ].spacing(8).align_y(Center)).padding(10).width(Fill).style(style::card).into(),
         None => space().height(0).into(),
     };
-    let first_ack: Element<'static, Message> = if help_open && !help_seen {
-        button(text("OK, got it").size(11)).on_press(Message::DebugHelpOk).style(style::tiny_button).into()
+    let first_ack: Element<'static, Message> = if help_open {
+        button(text(if help_seen { "Close explanation" } else { "OK, got it" }).size(11))
+            .on_press(Message::DebugHelpOk).style(style::tiny_button).into()
     } else { space().height(0).into() };
     let header = row![
         column![

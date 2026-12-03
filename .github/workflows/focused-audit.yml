@@ -18,7 +18,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --locked -p archx-shared verified_count_refuses_missing_indexed_credentials
-          dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared ci_os_vault_verified_counts -- --exact credentials::tests::ci_os_vault_verified_counts' 
+          dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared ci_os_vault_verified_counts -- --exact credentials::tests::ci_os_vault_verified_counts'
           cargo test --locked -p archx-agent provider_counts_show_loading_error_and_ignore_stale_responses
           cargo test --locked -p archx-agent stale_key_list_cannot_replace_a_newer_refresh_or_vault_mutation
           cargo test --locked -p archx-agent debug_help_is_acknowledged_once_and_can_be_reopened
@@ -43,4 +43,14 @@ jobs:
           with open('audit-output/screenshot-request.json','w') as f:
               json.dump({'message':'[skip ci] Record small Debug window screenshot','branch':os.environ['GITHUB_REF_NAME'],'content':data},f)
           PY
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/apps/archx-agent/docs/Test_Results/Unreleased/visual/debug-short-review.png" --input audit-output/screenshot-request.json --silent
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/apps/archx-agent/docs/Test_Results/Unreleased/visual/debug-short-review-v2.png" --input audit-output/screenshot-request.json --silent
+  windows-vault:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test isolated synthetic Credential Manager entries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared ci_os_vault_verified_counts -- --exact credentials::tests::ci_os_vault_verified_counts

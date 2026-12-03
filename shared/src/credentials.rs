@@ -332,6 +332,11 @@ mod tests {
         assert_eq!(reopened.verified_count(Provider::OpenRouter), Ok(2));
         assert_eq!(reopened.verified_count(Provider::Gemini), Ok(1));
         assert_eq!(reopened.with_key(Provider::OpenRouter, two, str::len), Ok("synthetic-two".len()));
+        // Simulate a partial delete where the vault index still contains a
+        // credential that disappeared. Restore the synthetic entry for cleanup.
+        reopened.store.delete(&Vault::<OsStore>::key_account(Provider::OpenRouter, one)).unwrap();
+        assert_eq!(reopened.verified_count(Provider::OpenRouter), Err(VaultError::IndexCorrupt));
+        reopened.store.set(&Vault::<OsStore>::key_account(Provider::OpenRouter, one), "synthetic-one").unwrap();
         reopened.remove(Provider::OpenRouter, one).unwrap();
         assert_eq!(reopened.verified_count(Provider::OpenRouter), Ok(1));
         reopened.remove(Provider::OpenRouter, two).unwrap();
