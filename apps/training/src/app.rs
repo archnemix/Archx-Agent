@@ -2841,10 +2841,10 @@ impl App {
                 ));
             }
             Message::UseBestBenchmarkedWorkload => {
-                let Some(rep) = self.compute_benchmark.as_ref() else {
-                    return Task::none();
+                let (best, best_gflops) = match self.compute_benchmark.as_ref() {
+                    Some(rep) => (rep.best_workload_mode(), rep.best_gflops()),
+                    None => return Task::none(),
                 };
-                let best = rep.best_workload_mode();
                 self.cfg.hardware_exec.workload_mode = best;
                 apply_workload_mode(
                     &self.live_hardware,
@@ -2858,7 +2858,7 @@ impl App {
                     format!(
                         "Best benchmarked workload saved — {} ({:.1} GF/s) is now active.",
                         best.label(),
-                        rep.best_gflops()
+                        best_gflops
                     ),
                 ));
             }
