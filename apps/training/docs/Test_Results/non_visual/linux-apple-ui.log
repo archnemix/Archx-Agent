@@ -19,6 +19,19 @@ COMMAND: cargo test --workspace --locked
     [1m[94m|[0m
     [1m[94m= [0m[1mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
 
+[1m[33mwarning[0m[1m: trait `credentials::CredentialStore` is more private than the item `credentials::Vault<S>`[0m
+   [1m[94m--> [0mshared/src/credentials.rs:134:1
+    [1m[94m|[0m
+[1m[94m134[0m [1m[94m|[0m impl<S: CredentialStore> Vault<S> {
+    [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mimplementation `credentials::Vault<S>` is reachable at visibility `pub`[0m
+    [1m[94m|[0m
+[1m[92mnote[0m: but trait `credentials::CredentialStore` is only usable at visibility `pub(crate)`
+   [1m[94m--> [0mshared/src/credentials.rs:91:1
+    [1m[94m|[0m
+[1m[94m 91[0m [1m[94m|[0m pub(crate) trait CredentialStore {
+    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[94m= [0m[1mnote[0m: `#[warn(private_bounds)]` on by default
+
 [1m[33mwarning[0m[1m: trait `CredentialStore` is more private than the item `Vault<S>`[0m
    [1m[94m--> [0mshared/src/credentials.rs:134:1
     [1m[94m|[0m
@@ -41,19 +54,6 @@ COMMAND: cargo test --workspace --locked
     [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 [1m[92m   Compiling[0m archx-agent v0.1.0 (/home/runner/work/Archx-Agent/Archx-Agent/apps/archx-agent)
-[1m[33mwarning[0m[1m: trait `credentials::CredentialStore` is more private than the item `credentials::Vault<S>`[0m
-   [1m[94m--> [0mshared/src/credentials.rs:134:1
-    [1m[94m|[0m
-[1m[94m134[0m [1m[94m|[0m impl<S: CredentialStore> Vault<S> {
-    [1m[94m|[0m [1m[33m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[33mimplementation `credentials::Vault<S>` is reachable at visibility `pub`[0m
-    [1m[94m|[0m
-[1m[92mnote[0m: but trait `credentials::CredentialStore` is only usable at visibility `pub(crate)`
-   [1m[94m--> [0mshared/src/credentials.rs:91:1
-    [1m[94m|[0m
-[1m[94m 91[0m [1m[94m|[0m pub(crate) trait CredentialStore {
-    [1m[94m|[0m [1m[92m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
-    [1m[94m= [0m[1mnote[0m: `#[warn(private_bounds)]` on by default
-
 [1m[33mwarning[0m[1m: unused import: `std::collections::HashSet`[0m
   [1m[94m--> [0mapps/archx-agent/src/app.rs:12:5
    [1m[94m|[0m
@@ -100,6 +100,7 @@ COMMAND: cargo test --workspace --locked
    [1m[94m|[0m
    [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
+[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
 [1m[33mwarning[0m[1m: field `frozen_snapshot_phase` is never read[0m
    [1m[94m--> [0mapps/archx-agent/src/app.rs:375:16
     [1m[94m|[0m
@@ -424,30 +425,6 @@ COMMAND: cargo test --workspace --locked
 [1m[94m932[0m [1m[94m| [0m                [92mlet _ = [0mself.persist_settings();
     [1m[94m|[0m                 [92m+++++++[0m
 
-[1m[33mwarning[0m: `archx-shared` (lib) generated 4 warnings (run `cargo fix --lib -p archx-shared` to apply 2 suggestions)
-[1m[91merror[E0308][0m[1m: mismatched types[0m
-  [1m[94m--> [0mapps/training/src/ui/chrome.rs:89:5
-   [1m[94m|[0m
-[1m[94m88[0m [1m[94m|[0m   pub fn help_button(topic: DocsTopic) -> Element<'static, Message> {
-   [1m[94m|[0m                                           [1m[94m-------------------------[0m [1m[94mexpected `Element<'static, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
-[1m[94m89[0m [1m[94m|[0m [1m[91m/[0m     button(
-[1m[94m90[0m [1m[94m|[0m [1m[91m|[0m         container(icon(Glyph::Help, 11, style::DIM))
-[1m[94m91[0m [1m[94m|[0m [1m[91m|[0m             .center_x(16)
-[1m[94m92[0m [1m[94m|[0m [1m[91m|[0m             .center_y(16),
-[1m[94m...[0m  [1m[91m|[0m
-[1m[94m97[0m [1m[94m|[0m [1m[91m|[0m     .on_press(Message::OpenDocsTopic(topic))
-[1m[94m98[0m [1m[94m|[0m [1m[91m|[0m     .style(style::ghost_button)
-   [1m[94m|[0m [1m[91m|_______________________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Button<'_, Message>`[0m
-   [1m[94m|[0m
-   [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
-              found struct `[1m[35miced::widget::Button<'_, message::Message>[0m`
-   [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/b929c12b3036d4ab/out/archx_training-b929c12b3036d4ab.long-type-9248793983499525479.txt'
-   [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
-[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Button<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
-   [1m[94m|[0m
-[1m[94m98[0m [1m[94m| [0m    .style(style::ghost_button)[92m.into()[0m
-   [1m[94m|[0m                                [92m+++++++[0m
-
 [1m[33mwarning[0m: `archx-shared` (lib test) generated 2 warnings (1 duplicate)
 [1m[91merror[E0308][0m[1m: mismatched types[0m
   [1m[94m--> [0mapps/training/src/ui/chrome.rs:89:5
@@ -465,18 +442,139 @@ COMMAND: cargo test --workspace --locked
    [1m[94m|[0m
    [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
               found struct `[1m[35miced::widget::Button<'_, message::Message>[0m`
-   [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/d5780f82a22f4ae8/out/archx_training-d5780f82a22f4ae8.long-type-7663573666685694566.txt'
+   [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/d5780f82a22f4ae8/out/archx_training-d5780f82a22f4ae8.long-type-5655681499134545434.txt'
    [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
 [1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Button<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
    [1m[94m|[0m
 [1m[94m98[0m [1m[94m| [0m    .style(style::ghost_button)[92m.into()[0m
    [1m[94m|[0m                                [92m+++++++[0m
 
-[1mFor more information about this error, try `rustc --explain E0308`.[0m
-[1m[33mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error; 1 warning emitted
-[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
-[1m[33mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 1 previous error; 1 warning emitted
+[1m[91merror[E0308][0m[1m: mismatched types[0m
+  [1m[94m--> [0mapps/training/src/ui/chrome.rs:89:5
+   [1m[94m|[0m
+[1m[94m88[0m [1m[94m|[0m   pub fn help_button(topic: DocsTopic) -> Element<'static, Message> {
+   [1m[94m|[0m                                           [1m[94m-------------------------[0m [1m[94mexpected `Element<'static, Message, Theme, Renderer<Renderer, Renderer>>` because of return type[0m
+[1m[94m89[0m [1m[94m|[0m [1m[91m/[0m     button(
+[1m[94m90[0m [1m[94m|[0m [1m[91m|[0m         container(icon(Glyph::Help, 11, style::DIM))
+[1m[94m91[0m [1m[94m|[0m [1m[91m|[0m             .center_x(16)
+[1m[94m92[0m [1m[94m|[0m [1m[91m|[0m             .center_y(16),
+[1m[94m...[0m  [1m[91m|[0m
+[1m[94m97[0m [1m[94m|[0m [1m[91m|[0m     .on_press(Message::OpenDocsTopic(topic))
+[1m[94m98[0m [1m[94m|[0m [1m[91m|[0m     .style(style::ghost_button)
+   [1m[94m|[0m [1m[91m|_______________________________^[0m [1m[91mexpected `Element<'_, Message, Theme, _>`, found `Button<'_, Message>`[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
+              found struct `[1m[35miced::widget::Button<'_, message::Message>[0m`
+   [1m[94m= [0m[1mnote[0m: the full name for the type has been written to '/home/runner/work/Archx-Agent/Archx-Agent/target/debug/build/archx-training/b929c12b3036d4ab/out/archx_training-b929c12b3036d4ab.long-type-12250574992108313960.txt'
+   [1m[94m= [0m[1mnote[0m: consider using `--verbose` to print the full type name to the console
+[1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Button<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
+   [1m[94m|[0m
+[1m[94m98[0m [1m[94m| [0m    .style(style::ghost_button)[92m.into()[0m
+   [1m[94m|[0m                                [92m+++++++[0m
+
+[1m[91merror[E0502][0m[1m: cannot borrow `*self` as mutable because it is also borrowed as immutable[0m
+    [1m[94m--> [0mapps/training/src/app.rs:2855:17
+     [1m[94m|[0m
+[1m[94m2844[0m [1m[94m|[0m                 let Some(rep) = self.compute_benchmark.as_ref() else {
+     [1m[94m|[0m                                 [1m[94m----------------------[0m [1m[94mimmutable borrow occurs here[0m
+[1m[94m...[0m
+[1m[94m2855[0m [1m[94m|[0m                 self.sync_active_run_record();
+     [1m[94m|[0m                 [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mmutable borrow occurs here[0m
+[1m[94m...[0m
+[1m[94m2861[0m [1m[94m|[0m                         rep.best_gflops()
+     [1m[94m|[0m                         [1m[94m---[0m [1m[94mimmutable borrow later used here[0m
+
 [1m[33mwarning[0m: `archx-agent` (lib) generated 33 warnings (run `cargo fix --lib -p archx-agent` to apply 6 suggestions)
+[1m[33mwarning[0m[1m: unused import: `style`[0m
+  [1m[94m--> [0msrc/app.rs:21:29
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m use archx_shared::{storage, style};
+   [1m[94m|[0m                             [1m[33m^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1mSome errors have detailed explanations: E0308, E0502.[0m
+[1mFor more information about an error, try `rustc --explain E0308`.[0m
+[1m[33mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors; 1 warning emitted
+[1m[33mwarning[0m: build failed, waiting for other jobs to finish...
+[1m[33mwarning[0m[1m: associated items `from_id` and `id` are never used[0m
+  [1m[94m--> [0msrc/app.rs:38:12
+   [1m[94m|[0m
+[1m[94m36[0m [1m[94m|[0m impl Page {
+   [1m[94m|[0m [1m[94m---------[0m [1m[94massociated items in this implementation[0m
+[1m[94m37[0m [1m[94m|[0m     /// The page a stored `last_page` id refers to.
+[1m[94m38[0m [1m[94m|[0m     pub fn from_id(id: &str) -> Self {
+   [1m[94m|[0m            [1m[33m^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m49[0m [1m[94m|[0m     pub fn id(self) -> &'static str {
+   [1m[94m|[0m            [1m[33m^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[33mwarning[0m[1m: variants `Animate`, `TransitionTick`, `StorageReport`, `BackToLauncher`, `SnapshotSetPage`, and `SnapshotSetApp` are never constructed[0m
+  [1m[94m--> [0msrc/app.rs:71:5
+   [1m[94m|[0m
+[1m[94m66[0m [1m[94m|[0m pub enum Message {
+   [1m[94m|[0m          [1m[94m-------[0m [1m[94mvariants in this enum[0m
+[1m[94m...[0m
+[1m[94m71[0m [1m[94m|[0m     Animate,
+   [1m[94m|[0m     [1m[33m^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m74[0m [1m[94m|[0m     TransitionTick(u64),
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m87[0m [1m[94m|[0m     StorageReport(String),
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m91[0m [1m[94m|[0m     BackToLauncher,
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m95[0m [1m[94m|[0m     SnapshotSetPage(String),
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^^[0m
+[1m[94m96[0m [1m[94m|[0m     SnapshotSetApp(String),
+   [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `Message` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+[1m[33mwarning[0m[1m: fields `memory_usage`, `snapshot_page`, and `snapshot_app` are never read[0m
+   [1m[94m--> [0msrc/app.rs:164:9
+    [1m[94m|[0m
+[1m[94m147[0m [1m[94m|[0m pub struct App {
+    [1m[94m|[0m            [1m[94m---[0m [1m[94mfields in this struct[0m
+[1m[94m...[0m
+[1m[94m164[0m [1m[94m|[0m     pub memory_usage: Vec<archx_shared::memory::Usage>,
+    [1m[94m|[0m         [1m[33m^^^^^^^^^^^^[0m
+[1m[94m...[0m
+[1m[94m173[0m [1m[94m|[0m     snapshot_page: Option<String>,
+    [1m[94m|[0m     [1m[33m^^^^^^^^^^^^^[0m
+[1m[94m174[0m [1m[94m|[0m     snapshot_app: Option<String>,
+    [1m[94m|[0m     [1m[33m^^^^^^^^^^^^[0m
+
+[1m[33mwarning[0m[1m: variant `About` is never constructed[0m
+  [1m[94m--> [0msrc/navigation.rs:24:26
+   [1m[94m|[0m
+[1m[94m24[0m [1m[94m|[0m enum Icon { Home, Agent, About, Settings, Expand, Collapse, Info }
+   [1m[94m|[0m      [1m[94m----[0m                [1m[33m^^^^^[0m
+   [1m[94m|[0m      [1m[94m|[0m
+   [1m[94m|[0m      [1m[94mvariant in this enum[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `Icon` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+[1m[33mwarning[0m: `archx-training` (lib) generated 1 warning
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors; 1 warning emitted
+[1m[33mwarning[0m[1m: unused `iced::Task` that must be used[0m
+   [1m[94m--> [0msrc/app.rs:252:13
+    [1m[94m|[0m
+[1m[94m252[0m [1m[94m|[0m             self.agent.leave_app();
+    [1m[94m|[0m             [1m[33m^^^^^^^^^^^^^^^^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `Task` must be returned to the runtime to take effect; normally in your `update` or `new` functions.
+    [1m[94m= [0m[1mnote[0m: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+[1m[96mhelp[0m: use `let _ = ...` to ignore the resulting value
+    [1m[94m|[0m
+[1m[94m252[0m [1m[94m| [0m            [92mlet _ = [0mself.agent.leave_app();
+    [1m[94m|[0m             [92m+++++++[0m
+
 [1m[33mwarning[0m: `archx-agent` (lib test) generated 33 warnings (33 duplicates)
+[1m[33mwarning[0m: `archx-ai-lab` (bin "archx-ai-lab" test) generated 6 warnings (run `cargo fix --bin "archx-ai-lab" -p archx-ai-lab --tests` to apply 1 suggestion)
