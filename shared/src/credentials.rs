@@ -319,6 +319,26 @@ mod tests {
         assert_eq!(vault.list(Provider::Gemini).unwrap(), vec![1]);
     }
 
+    /// Runs only inside an isolated CI desktop credential service. Uses fake
+    /// values, never a real user vault, and keeps a separate service namespace.
+    #[test]
+    fn ci_os_vault_verified_counts() {
+        if std::env::var_os("ARCHX_TEST_ISOLATED_OS_VAULT").is_none() { return; }
+        let vault = Vault::app("ci-count-verification");
+        let one = vault.add(Provider::OpenRouter, Zeroizing::new("synthetic-one".into())).expect("save synthetic credential");
+        let two = vault.add(Provider::OpenRouter, Zeroizing::new("synthetic-two".into())).expect("save second credential");
+        let other = vault.add(Provider::Gemini, Zeroizing::new("synthetic-other".into())).expect("save second provider credential");
+        let reopened = Vault::app("ci-count-verification");
+        assert_eq!(reopened.verified_count(Provider::OpenRouter), Ok(2));
+        assert_eq!(reopened.verified_count(Provider::Gemini), Ok(1));
+        assert_eq!(reopened.with_key(Provider::OpenRouter, two, str::len), Ok("synthetic-two".len()));
+        reopened.remove(Provider::OpenRouter, one).unwrap();
+        assert_eq!(reopened.verified_count(Provider::OpenRouter), Ok(1));
+        reopened.remove(Provider::OpenRouter, two).unwrap();
+        reopened.remove(Provider::Gemini, other).unwrap();
+        assert_eq!(reopened.verified_count(Provider::OpenRouter), Ok(0));
+    }
+
     #[test]
     fn verified_count_refuses_missing_indexed_credentials() {
         let vault = Vault { store: FakeStore::default() };
