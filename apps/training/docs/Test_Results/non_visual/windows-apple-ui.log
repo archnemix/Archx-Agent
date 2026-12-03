@@ -55,7 +55,7 @@ COMMAND: cargo test -p archx-training --locked
 
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
 [1m[93mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 58.49s
+[1m[92m    Finished[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 04s
 [1m[92m     Running[0m unittests src\lib.rs (target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.exe)
 
 running 54 tests
@@ -77,11 +77,11 @@ test engine::optim::tests::lr_schedules_warm_up_and_stay_bounded ... ok
 test engine::optim::tests::per_micro_batch_accum_matches_full_batch_gradient_step_exactly ... ok
 test engine::report::tests::markdown_contains_provenance_and_step_table ... ok
 test engine::report::tests::report_roundtrips_through_json ... ok
-test engine::repro::tests::genesis_sha256_is_deterministic_and_provenance_bundle_exports_cleanly ... ok
+test bench::tests::benchmark_nano_level_runs_real_steps ... ok
 test engine::rng::tests::greedy_and_top_k_sampling_respect_constraints ... ok
 test engine::rng::tests::same_seed_yields_identical_sequences_across_all_four_prng_engines ... ok
 test engine::rng::tests::truncated_normal_respects_sigma_clip_and_seed_hierarchy_separates_domains ... ok
-test bench::tests::benchmark_nano_level_runs_real_steps ... ok
+test engine::repro::tests::genesis_sha256_is_deterministic_and_provenance_bundle_exports_cleanly ... ok
 test app::tests::host_contract_hooks_map_surfaces_and_back_to_launcher ... ok
 test app::tests::persisted_documents_pass_credential_guard_and_never_touch_agent_files ... ok
 test engine::tests::moe_pipeline_with_muon_trains_and_records_expert_load ... ok
@@ -97,6 +97,7 @@ test pipeline::stages::tests::builtin_source_counts_as_concrete_external_does_no
 test pipeline::stages::tests::data_step_order_and_state_propagation ... ok
 test pipeline::stages::tests::empty_sources_block_the_flow_with_a_reason ... ok
 test pipeline::stages::tests::ready_requires_a_packed_nonempty_bundle ... ok
+test engine::tests::pause_and_resume_tomorrow_continues_training_across_restart ... ok
 test pipeline::stages::tests::tiny_vocab_blocks_tokenize ... ok
 test pipeline::stages::tests::zero_train_split_blocks_mix_even_with_sources ... ok
 test pipeline::tests::completing_upstream_unlocks_downstream_in_order ... ok
@@ -106,7 +107,6 @@ test pipeline::tests::stage_order_and_neighbours_are_sane ... ok
 test tokenization::tests::byte_bpe_roundtrips_utf8_custom_specials_and_single_digits_losslessly ... ok
 test tokenization::tests::sequence_packing_builds_uniform_causal_windows ... ok
 test tokenization::tests::wordpiece_unigram_and_char_tokenizers_encode_and_arena_compares_all_four ... ok
-test engine::tests::pause_and_resume_tomorrow_continues_training_across_restart ... ok
 test ui::pipeline_canvas::tests::completed_pipeline_shows_done_chips ... ok
 test ui::pipeline_canvas::tests::ribbon_facts_default_renders_pending_chips ... ok
 test ui::pipeline_canvas::tests::running_run_marks_run_chip_running ... ok
@@ -114,7 +114,7 @@ test ui::chrome::tests::all_surfaces_and_pipeline_stages_render_without_panickin
 test engine::tests::encoder_only_pipeline_learns_masked_token_prediction ... ok
 test engine::tests::real_learning_memorizes_pattern_and_mutates_safetensors_weights ... ok
 
-test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.69s
+test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.73s
 
 [1m[92m     Running[0m unittests src\bin\archx-training.rs (target\debug\build\archx-training/3c2617e712f2c5ba\out\archx_training-3c2617e712f2c5ba.exe)
 
@@ -128,7 +128,7 @@ running 1 test
 test deep_end_to_end_training_proof has been running for over 60 seconds
 test deep_end_to_end_training_proof ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1693.82s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1557.47s
 
 [1m[92m   Doc-tests[0m archx_training
 
@@ -191,6 +191,6 @@ COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p a
    [1m[96m= [0m[1m[97mnote[0m: `#[warn(private_interfaces)]` on by default
 
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 13s
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 55.28s
 PASS: Windows GUI subsystem 2 (no console)
 PASS: Archnemix Windows product metadata verified
