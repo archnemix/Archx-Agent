@@ -69,7 +69,7 @@ impl App {
                     let nonce = self.settings.key_count_nonce[index];
                     self.settings.key_counts[index] = crate::settings::KeyCount::Loading;
                     tasks.push(Task::perform(async move {
-                        tokio::task::spawn_blocking(move || Vault::os().list(provider).map(|ids| ids.len())).await
+                        tokio::task::spawn_blocking(move || Vault::os().verified_count(provider)).await
                             .unwrap_or(Err(VaultError::Unavailable))
                     }, move |result| Message::ProviderKeyCount(provider, nonce, result)));
                 }
@@ -91,7 +91,7 @@ impl App {
                 let nonce = self.settings.key_list_nonce[provider.index()];
                 self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Loading;
                 return Task::perform(async move {
-                    tokio::task::spawn_blocking(move || Vault::os().list(provider)).await
+                    tokio::task::spawn_blocking(move || Vault::os().verified_list(provider)).await
                         .unwrap_or(Err(VaultError::Unavailable))
                 }, move |result| Message::KeysLoaded(provider, nonce, result));
             }
@@ -521,7 +521,7 @@ impl App {
                     ProbeEvent::Keys(ids) => {
                         self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
                         self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
-                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Unknown;
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
                     }

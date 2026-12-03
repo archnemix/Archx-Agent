@@ -324,9 +324,9 @@ fn about(state: &Launcher) -> Element<'static, Message> {
         space().height(31),
         text("More than a chat window.").size(35.0 * scale).font(style::DISPLAY).color(style::WHITE),
         space().height(16),
-        text("Archx AI Lab is an open-source launcher for AI tools and experiences, made by Archnemix.").size(16.0 * scale).color(style::GREY),
+        text("Archx AI Lab is a launcher for AI tools and experiences, made by Archnemix.").size(16.0 * scale).color(style::GREY),
         space().height(12),
-        text("Source code: github.com/archnemix/Archx-Agent").size(13.0 * scale).color(style::GREY),
+        text("Public source code: github.com/archnemix/Archx-Agent · No repository license is currently specified.").size(13.0 * scale).color(style::GREY),
         space().height(40),
         container(column![
             text("THE LAB").size(11).color(style::DIM),

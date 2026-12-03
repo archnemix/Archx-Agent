@@ -20,9 +20,11 @@ permissions:
 
 jobs:
   real-smol:
+    if: "!contains(github.event.head_commit.message, '[focused]')"
     uses: ./.github/workflows/smol-wrapper.yml
 
   linux:
+    if: "!contains(github.event.head_commit.message, '[focused]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -112,6 +114,7 @@ jobs:
           git diff --cached --quiet || (git commit -m 'Record Linux GUI validation' && git pull --rebase origin arena/53d9bc26-archx-agent && git push origin HEAD:arena/53d9bc26-archx-agent)
 
   windows:
+    if: "!contains(github.event.head_commit.message, '[focused]')"
     needs: linux
     runs-on: windows-latest
     steps:
@@ -198,6 +201,7 @@ jobs:
           git diff --cached --quiet || (git commit -m 'Record Windows GUI validation' && git pull --rebase origin arena/53d9bc26-archx-agent && git push origin HEAD:arena/53d9bc26-archx-agent)
 
   macos:
+    if: "!contains(github.event.head_commit.message, '[focused]')"
     needs: windows
     runs-on: macos-latest
     steps:

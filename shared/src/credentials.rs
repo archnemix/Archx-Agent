@@ -198,6 +198,23 @@ impl<S: CredentialStore> Vault<S> {
         Ok(ids)
     }
 
+    /// Count only when every indexed credential is actually accessible.
+    /// Missing entries indicate an interrupted vault update; never report an
+    /// apparently valid count for that inconsistent index.
+    pub fn verified_list(&self, provider: Provider) -> Result<Vec<u64>, VaultError> {
+        let ids = self.list(provider)?;
+        for id in &ids {
+            if self.store.get(&Self::key_account(provider, *id))?.is_none() {
+                return Err(VaultError::IndexCorrupt);
+            }
+        }
+        Ok(ids)
+    }
+
+    pub fn verified_count(&self, provider: Provider) -> Result<usize, VaultError> {
+        self.verified_list(provider).map(|ids| ids.len())
+    }
+
     fn write_index(&self, provider: Provider, ids: &[u64]) -> Result<(), VaultError> {
         let mut index = String::from("v1\n");
         for id in ids {
@@ -300,6 +317,18 @@ mod tests {
         vault.remove(Provider::OpenRouter, one).unwrap();
         assert_eq!(vault.with_key(Provider::OpenRouter, one, str::len), Err(VaultError::MissingKey));
         assert_eq!(vault.list(Provider::Gemini).unwrap(), vec![1]);
+    }
+
+    #[test]
+    fn verified_count_refuses_missing_indexed_credentials() {
+        let vault = Vault { store: FakeStore::default() };
+        assert_eq!(vault.verified_count(Provider::OpenRouter), Ok(0));
+        let first = vault.add(Provider::OpenRouter, Zeroizing::new("first".into())).unwrap();
+        vault.add(Provider::OpenRouter, Zeroizing::new("second".into())).unwrap();
+        assert_eq!(vault.verified_count(Provider::OpenRouter), Ok(2));
+        assert_eq!(vault.verified_count(Provider::Gemini), Ok(0));
+        vault.store.delete(&Vault::<FakeStore>::key_account(Provider::OpenRouter, first)).unwrap();
+        assert_eq!(vault.verified_count(Provider::OpenRouter), Err(VaultError::IndexCorrupt));
     }
 
     #[test]

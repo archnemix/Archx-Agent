@@ -1168,7 +1168,7 @@ impl App {
                     Ok(ids) => {
                         self.settings.key_count_nonce[provider.index()] = self.settings.key_count_nonce[provider.index()].wrapping_add(1);
                         self.settings.key_list_nonce[provider.index()] = self.settings.key_list_nonce[provider.index()].wrapping_add(1);
-                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Known(ids.len());
+                        self.settings.key_counts[provider.index()] = crate::settings::KeyCount::Unknown;
                         self.settings.key_ids = ids.clone();
                         self.keys.sync(&ids);
                         if !ids.is_empty() { return self.send_chat_with_fresh_keys(test); }

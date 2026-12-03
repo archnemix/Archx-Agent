@@ -118,6 +118,9 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
         ].spacing(8).align_y(Center)).padding(10).width(Fill).style(style::card).into(),
         None => space().height(0).into(),
     };
+    let first_ack: Element<'static, Message> = if help_open && !help_seen {
+        button(text("OK, got it").size(11)).on_press(Message::DebugHelpOk).style(style::tiny_button).into()
+    } else { space().height(0).into() };
     let header = row![
         column![
             text("Request debug").size(20).font(style::STRONG).color(style::WHITE),
@@ -139,6 +142,7 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
             ].spacing(10).align_y(Center),
             space().height(10),
             notice,
+            first_ack,
             filters,
             space().height(12),
             scrollable(column![help, space().height(8), container(list).width(Fill)].width(Fill)).height(Fill).style(style::quiet_scroll)
