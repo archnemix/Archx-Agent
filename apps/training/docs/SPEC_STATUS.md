@@ -4,7 +4,7 @@ Live tracker for the Training Studio redesign spec. **Updated with every
 shipped slice** — each item lists its commit so progress is verifiable.
 "Shipped" = committed, pushed, and CI-green (Linux + Windows build).
 
-**Progress: 16 of 17 shipped · 1 in this slice — the last item**
+**Progress: 17 of 17 shipped — the full spec is complete** (final green: `65fca98`, exe `eeb8989`)
 
 ## A. Pipeline chrome
 
@@ -45,14 +45,14 @@ shipped slice** — each item lists its commit so progress is verifiable.
 | # | Item | Status | Commit |
 |---|------|--------|--------|
 | 15 | Optimization self-test: threads / batch / memory / throughput checks on this machine | ✅ shipped | `0c0bab0` |
-| 16 | Benchmark save-best: best benchmarked tier shown + one-click 'Use best' applies it | 🔨 this slice | — |
+| 16 | Benchmark save-best: best benchmarked tier shown + one-click 'Use best' applies it | ✅ shipped | `65fca98` |
 | 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | 🔨 this slice | — |
 
 ## Acceptance
 
 - [x] App reads top-to-bottom as a real pipeline (strip + 2-category rail)
 - [x] Full-width layout
-- [ ] Persistent, documented, self-explaining settings (item 17 — in this slice)
+- [x] Persistent, documented, self-explaining settings (item 17, `57ad93b`)
 
 ## Next up (planned order)
 
@@ -62,4 +62,4 @@ shipped slice** — each item lists its commit so progress is verifiable.
 4. ~~Prepared-dataset picker with per-model folder~~ (`aed5453`)
 5. ~~Inline `?` on every setting → Docs detail~~ (this slice)
 6. ~~Optimization self-test (threads / batch / memory / throughput)~~ (`0c0bab0`)
-7. ~~Benchmark save-best (Use best)~~ (this slice — the final item)
+7. ~~Benchmark save-best (Use best)~~ (`65fca98`) — **spec complete**
