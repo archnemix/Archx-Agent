@@ -207,6 +207,34 @@ fn action_row(
     .into()
 }
 
+/// Row for a saved prepared bundle: identity + stats, with Use / Delete.
+fn prepared_row(
+    label: String,
+    sub: String,
+    on_use: Message,
+    on_delete: Message,
+) -> Element<'static, Message> {
+    container(
+        row![
+            text(label).size(13.5).color(style::WHITE),
+            text(sub).size(12.5).color(style::GREY).width(Fill),
+            button(text("Use").size(12.5).font(style::LABEL))
+                .padding([5, 12])
+                .on_press(on_use)
+                .style(style::control_button),
+            button(text("Delete").size(12.5).font(style::LABEL))
+                .padding([5, 12])
+                .on_press(on_delete)
+                .style(style::ghost_button),
+        ]
+        .spacing(10)
+        .align_y(Center),
+    )
+    .width(Fill)
+    .padding([8, 16])
+    .into()
+}
+
 fn docs_jump_link(label: &'static str, topic: DocsTopic) -> Element<'static, Message> {
     button(text(label).size(12).color(style::DIM))
         .padding([4, 8])
@@ -710,6 +738,43 @@ fn ready_view(app: &App) -> Element<'_, Message> {
             .color(style::GREY)
     };
 
+    let saved_bundles: Element<'_, Message> = if app.prepared_datasets.is_empty() {
+        space().height(0).into()
+    } else {
+        let rows: Vec<Element<'_, Message>> = app
+            .prepared_datasets
+            .iter()
+            .map(|d| {
+                let short = if d.bundle_sha256.len() >= 12 {
+                    d.bundle_sha256[..12].to_string()
+                } else {
+                    "bundle".to_owned()
+                };
+                let sub = format!(
+                    "{} · {} docs · {}",
+                    d.source_label,
+                    d.total_kept(),
+                    format_dataset_bytes(d.total_bytes)
+                );
+                prepared_row(
+                    short,
+                    sub,
+                    Message::UsePreparedDataset(d.bundle_sha256.clone()),
+                    Message::DeletePreparedDataset(d.bundle_sha256.clone()),
+                )
+            })
+            .collect();
+        column![
+            group_title("Saved prepared datasets"),
+            grouped_card(rows),
+            group_footer(
+                "Bundles are saved to this model's folder when you press Prepare — switch models and pick a bundle back without re-preparing.",
+            ),
+        ]
+        .spacing(6)
+        .into()
+    };
+
     column![
         metric_strip([
             ("Final Size", format_dataset_bytes(final_bytes)),
@@ -755,6 +820,7 @@ fn ready_view(app: &App) -> Element<'_, Message> {
             },
             (!app.dataset_busy).then_some(Message::PrepareDataset),
         ),
+        saved_bundles,
         docs_jump_link("Guide: Combining Datasets ›", DocsTopic::Datasets),
     ]
     .spacing(16)

@@ -1,6 +1,6 @@
 //! Purpose: Root module for `archx-training` — the native-Rust model-creation pipeline hosted by Archx AI Lab and the standalone `archx-training` desktop binary.
 //!
-//! Pipeline: prepare data (sources with previews, single-format conversion, modality-tagged items, tokenizing with a live sample) -> train a named model (benchmark-informed
+//! Pipeline: prepare data (sources with previews, single-format conversion, modality-tagged items, saved per-model bundles, tokenizing with a live sample) -> train a named model (benchmark-informed
 //! settings, checkpoint policy, live telemetry) -> benchmark -> estimate -> playground.
 //! Every long-running process shares one CPU resource budget (Low/Medium/High/Max).
 //! Data sources can be previewed (splits, fields, sample) before downloading.

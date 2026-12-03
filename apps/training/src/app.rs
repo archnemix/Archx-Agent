@@ -20,7 +20,8 @@ use crate::config::{
     RunConfig, TokenizerKind, UiComplexity, UnicodeNorm, WorkloadMode,
 };
 use crate::dataset::{
-    PreparedDataset, fetch_entry_remote_docs, fetch_source_preview, load_combined_dataset,
+    PreparedDataset, delete_prepared_dataset, fetch_entry_remote_docs, fetch_source_preview,
+    list_prepared_datasets, load_combined_dataset, save_prepared_dataset,
     load_local_or_builtin,
 };
 use crate::hardware::{
@@ -315,6 +316,8 @@ pub struct App {
     // Prepared pipeline artifacts in memory
     pub remote_entry_cache: std::collections::HashMap<u32, Vec<String>>,
     pub dataset: Option<PreparedDataset>,
+    /// Saved prepared bundles for the active model (per-model folder).
+    pub prepared_datasets: Vec<PreparedDataset>,
     pub corpus_train_tokens: usize,
     pub corpus_val_tokens: usize,
     pub dataset_busy: bool,
@@ -548,6 +551,7 @@ impl App {
             source_preview: None,
             remote_entry_cache,
             dataset: initial_ds,
+            prepared_datasets: Vec::new(),
             corpus_train_tokens: initial_train_tokens,
             corpus_val_tokens: initial_val_tokens,
             dataset_busy: false,
@@ -1047,6 +1051,34 @@ impl App {
         });
     }
 
+    /// The slug of the active model (its per-model folder name).
+    fn prepared_slug(&self) -> String {
+        self.active_run()
+            .map(|r| r.slug.clone())
+            .unwrap_or_else(|| "run-01-tiny-transformer".to_owned())
+    }
+
+    /// Refreshes the list of saved prepared bundles for the active model.
+    fn refresh_prepared_list(&mut self) {
+        let slug = self.prepared_slug();
+        self.prepared_datasets = list_prepared_datasets(&slug);
+    }
+
+    /// Saves the currently prepared bundle to this model's folder + refreshes the list.
+    fn save_current_prepared(&mut self) {
+        let Some(ds) = self.dataset.as_ref() else {
+            return;
+        };
+        if ds.train_docs.is_empty() {
+            return;
+        }
+        let slug = self.prepared_slug();
+        if let Err(e) = save_prepared_dataset(&slug, ds) {
+            self.banner = Some((false, e));
+        }
+        self.refresh_prepared_list();
+    }
+
     fn launch_training_task(&mut self, resume_from_disk: bool) -> Task<Message> {
         if self.training_busy {
             return Task::none();
@@ -1288,6 +1320,7 @@ impl App {
             }
             Message::SelectDataStep(step) => {
                 self.data_step = step;
+                self.refresh_prepared_list();
             }
             Message::SelectLab(lab) => {
                 if self.lab != lab {
@@ -1391,6 +1424,7 @@ impl App {
                     let _ = self.rebuild_combined_dataset_and_resize();
                     self.genesis_report = build_and_inspect_genesis(&self.cfg).ok().map(|(_, r)| r);
                     self.refresh_checkpoint_flags();
+                    self.refresh_prepared_list();
                 }
             }
             Message::DeleteRun(id) => {
@@ -1630,6 +1664,7 @@ impl App {
                             true,
                             format!("Combined {label} ({count} rows) into training mix."),
                         ));
+                        self.save_current_prepared();
                     }
                     Err(err) => {
                         self.banner = Some((false, err));
@@ -1738,6 +1773,7 @@ impl App {
                                 );
                                 self.log_event("dataset", &summary);
                                 self.banner = Some((true, summary));
+                                self.save_current_prepared();
                             }
                         }
                         Err(err) => {
@@ -1782,6 +1818,7 @@ impl App {
                         self.sync_text_inputs();
                         self.sync_active_run_record();
                         self.refresh_data_token_preview();
+                        self.save_current_prepared();
                     }
                     Err(err) => {
                         self.log_event("dataset-error", &err);
@@ -1984,6 +2021,37 @@ impl App {
                 self.data_token_preview =
                     Some(DataTokenPreview { doc_index: next, ..DataTokenPreview::default() });
                 self.refresh_data_token_preview();
+            }
+            Message::UsePreparedDataset(sha) => {
+                let Some(ds) = self
+                    .prepared_datasets
+                    .iter()
+                    .find(|d| d.bundle_sha256 == sha)
+                    .cloned()
+                else {
+                    return Task::none();
+                };
+                if let Some(tk) = &self.tokenizer {
+                    self.corpus_train_tokens =
+                        tk.count_corpus_tokens(&ds.train_docs, self.cfg.tokenizer.add_bos_eos);
+                    self.corpus_val_tokens =
+                        tk.count_corpus_tokens(&ds.val_docs, self.cfg.tokenizer.add_bos_eos);
+                }
+                let kept = ds.total_kept();
+                let short: String = sha.chars().take(12).collect();
+                self.dataset = Some(ds);
+                self.banner = Some((true, format!("Loaded saved bundle {short} ({kept} docs).")));
+                self.refresh_data_token_preview();
+            }
+            Message::DeletePreparedDataset(sha) => {
+                let slug = self.prepared_slug();
+                match delete_prepared_dataset(&slug, &sha) {
+                    Ok(()) => {
+                        self.prepared_datasets.retain(|d| d.bundle_sha256 != sha);
+                        self.banner = Some((true, "Saved bundle deleted.".to_owned()));
+                    }
+                    Err(e) => self.banner = Some((false, e)),
+                }
             }
 
             // Stage 03: Architecture (Model Category -> Subcategory + Active Ratio Sizing)

@@ -73,6 +73,10 @@ pub enum Message {
     EditMaxChars(String),
     EditMaxRemoteRows(String),
     PrepareDataset,
+    /// Ready step: load a previously saved prepared bundle for this model.
+    UsePreparedDataset(String),
+    /// Ready step: delete a saved prepared bundle for this model.
+    DeletePreparedDataset(String),
     RemoteDatasetLoaded(Result<PreparedDataset, String>),
 
     // Stage 02: Tokenizer & Side-by-Side Arena

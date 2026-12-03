@@ -6,11 +6,13 @@ pub mod builtin;
 pub mod combiner;
 pub mod connectors;
 pub mod inspector;
+pub mod prepared;
 
 pub(crate) use self::builtin::*;
 pub use self::combiner::*;
 pub use self::connectors::*;
 pub use self::inspector::*;
+pub use self::prepared::*;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EntryDatasetStats {
