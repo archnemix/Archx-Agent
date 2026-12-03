@@ -16,6 +16,7 @@ use crate::engine::rng::PrngAlgorithm;
 use crate::labs::LabId;
 use crate::pipeline::stages::DataStep;
 use crate::telemetry::TelemetryMode;
+use crate::tokenizer::TokenPreviewMode;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -25,6 +26,10 @@ pub enum Message {
     SelectStage(PipelineStage),
     /// Data Studio: switch the active step (Sources / Mix / Tokenize / Ready).
     SelectDataStep(DataStep),
+    /// Tokenizer sample card: switch its source (typed text vs. a mix document).
+    TokenPreviewModeChanged(TokenPreviewMode),
+    /// Tokenizer sample card: cycle to the next document in the prepared mix.
+    NextDataPreviewDoc,
     /// Switch the active Model Lab context (drives corpus priority, defaults, metrics).
     SelectLab(LabId),
     /// Lab home: open a lab — sets the context (with its defaults) and reveals the pipeline.

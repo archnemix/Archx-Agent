@@ -109,6 +109,32 @@ pub struct TokenPreview {
     pub chars_per_token: f32,
 }
 
+/// Which text the Tokenizer sample card tokenizes: hand-typed text, or a
+/// document from the prepared mix (the "what will the model actually see" view).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TokenPreviewMode {
+    #[default]
+    Typed,
+    DataDoc,
+}
+
+/// Tokenization preview of one document from the prepared mix.
+#[derive(Debug, Clone, Default)]
+pub struct DataTokenPreview {
+    /// 0-based index within `PreparedDataset::train_docs`.
+    pub doc_index: usize,
+    /// Character count of the whole document.
+    pub doc_chars: usize,
+    /// Train documents in the mix that can be cycled through.
+    pub doc_count: usize,
+    /// First ~110 characters of the document, for display.
+    pub excerpt: String,
+    /// True when the document is longer than the encoded sample.
+    pub truncated: bool,
+    /// Tokens for the first ~240 characters of the document.
+    pub preview: TokenPreview,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::config::{DigitPolicy, TokenizerConfig};

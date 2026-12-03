@@ -30,7 +30,10 @@ use crate::hardware::{
 use crate::repro::{GenesisStateReport, build_and_inspect_genesis, export_provenance_and_genesis};
 use crate::rng::roll_os_entropy_seed;
 use crate::telemetry::{NeuralSnapshot, StepPoint, TelemetryMode};
-use crate::tokenizer::{LabTokenizer, TokenPreview, TokenizerArenaRow, run_tokenizer_arena};
+use crate::tokenizer::{
+    DataTokenPreview, LabTokenizer, TokenPreview, TokenPreviewMode, TokenizerArenaRow,
+    run_tokenizer_arena,
+};
 use crate::trainer::{
     GenerationEvent, TrainControl, TrainEvent, clear_resume_state,
     execute_training_pipeline_with_resume, generate_from_checkpoint, load_resume_state,
@@ -319,6 +322,10 @@ pub struct App {
     pub tokenizer: Option<LabTokenizer>,
     pub tokenizer_sample: String,
     pub tokenizer_preview: TokenPreview,
+    /// Source of the Tokenizer sample card: typed text or a prepared-mix document.
+    pub token_preview_mode: TokenPreviewMode,
+    /// Current "From your data" token preview (valid only in `DataDoc` mode).
+    pub data_token_preview: Option<DataTokenPreview>,
     pub model_name_input: String,
 
     // Live training state
@@ -548,6 +555,8 @@ impl App {
             tokenizer: initial_tk,
             tokenizer_sample: sample_text,
             tokenizer_preview: initial_preview,
+            token_preview_mode: TokenPreviewMode::Typed,
+            data_token_preview: None,
             model_name_input: model_name_seed,
             training_busy: false,
             training_paused: false,
@@ -994,7 +1003,48 @@ impl App {
         }
         self.sync_text_inputs();
         self.sync_active_run_record();
+        self.refresh_data_token_preview();
         Ok(())
+    }
+
+    /// (Re)computes the "From your data" token preview for the current document,
+    /// or clears it when there is no tokenizer or no prepared mix to preview.
+    fn refresh_data_token_preview(&mut self) {
+        if self.token_preview_mode != TokenPreviewMode::DataDoc {
+            self.data_token_preview = None;
+            return;
+        }
+        // Read everything we need from the dataset + tokenizer up front, so the
+        // borrows are over before we write the preview back.
+        let (doc_index, doc_chars, doc_count, excerpt, truncated, preview) =
+            match (self.dataset.as_ref(), self.tokenizer.as_ref()) {
+                (Some(ds), Some(tk)) if !ds.train_docs.is_empty() => {
+                    let cur = self
+                        .data_token_preview
+                        .as_ref()
+                        .map(|p| p.doc_index)
+                        .filter(|i| *i < ds.train_docs.len())
+                        .unwrap_or(0);
+                    let doc = &ds.train_docs[cur];
+                    let chars = doc.chars().count();
+                    let sample: String = doc.chars().take(240).collect();
+                    let ex: String = doc.chars().take(110).collect();
+                    let preview = tk.preview_text(&sample);
+                    (cur, chars, ds.train_docs.len(), ex, chars > 240, preview)
+                }
+                _ => {
+                    self.data_token_preview = None;
+                    return;
+                }
+            };
+        self.data_token_preview = Some(DataTokenPreview {
+            doc_index,
+            doc_chars,
+            doc_count,
+            excerpt,
+            truncated,
+            preview,
+        });
     }
 
     fn launch_training_task(&mut self, resume_from_disk: bool) -> Task<Message> {
@@ -1731,6 +1781,7 @@ impl App {
                         }
                         self.sync_text_inputs();
                         self.sync_active_run_record();
+                        self.refresh_data_token_preview();
                     }
                     Err(err) => {
                         self.log_event("dataset-error", &err);
@@ -1865,6 +1916,7 @@ impl App {
                         self.banner = Some((true, summary));
                         self.sync_text_inputs();
                         self.sync_active_run_record();
+                        self.refresh_data_token_preview();
                     }
                     Err(err) => {
                         self.log_event("tokenizer-error", &err);
@@ -1909,6 +1961,29 @@ impl App {
                 if let Some(tk) = &self.tokenizer {
                     self.tokenizer_preview = tk.preview_text(&self.tokenizer_sample);
                 }
+            }
+            Message::TokenPreviewModeChanged(mode) => {
+                self.token_preview_mode = mode;
+                self.refresh_data_token_preview();
+            }
+            Message::NextDataPreviewDoc => {
+                let Some(ds) = self.dataset.as_ref() else {
+                    return Task::none();
+                };
+                let len = ds.train_docs.len();
+                if len == 0 {
+                    return Task::none();
+                }
+                let cur = self
+                    .data_token_preview
+                    .as_ref()
+                    .map(|p| p.doc_index)
+                    .unwrap_or(0)
+                    .min(len - 1);
+                let next = if cur + 1 < len { cur + 1 } else { 0 };
+                self.data_token_preview =
+                    Some(DataTokenPreview { doc_index: next, ..DataTokenPreview::default() });
+                self.refresh_data_token_preview();
             }
 
             // Stage 03: Architecture (Model Category -> Subcategory + Active Ratio Sizing)

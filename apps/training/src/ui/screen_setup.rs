@@ -20,6 +20,7 @@ use crate::config::{
 use crate::dataset::format_dataset_bytes;
 use crate::hardware::compute_workload_tiers;
 use crate::rng::PrngAlgorithm;
+use crate::tokenizer::TokenPreviewMode;
 use crate::views::{
     banner_notice, disclosure_row, group_footer, group_title, grouped_card, metric_strip,
     group_title_help, picker_row, picker_row_gated, pill_choice_row, pill_choice_row_dyn,
@@ -854,6 +855,72 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
         space().height(0).into()
     };
 
+    let sample_body: Element<'_, Message> = if app.token_preview_mode == TokenPreviewMode::DataDoc {
+        match app.data_token_preview.as_ref() {
+            None => {
+                let hint = if app.tokenizer.is_none() {
+                    "Build the vocabulary above first — then you can preview exactly what the model will see.".to_owned()
+                } else {
+                    "Prepare your data in step ① first — then any document from your mix can be previewed here.".to_owned()
+                };
+                text(hint).size(12).color(style::GREY).into()
+            }
+            Some(p) => {
+                let tok_str: String = p
+                    .preview
+                    .tokens
+                    .iter()
+                    .take(24)
+                    .map(|(_, tok)| format!("[{tok}]"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                column![
+                    text(format!("“{}{}”", p.excerpt, if p.truncated { "…" } else { "" }))
+                        .size(12)
+                        .color(style::GREY),
+                    text(tok_str).size(12).color(style::WHITE),
+                    stat_row(
+                        "Document",
+                        format!(
+                            "doc {} of {} · {} chars{}",
+                            p.doc_index + 1,
+                            p.doc_count,
+                            format_count(p.doc_chars),
+                            if p.truncated { " · first 240 shown" } else { "" }
+                        ),
+                    ),
+                    stat_row(
+                        "Sample tokens",
+                        format!(
+                            "{} tok · {:.2} ch/tok",
+                            p.preview.tokens.len(),
+                            p.preview.chars_per_token
+                        ),
+                    ),
+                    action_row(
+                        "Browse",
+                        format!("{} train documents in the mix", p.doc_count),
+                        "Next ▸",
+                        Some(Message::NextDataPreviewDoc),
+                    ),
+                ]
+                .spacing(10)
+                .into()
+            }
+        }
+    } else {
+        column![
+            text_input("Sample text…", &app.tokenizer_sample)
+                .on_input(Message::EditTokenizerSample)
+                .padding([7, 10])
+                .size(13)
+                .style(style::composer_input),
+            text(tokens_str).size(12).color(style::GREY),
+        ]
+        .spacing(10)
+        .into()
+    };
+
     column![
         column![
             group_title_help("Tokenizer", DocsTopic::Tokenizers),
@@ -885,12 +952,22 @@ fn vocab_tab(app: &App) -> Element<'_, Message> {
             group_title("Sample"),
             surface_card(
                 column![
-                    text_input("Sample text…", &app.tokenizer_sample)
-                        .on_input(Message::EditTokenizerSample)
-                        .padding([7, 10])
-                        .size(13)
-                        .style(style::composer_input),
-                    text(tokens_str).size(12).color(style::GREY),
+                    pill_choice_row(
+                        "Source",
+                        vec![
+                            (
+                                "Typed text",
+                                app.token_preview_mode == TokenPreviewMode::Typed,
+                                Message::TokenPreviewModeChanged(TokenPreviewMode::Typed),
+                            ),
+                            (
+                                "From your data",
+                                app.token_preview_mode == TokenPreviewMode::DataDoc,
+                                Message::TokenPreviewModeChanged(TokenPreviewMode::DataDoc),
+                            ),
+                        ],
+                    ),
+                    sample_body,
                 ]
                 .spacing(10),
             ),
