@@ -1755,6 +1755,41 @@ fn capacity_card(app: &App) -> Element<'_, Message> {
     .spacing(6))
 }
 
+/// Optimization self-test: one click verifies the active threads, batch and
+/// memory fit this machine; results render as plain-English checks.
+fn self_test_card(app: &App) -> Element<'_, Message> {
+    let (sub, btn) = match &app.self_test_report {
+        None => (
+            "Check that the active threads, batch and memory fit this machine".to_owned(),
+            "Run",
+        ),
+        Some(r) => {
+            let bad = r.checks.iter().filter(|c| !c.ok).count();
+            if bad == 0 {
+                ("All checks passed on this machine".to_owned(), "Re-run")
+            } else {
+                (format!("{bad} check(s) need attention"), "Re-run")
+            }
+        }
+    };
+    let mut rows: Vec<Element<'_, Message>> =
+        vec![action_row("Self-test", sub, btn, Some(Message::RunOptimizationSelfTest))];
+    if let Some(r) = &app.self_test_report {
+        for c in &r.checks {
+            rows.push(stat_row(
+                c.label,
+                format!("{} {}", if c.ok { "✓" } else { "⚠" }, c.detail),
+            ));
+        }
+    }
+    column![
+        group_title_help("Optimization Self-Test", DocsTopic::HardwareModes),
+        grouped_card(rows),
+    ]
+    .spacing(6)
+    .into()
+}
+
 fn hardware_tab(app: &App) -> Element<'_, Message> {
     let hw = &app.live_hardware;
     let exec = &app.cfg.hardware_exec;
@@ -1903,28 +1938,32 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         "CPU resources \u{2014} shared by tokenizing, benchmarking & training",
         resource_choices,
     ));
-    compute_rows.push(stepper_row(
+    compute_rows.push(stepper_row_help(
         "CPU Threads",
         app.cfg.hyper.compute_threads.to_string(),
         Message::AdjustComputeThreads(-1),
         Message::AdjustComputeThreads(1),
+        DocsTopic::HardwareModes
     ));
-    compute_rows.push(stepper_row(
+    compute_rows.push(stepper_row_help(
         "Micro-Batch Size",
         app.cfg.hyper.batch_size.to_string(),
         Message::AdjustBatchSize(-1),
         Message::AdjustBatchSize(1),
+        DocsTopic::HardwareModes
     ));
-    compute_rows.push(stepper_row(
+    compute_rows.push(stepper_row_help(
         "Grad Accumulation",
         format!("{}×", app.cfg.hyper.grad_accum_steps),
         Message::AdjustGradAccum(-1),
         Message::AdjustGradAccum(1),
+        DocsTopic::OptionTradeoffs
     ));
-    compute_rows.push(toggle_row(
+    compute_rows.push(toggle_row_help(
         "Activation Memory Slicing",
         exec.activation_checkpointing,
         Message::ToggleActivationCheckpointing,
+        DocsTopic::OptionTradeoffs
     ));
 
     let adv: Element<'_, Message> = if app.advanced_open {
@@ -1937,7 +1976,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
             ),
         ];
         if has_real_gpu {
-            adv_rows.push(pill_choice_row(
+            adv_rows.push(pill_choice_row_help(
                 "Precision",
                 vec![
                     (
@@ -1956,12 +1995,14 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
                         Message::SelectPrecisionMode(PrecisionMode::Fp16Wgsl),
                     ),
                 ],
+                DocsTopic::HardwareModes
             ));
         }
-        adv_rows.push(toggle_row(
+        adv_rows.push(toggle_row_help(
             "Tile-Align Vocab",
             exec.pad_vocab_for_hardware,
             Message::ToggleHardwareVocabPad,
+            DocsTopic::OptionTradeoffs
         ));
         adv_rows.push(action_row(
             "Hardware Rescan",
@@ -2006,6 +2047,7 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         capacity_card(app),
         scenario_card(app),
         column![group_title_help("Execution Tuning", DocsTopic::OptionTradeoffs), grouped_card(compute_rows)].spacing(6),
+        self_test_card(app),
         bench_card(app),
         row![
             disclosure_row("Advanced", app.advanced_open, Message::ToggleAdvancedOptions),

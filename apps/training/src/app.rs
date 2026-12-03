@@ -26,7 +26,7 @@ use crate::dataset::{
 };
 use crate::hardware::{
     ComputeBenchmarkReport, HardwareProfile, OptimizationPlan, ReferenceHardwarePreset,
-    apply_workload_mode, run_live_compute_benchmark,
+    apply_workload_mode, run_live_compute_benchmark, run_optimization_self_test,
 };
 use crate::repro::{GenesisStateReport, build_and_inspect_genesis, export_provenance_and_genesis};
 use crate::rng::roll_os_entropy_seed;
@@ -296,6 +296,8 @@ pub struct App {
     pub hardware: HardwareProfile,
     pub optimization_plan: OptimizationPlan,
     pub compute_benchmark: Option<ComputeBenchmarkReport>,
+    /// Latest optimization self-test result (threads / batch / memory / throughput).
+    pub self_test_report: Option<crate::hardware::OptimizationSelfTestReport>,
     pub tokenizer_arena: Vec<TokenizerArenaRow>,
     pub genesis_report: Option<GenesisStateReport>,
 
@@ -535,6 +537,7 @@ impl App {
             hardware,
             optimization_plan,
             compute_benchmark: None,
+            self_test_report: None,
             tokenizer_arena: initial_arena,
             genesis_report: initial_genesis,
             bench_busy: false,
@@ -2823,6 +2826,21 @@ impl App {
             }
 
             // Stage 05: Seed Hierarchy, Provenance & Genesis Random State Lab
+            Message::RunOptimizationSelfTest => {
+                let report =
+                    run_optimization_self_test(&self.live_hardware, &self.cfg, self.compute_benchmark.as_ref());
+                let bad = report.checks.iter().filter(|c| !c.ok).count();
+                self.self_test_report = Some(report);
+                self.banner = Some((
+                    bad == 0,
+                    if bad == 0 {
+                        "Self-test passed — the active settings fit this machine.".to_owned()
+                    } else {
+                        format!("Self-test: {bad} check(s) need attention (see the card).")
+                    },
+                ));
+            }
+
             Message::SelectPrngAlgorithm(algo) => {
                 self.cfg.seeds.algorithm = algo;
                 self.cfg.model.prng_algorithm = algo;

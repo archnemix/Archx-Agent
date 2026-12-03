@@ -3,6 +3,7 @@
 //! Pipeline: prepare data (sources with previews, single-format conversion, modality-tagged items, saved per-model bundles, tokenizing with a live sample) -> train a named model (benchmark-informed
 //! settings, per-setting inline `?` -> Docs detail, checkpoint policy, live telemetry) -> benchmark -> estimate -> playground.
 //! Every long-running process shares one CPU resource budget (Low/Medium/High/Max).
+//! An optimization self-test verifies the active threads, batch and memory fit this machine.
 //! Data sources can be previewed (splits, fields, sample) before downloading.
 
 pub mod app;

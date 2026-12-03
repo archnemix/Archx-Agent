@@ -196,6 +196,8 @@ pub enum Message {
     ApplyHardwareOptimizationPlan,
     ExportOptimizationScript,
     RunComputeBenchmark,
+    /// Hardware tab: check that the active threads/batch/memory fit this machine.
+    RunOptimizationSelfTest,
 
     // Stage 05: Seed Hierarchy, Hardware Provenance & Initial Random State (Genesis) Lab
     SelectPrngAlgorithm(PrngAlgorithm),

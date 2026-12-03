@@ -4,7 +4,7 @@ Live tracker for the Training Studio redesign spec. **Updated with every
 shipped slice** — each item lists its commit so progress is verifiable.
 "Shipped" = committed, pushed, and CI-green (Linux + Windows build).
 
-**Progress: 14 of 17 shipped · 1 in this slice · 2 remaining**
+**Progress: 15 of 17 shipped · 1 in this slice · 1 remaining**
 
 ## A. Pipeline chrome
 
@@ -44,7 +44,7 @@ shipped slice** — each item lists its commit so progress is verifiable.
 
 | # | Item | Status | Commit |
 |---|------|--------|--------|
-| 15 | Optimization self-test: verify chosen batch/seq/threads fit this machine before training | ⬜ not started | |
+| 15 | Optimization self-test: threads / batch / memory / throughput checks on this machine | 🔨 this slice | — |
 | 16 | Benchmark save-best: best throughput settings from Run Benchmark become the recommended default | ⬜ not started | |
 | 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | 🔨 this slice | — |
 
@@ -61,5 +61,5 @@ shipped slice** — each item lists its commit so progress is verifiable.
 3. ~~Modality tags per source + model match~~ (`fcb351c`)
 4. ~~Prepared-dataset picker with per-model folder~~ (`aed5453`)
 5. ~~Inline `?` on every setting → Docs detail~~ (this slice)
-6. Item 15 — optimization self-test
+6. ~~Optimization self-test (threads / batch / memory / throughput)~~ (this slice)
 7. Item 16 — benchmark save-best

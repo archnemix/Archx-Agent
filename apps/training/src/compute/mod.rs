@@ -128,6 +128,144 @@ pub struct WorkloadTierSpec {
     pub est_duration_secs: f64,
 }
 
+/// One plain-English check from the optimization self-test.
+pub struct SelfTestCheck {
+    pub label: &'static str,
+    /// `true` = pass, `false` = needs attention.
+    pub ok: bool,
+    pub detail: String,
+}
+
+/// The result of the optimization self-test: do the selected threads, batch
+/// and memory settings fit on this machine?
+pub struct OptimizationSelfTestReport {
+    pub checks: Vec<SelfTestCheck>,
+    pub ran_at_unix: u64,
+}
+
+impl OptimizationSelfTestReport {
+    pub fn all_pass(&self) -> bool {
+        self.checks.iter().all(|c| c.ok)
+    }
+}
+
+/// Runs the optimization self-test against the live hardware: thread budget
+/// vs. cores, batch vs. the benchmarked tier, peak RAM vs. available RAM, and
+/// a throughput sanity line for the planned steps.
+pub fn run_optimization_self_test(
+    hw: &HardwareProfile,
+    cfg: &RunConfig,
+    bench: Option<&ComputeBenchmarkReport>,
+) -> OptimizationSelfTestReport {
+    let [idle, light, heavy] = compute_workload_tiers(hw, cfg, bench);
+    let active = match cfg.hardware_exec.workload_mode {
+        WorkloadMode::Idle => idle,
+        WorkloadMode::LightWork => light,
+        WorkloadMode::HeavyWork => heavy,
+        WorkloadMode::Custom => light,
+    };
+    let cores = hw.cpu.logical_cores.max(1);
+    let available_mb = hw.memory.available_ram_mb as f64;
+    let mut checks = Vec::new();
+
+    // Threads: the active workload's thread count must fit the core count.
+    checks.push(SelfTestCheck {
+        label: "Threads",
+        ok: active.threads <= cores,
+        detail: if active.threads <= cores {
+            format!("{} threads on {} cores — within the machine's budget.", active.threads, cores)
+        } else {
+            format!(
+                "{} threads on {} cores — oversubscribed; expect scheduling churn.",
+                active.threads, cores
+            )
+        },
+    });
+
+    // Batch: selected micro-batch vs. the tier's benchmarked batch.
+    let batch = cfg.hyper.batch_size.max(1);
+    checks.push(SelfTestCheck {
+        label: "Batch",
+        ok: batch <= active.batch_size,
+        detail: if batch <= active.batch_size {
+            format!(
+                "batch {} (tier benchmarked at {}) — inside the measured envelope.",
+                batch, active.batch_size
+            )
+        } else {
+            format!(
+                "batch {} exceeds the benchmarked tier batch {} — expect slower steps and higher RAM.",
+                batch, active.batch_size
+            )
+        },
+    });
+
+    // Memory: predicted peak training RAM vs. available host RAM.
+    let peak_mb = cfg.predict_sizes().peak_train_ram_mb;
+    let (mem_ok, mem_detail) = if available_mb <= 0.0 {
+        (
+            true,
+            "Could not read available RAM — assuming there is enough.".to_owned(),
+        )
+    } else if peak_mb <= available_mb * 0.85 {
+        (
+            true,
+            format!(
+                "peak {:.1} MB of {:.1} GB available ({:.0}%).",
+                peak_mb,
+                available_mb / 1024.0,
+                peak_mb / available_mb * 100.0
+            ),
+        )
+    } else {
+        (
+            false,
+            format!(
+                "peak {:.1} MB vs. {:.1} GB available ({:.0}%) — will likely run out of memory; reduce batch or model size.",
+                peak_mb,
+                available_mb / 1024.0,
+                peak_mb / available_mb * 100.0
+            ),
+        )
+    };
+    checks.push(SelfTestCheck { label: "Memory", ok: mem_ok, detail: mem_detail });
+
+    // Throughput: sanity line for the planned steps.
+    let steps = cfg.hyper.total_steps.max(1);
+    let tps = active.est_tokens_per_sec.max(1.0);
+    let secs = (steps as f64 / tps).max(0.0);
+    let secs_str = if secs < 60.0 {
+        format!("{secs:.0} s")
+    } else if secs < 3600.0 {
+        format!("{:.1} min", secs / 60.0)
+    } else {
+        format!("{:.1} h", secs / 3600.0)
+    };
+    checks.push(SelfTestCheck {
+        label: "Throughput",
+        ok: true,
+        detail: if bench.is_some() {
+            format!(
+                "≈ {} tok/s (measured) — {} steps in about {}.",
+                crate::config::format_count(tps as usize),
+                steps,
+                secs_str
+            )
+        } else {
+            format!(
+                "≈ {} tok/s (analytical estimate) — run the benchmark above to verify.",
+                crate::config::format_count(tps as usize)
+            )
+        },
+    });
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    OptimizationSelfTestReport { checks, ran_at_unix: now }
+}
+
 /// Result of running a live CPU (3-tier thread sweep) and real-GPU tiled matrix multiplication benchmark.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComputeBenchmarkReport {
