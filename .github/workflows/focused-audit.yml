@@ -1,0 +1,27 @@
+name: Focused checklist audit
+on:
+  push:
+    branches: [arena/53d9bc26-archx-agent]
+    paths: ['.github/workflows/focused-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux build libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libwayland-dev libasound2-dev
+      - name: Run focused regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked -p archx-agent failing_model_probe_deselects_only_the_failed_model
+          cargo test --locked -p archx-agent provider_counts_show_loading_error_and_ignore_stale_responses
+          cargo test --locked -p archx-agent free_tier_search_groups_all_matching_providers_and_models
+          cargo test --locked -p archx-shared parses_plain_and_code_model_names_without_treating_other_tables_as_models
+          cargo test --locked -p archx-agent personalisation_is_saved_and_prefix_is_only_for_chat_requests
+          cargo test --locked -p archx-agent memory_subpage_navigation_keeps_runtime_under_memory
+          cargo test --locked -p archx-agent debug_help_is_acknowledged_once_and_can_be_reopened
+          cargo test --locked -p archx-agent synthetic_chat_render_cache_releases_on_real_stage_transition
