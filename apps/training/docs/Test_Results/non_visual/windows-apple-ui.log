@@ -64,7 +64,7 @@ COMMAND: cargo test -p archx-training --locked
    [1m[96m|[0m
    [1m[96m= [0m[1m[97mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
               found struct `[1m[35miced::widget::Button<'_, message::Message>[0m`
-   [1m[96m= [0m[1m[97mnote[0m: the full name for the type has been written to 'D:\a\Archx-Agent\Archx-Agent\target\debug\build\archx-training/c313e56e3fd22b51\out\archx_training-c313e56e3fd22b51.long-type-6098361770291033984.txt'
+   [1m[96m= [0m[1m[97mnote[0m: the full name for the type has been written to 'D:\a\Archx-Agent\Archx-Agent\target\debug\build\archx-training/c313e56e3fd22b51\out\archx_training-c313e56e3fd22b51.long-type-5203872595492106254.txt'
    [1m[96m= [0m[1m[97mnote[0m: consider using `--verbose` to print the full type name to the console
 [1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Button<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
    [1m[96m|[0m
@@ -87,16 +87,29 @@ COMMAND: cargo test -p archx-training --locked
    [1m[96m|[0m
    [1m[96m= [0m[1m[97mnote[0m: expected struct `[1m[35miced_c...erer>>[0m`
               found struct `[1m[35miced::widget::Button<'_, message::Message>[0m`
-   [1m[96m= [0m[1m[97mnote[0m: the full name for the type has been written to 'D:\a\Archx-Agent\Archx-Agent\target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.long-type-3277480441545545404.txt'
+   [1m[96m= [0m[1m[97mnote[0m: the full name for the type has been written to 'D:\a\Archx-Agent\Archx-Agent\target\debug\build\archx-training/23684ba5dbe419f4\out\archx_training-23684ba5dbe419f4.long-type-31499950272571985.txt'
    [1m[96m= [0m[1m[97mnote[0m: consider using `--verbose` to print the full type name to the console
 [1m[96mhelp[0m: call `Into::into` on this expression to convert `iced::widget::Button<'_, message::Message>` into `iced_core::element::Element<'static, message::Message, Theme, iced_renderer::fallback::Renderer<iced_wgpu::Renderer, iced_tiny_skia::Renderer>>`
    [1m[96m|[0m
 [1m[96m98[0m [1m[96m| [0m    .style(style::ghost_button)[92m.into()[0m
    [1m[96m|[0m                                [92m+++++++[0m
 
-[1m[97mFor more information about this error, try `rustc --explain E0308`.[0m
+[1m[91merror[E0502][0m[1m[97m: cannot borrow `*self` as mutable because it is also borrowed as immutable[0m
+    [1m[96m--> [0mapps\training\src\app.rs:2855:17
+     [1m[96m|[0m
+[1m[96m2844[0m [1m[96m|[0m                 let Some(rep) = self.compute_benchmark.as_ref() else {
+     [1m[96m|[0m                                 [1m[96m----------------------[0m [1m[96mimmutable borrow occurs here[0m
+[1m[96m...[0m
+[1m[96m2855[0m [1m[96m|[0m                 self.sync_active_run_record();
+     [1m[96m|[0m                 [1m[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m [1m[91mmutable borrow occurs here[0m
+[1m[96m...[0m
+[1m[96m2861[0m [1m[96m|[0m                         rep.best_gflops()
+     [1m[96m|[0m                         [1m[96m---[0m [1m[96mimmutable borrow later used here[0m
+
+[1m[97mSome errors have detailed explanations: E0308, E0502.[0m
+[1m[97mFor more information about an error, try `rustc --explain E0308`.[0m
 [1m[93mwarning[0m: `archx-training` (lib) generated 1 warning
-[1m[91merror[0m: could not compile `archx-training` (lib) due to 1 previous error; 1 warning emitted
+[1m[91merror[0m: could not compile `archx-training` (lib) due to 2 previous errors; 1 warning emitted
 [1m[93mwarning[0m: build failed, waiting for other jobs to finish...
 [1m[93mwarning[0m: `archx-training` (lib test) generated 1 warning (1 duplicate)
-[1m[91merror[0m: could not compile `archx-training` (lib test) due to 1 previous error; 1 warning emitted
+[1m[91merror[0m: could not compile `archx-training` (lib test) due to 2 previous errors; 1 warning emitted
