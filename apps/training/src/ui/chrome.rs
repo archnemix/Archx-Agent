@@ -96,6 +96,7 @@ pub fn help_button(topic: DocsTopic) -> Element<'static, Message> {
     .padding(0)
     .on_press(Message::OpenDocsTopic(topic))
     .style(style::ghost_button)
+    .into()
 }
 
 pub fn group_title_help(title: &'static str, topic: DocsTopic) -> Element<'static, Message> {
