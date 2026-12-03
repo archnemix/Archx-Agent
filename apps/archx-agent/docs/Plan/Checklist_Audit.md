@@ -5,7 +5,7 @@ Focused Linux regression run 47123414813 executes eight named tests, not the ful
 | Previously checked item | Audit verdict | Evidence and limits |
 |---|---|---|
 | Deselect failed tested models | Implemented; real-provider interaction unverified | Tests exercise failure selection, unrelated selection and classification in app state. Provider/network failures are not proof a model is invalid; unsent probes stay selected. No test used the user's real account or clicked the UI. |
-| Saved key counts | **Reopened** | Counts come from the vault index, not verification that each indexed secret remains accessible. A partial removal can leave a missing key in that index. Synthetic state tests cannot establish the actual OS vault count. |
+| Saved key counts | **Reopened** | The picker and key list now verify every indexed secret before reporting a number; an inconsistent index returns an error. Synthetic tests passed; verification against a real OS vault remains open. |
 | Grouped free-tier list | Implemented; live end-to-end UI unverified | Parser and search tests pass; the upstream README was inspected. A provider card and dialog are implemented, with stale warnings. No manual interaction or live provider-limit guarantee was tested. |
 | Optional names | Implemented and tested | Persisted values and request-prefix construction pass regression tests; names are disclosed in the UI as sent to the provider. |
 | Explain runtime stages | Implemented; visual review unverified | Four stage labels and their priority are described in source, including fixed rows and cache limitations. Tests cover transitions, not whether every screen size is readable. |

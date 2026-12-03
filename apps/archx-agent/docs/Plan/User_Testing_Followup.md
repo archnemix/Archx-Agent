@@ -31,3 +31,7 @@ Status: in progress. Items remain open until implemented and verified, including
 - The Debug explanation is inside a scrollable region, requires the first acknowledgement, persists it across restart, and can be reopened with Help; layout and interaction on small windows were not verified, so this item is reopened. `debug_help_is_acknowledged_once_and_can_be_reopened` passed on Linux. Detailed request/response capture remains a separate open item.
 - This item is reopened: the available synthetic checks do not cover realistic end-to-end RAM behavior across the full app. `synthetic_chat_render_cache_releases_on_real_stage_transition` exercises 500 synthetic chat turns through actual Settings/Agent transitions, confirming cache release, transcript retention and rebuilding. The existing isolated Linux RSS test measures synthetic allocation but does not promise that RSS will fall after freeing memory. These tests do not validate encrypted storage or total application memory.
 - Windows executable rebuilt in commit `8d576de`. Windows/macOS GUI runs for this pass may still be in progress; this does not imply verification with a real provider account.
+
+## Follow-up on Debug explanation
+
+A persistent first-acknowledgement button was added above the scrollable content, and the dismissal/reopen state regression passed in focused run 47135906350. A short-window screenshot was generated in CI, but artifact download and committing the screenshot failed in this environment, so it has not been visually inspected and the item remains open.
