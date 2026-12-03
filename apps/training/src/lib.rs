@@ -4,6 +4,7 @@
 //! settings, per-setting inline `?` -> Docs detail, checkpoint policy, live telemetry) -> benchmark -> estimate -> playground.
 //! Every long-running process shares one CPU resource budget (Low/Medium/High/Max).
 //! An optimization self-test verifies the active threads, batch and memory fit this machine.
+//! The benchmark's best-throughput tier can be saved as the active workload with one click.
 //! Data sources can be previewed (splits, fields, sample) before downloading.
 
 pub mod app;

@@ -198,6 +198,8 @@ pub enum Message {
     RunComputeBenchmark,
     /// Hardware tab: check that the active threads/batch/memory fit this machine.
     RunOptimizationSelfTest,
+    /// Hardware tab: switch the workload to the best benchmarked tier.
+    UseBestBenchmarkedWorkload,
 
     // Stage 05: Seed Hierarchy, Hardware Provenance & Initial Random State (Genesis) Lab
     SelectPrngAlgorithm(PrngAlgorithm),

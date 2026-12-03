@@ -2840,6 +2840,28 @@ impl App {
                     },
                 ));
             }
+            Message::UseBestBenchmarkedWorkload => {
+                let Some(rep) = self.compute_benchmark.as_ref() else {
+                    return Task::none();
+                };
+                let best = rep.best_workload_mode();
+                self.cfg.hardware_exec.workload_mode = best;
+                apply_workload_mode(
+                    &self.live_hardware,
+                    &mut self.cfg,
+                    self.compute_benchmark.as_ref(),
+                    best,
+                );
+                self.sync_active_run_record();
+                self.banner = Some((
+                    true,
+                    format!(
+                        "Best benchmarked workload saved — {} ({:.1} GF/s) is now active.",
+                        best.label(),
+                        rep.best_gflops()
+                    ),
+                ));
+            }
 
             Message::SelectPrngAlgorithm(algo) => {
                 self.cfg.seeds.algorithm = algo;

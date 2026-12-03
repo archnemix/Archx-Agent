@@ -1819,8 +1819,11 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
                 )
             } else {
                 format!(
-                    "Idle {:.1} · Light {:.1} · Heavy {:.1} GF/s",
-                    b.idle_gflops, b.light_gflops, b.heavy_gflops
+                    "Idle {:.1} · Light {:.1} · Heavy {:.1} GF/s — best: {}",
+                    b.idle_gflops,
+                    b.light_gflops,
+                    b.heavy_gflops,
+                    b.best_workload_mode().label()
                 )
             }
         }
@@ -1834,6 +1837,26 @@ fn hardware_tab(app: &App) -> Element<'_, Message> {
         "Run Benchmark",
         Some(Message::RunComputeBenchmark),
     )];
+
+    // Save-best: the highest-throughput measured tier becomes the active workload.
+    if let Some(b) = &app.compute_benchmark {
+        let best = b.best_workload_mode();
+        let already = exec.workload_mode == best;
+        tier_rows.push(action_row(
+            "Save best",
+            if already {
+                "Active workload is the best benchmarked one ✓".to_owned()
+            } else {
+                format!(
+                    "Switch to {} — {:.1} GF/s, the highest measured",
+                    best.label(),
+                    b.best_gflops()
+                )
+            },
+            if already { "Saved ✓" } else { "Use best" },
+            if already { None } else { Some(Message::UseBestBenchmarkedWorkload) },
+        ));
+    }
 
     for spec in &tiers {
         let selected = exec.workload_mode == spec.mode;

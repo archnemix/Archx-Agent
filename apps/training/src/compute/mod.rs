@@ -294,6 +294,27 @@ pub struct ComputeBenchmarkReport {
     pub note: String,
 }
 
+impl ComputeBenchmarkReport {
+    /// The workload tier that achieved the highest measured throughput.
+    pub fn best_workload_mode(&self) -> WorkloadMode {
+        let i = self.idle_gflops;
+        let l = self.light_gflops;
+        let h = self.heavy_gflops;
+        if i >= l && i >= h {
+            WorkloadMode::Idle
+        } else if l >= i && l >= h {
+            WorkloadMode::LightWork
+        } else {
+            WorkloadMode::HeavyWork
+        }
+    }
+
+    /// Highest measured GF/s across the three tiers.
+    pub fn best_gflops(&self) -> f64 {
+        self.idle_gflops.max(self.light_gflops).max(self.heavy_gflops)
+    }
+}
+
 /// Compact serializable summary embedded inside `TrainingProvenanceBundle`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OptimizationPlanSummary {
