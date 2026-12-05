@@ -184,6 +184,10 @@ jobs:
           ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=tokenize ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-09-tokenize-sample.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
           ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=ready ARCHX_SNAPSHOT_PREPARED_BUNDLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-10-data-ready-picker.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
           for out in apps/training/docs/Test_Results/visual/win-apple-{07-source-preview,08-mix-format-tags,09-tokenize-sample,10-data-ready-picker}.png; do test -s "$out"; done
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_RESUMABLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=train ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-11-train-resume.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_TRAINING_SURFACE=neural ARCHX_TRAINING_STAGE=train ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-12-monitor.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          test -s apps/training/docs/Test_Results/visual/win-apple-11-train-resume.png
+          test -s apps/training/docs/Test_Results/visual/win-apple-12-monitor.png
 
           cp target/release/archx-training.exe apps/training/deliverables/windows/archx-training.exe
           sha256sum apps/training/deliverables/windows/archx-training.exe > apps/training/deliverables/windows/SHA256SUMS.txt
@@ -252,6 +256,10 @@ jobs:
           ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=tokenize ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-10-tokenize-sample.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
           ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=ready ARCHX_SNAPSHOT_PREPARED_BUNDLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-11-data-ready-picker.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
           for out in apps/training/docs/Test_Results/visual/mac-apple-{08-source-preview,09-mix-format-tags,10-tokenize-sample,11-data-ready-picker}.png; do test -s "$out"; done
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_RESUMABLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=train ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-12-train-resume.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_TRAINING_SURFACE=neural ARCHX_TRAINING_STAGE=train ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-13-monitor.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          test -s apps/training/docs/Test_Results/visual/mac-apple-12-train-resume.png
+          test -s apps/training/docs/Test_Results/visual/mac-apple-13-monitor.png
           echo 'PASS: macOS Training Studio screenshots captured'
       - uses: actions/upload-artifact@v4
         with:
