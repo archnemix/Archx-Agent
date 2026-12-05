@@ -1,0 +1,46 @@
+name: Full workspace verification
+on:
+  push:
+    branches: [arena/53d9bc26-archx-agent]
+    paths: ['.github/workflows/full-verification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workspace:
+    name: Workspace tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libasound2-dev xvfb xdotool imagemagick tesseract-ocr
+      - name: Test whole workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --workspace --locked 2>&1 | tee workspace-test.log
+          grep -E '^test result: ok\. [1-9][0-9]* passed' workspace-test.log
+      - name: Test Debug GUI acknowledgement and restart on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p archx-ai-lab
+          mkdir -p audit-output
+          xvfb-run -a -s '-screen 0 1280x900x24' bash .github/scripts/debug-gui-check.sh
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-verification-${{ matrix.os }}
+          path: |
+            workspace-test.log
+            audit-output/*.txt
+            audit-output/*.png
+          if-no-files-found: warn
