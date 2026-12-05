@@ -278,11 +278,13 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'Record macOS Training Studio screenshots and test log'
           for attempt in 1 2 3; do
-            git pull --rebase origin "$branch" && git push origin "HEAD:$branch" && exit 0
-            git rebase --abort >/dev/null 2>&1 || true
-            git fetch origin "$branch"
-            git reset --soft "origin/$branch"
-            git add -A apps/training/docs/Test_Results/non_visual/macos-apple-ui.log apps/training/docs/Test_Results/visual/
+            if git pull --rebase origin "$branch"; then
+              if git push origin "HEAD:$branch"; then exit 0; fi
+            else
+              git rebase --abort >/dev/null 2>&1 || true
+            fi
+            echo "macOS evidence push attempt $attempt lost a race; retrying..."
+            sleep 15
           done
           echo 'Could not record macOS Training Studio evidence after 3 attempts.' >&2
           exit 1
