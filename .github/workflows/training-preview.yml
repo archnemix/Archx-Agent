@@ -80,6 +80,12 @@ jobs:
               ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
             test -s "$out"
           done
+          echo 'PASS: Linux Training Studio screenshots captured'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: training-linux-visual
+          path: apps/training/docs/Test_Results/visual/apple-*.png
+          if-no-files-found: error
       - name: Commit Linux test logs and screenshots
         if: always()
         shell: bash
@@ -173,6 +179,11 @@ jobs:
           sha256sum apps/training/deliverables/windows/archx-training.exe > apps/training/deliverables/windows/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
+          name: training-windows-visual
+          path: apps/training/docs/Test_Results/visual/win-apple-*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
           name: archx-training-windows-exe
           path: |
             apps/training/deliverables/windows/archx-training.exe
@@ -185,3 +196,64 @@ jobs:
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
           git add -A apps/training/docs/Test_Results/ apps/training/deliverables/windows/
           git diff --cached --quiet || (git commit -m 'Publish standalone Windows archx-training.exe and visual validation' && git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}")
+
+
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test, build, and capture equivalent native macOS Training Studio screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apps/training/docs/Test_Results/{non_visual,visual}
+          (
+            echo 'COMMAND: cargo test --workspace --locked'
+            cargo test --workspace --locked
+            echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
+            CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
+          ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/macos-apple-ui.log
+          for spec in \
+            "mac-apple-01-train-launch:pipeline:train" \
+            "mac-apple-02-setup-data:pipeline:data" \
+            "mac-apple-03-setup-model:pipeline:architecture" \
+            "mac-apple-04-setup-hardware:pipeline:hardware" \
+            "mac-apple-05-docs-guide:docs:train" \
+            "mac-apple-06-playground:playground:train" \
+            "mac-apple-07-monitor:neural:train"; do
+            IFS=":" read -r slug surf stg <<< "$spec"
+            out="apps/training/docs/Test_Results/visual/${slug}.png"
+            ARCHX_SNAPSHOT_SIZE=wide \
+              ARCHX_SNAPSHOT_MULTI_DATA=1 \
+              ARCHX_UI_MODE=normal \
+              ARCHX_TRAINING_SURFACE="$surf" \
+              ARCHX_TRAINING_STAGE="$stg" \
+              ARCHX_SNAPSHOT="$out" \
+              ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+            test -s "$out"
+          done
+          echo 'PASS: macOS Training Studio screenshots captured'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: training-macos-visual
+          path: apps/training/docs/Test_Results/visual/mac-apple-*.png
+          if-no-files-found: error
+      - name: Record macOS test log
+        if: always()
+        shell: bash
+        run: |
+          git config user.name 'archx-ci[bot]'
+          git config user.email 'archx-ci[bot]@users.noreply.github.com'
+          git add apps/training/docs/Test_Results/non_visual/macos-apple-ui.log
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Record macOS Training Studio validation log'
+          git pull --rebase origin "${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
+
+  real-smol-model-api:
+    uses: ./.github/workflows/smol-wrapper.yml

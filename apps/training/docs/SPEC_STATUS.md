@@ -4,7 +4,7 @@ Live tracker for the Training Studio redesign spec. **Updated with every
 shipped slice** — each item lists its commit so progress is verifiable.
 "Shipped" = committed, pushed, and CI-green (Linux + Windows build).
 
-**Progress: 17 of 17 shipped — the full spec is complete** (final green: `65fca98`, exe `eeb8989`)
+**Progress: 17 of 17 shipped — the full spec is complete** (final green: `65fca98`, exe `eeb8989`; expanded three-OS verification queued in this branch)
 
 ## A. Pipeline chrome
 
@@ -46,7 +46,7 @@ shipped slice** — each item lists its commit so progress is verifiable.
 |---|------|--------|--------|
 | 15 | Optimization self-test: threads / batch / memory / throughput checks on this machine | ✅ shipped | `0c0bab0` |
 | 16 | Benchmark save-best: best benchmarked tier shown + one-click 'Use best' applies it | ✅ shipped | `65fca98` |
-| 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | 🔨 this slice | — |
+| 17 | Inline `?` beside every setting → Docs detail (self-explaining settings) | ✅ shipped | `57ad93b` |
 
 ## Acceptance
 

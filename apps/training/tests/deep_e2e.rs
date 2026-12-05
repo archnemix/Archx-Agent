@@ -618,6 +618,56 @@ fn deep_end_to_end_training_proof() {
         last_d
     );
 
+    // ── Phase 8: native ~125K model checkpoint round-trip + inference ────────────────
+    eprintln!("[deep] phase 7: native ~125K model train, store, reload, infer");
+    let mut cfg_e = base_cfg("deep-125k-native", &small_path, &ds_small);
+    cfg_e.model.n_layers = 2;
+    cfg_e.model.d_model = 64;
+    cfg_e.model.n_heads = 4;
+    cfg_e.model.n_kv_heads = 4;
+    cfg_e.model.d_ff = 192;
+    cfg_e.model.vocab_size = 256;
+    cfg_e.model.seq_len = 64;
+    cfg_e.hyper.total_steps = 12;
+    cfg_e.hyper.warmup_steps = 2;
+    cfg_e.hyper.batch_size = 2;
+    cfg_e.hyper.eval_every = 6;
+    let dir_e = root.join("run-125k-native");
+    let params_e = cfg_e.predict_sizes().total_params;
+    assert_eq!(params_e, 123_264, "native smoke model must remain ~125K parameters");
+    let stats_e = run_pipeline(
+        cfg_e.clone(),
+        ds_small.clone(),
+        tk_small.clone(),
+        dir_e.clone(),
+        TelemetryMode::Off,
+        None,
+        false,
+    );
+    assert_eq!(stats_e.steps.len(), 12, "native ~125K model completes all steps");
+    assert!(matches!(stats_e.finished, Some((12, _, false))), "native model reports normal completion");
+    let checkpoint = dir_e.join("latest");
+    let weights = checkpoint.join("model.safetensors");
+    assert!(weights.is_file(), "native model weights are stored in latest/model.safetensors");
+    assert!(std::fs::metadata(&weights).unwrap().len() > 100_000, "native checkpoint weights are non-empty");
+    assert!(dir_e.join("tokenizer.json").is_file(), "the run stores tokenizer.json alongside checkpoint folders");
+    let stop = AtomicBool::new(false);
+    let generated = generate_from_checkpoint(
+        &checkpoint,
+        &[],
+        "the cat waits for",
+        &cfg_e.sampling,
+        0,
+        &stop,
+        |_| {},
+    )
+    .expect("reload native ~125K weights and generate from the stored checkpoint");
+    s!(
+        "[deep] native ~125K round-trip passed: params={params_e}, checkpoint={} bytes, generated_chars={}",
+        std::fs::metadata(&weights).unwrap().len(),
+        generated.chars().count()
+    );
+
     s!(
         "[deep] ALL DEEP E2E PHASES PASSED in {:?}",
         t_all.elapsed()
