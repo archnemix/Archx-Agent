@@ -218,7 +218,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test, build, and capture equivalent native macOS Training Studio screens
@@ -272,11 +273,19 @@ jobs:
         run: |
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
+          branch='${{ github.ref_name }}'
           git add -A apps/training/docs/Test_Results/non_visual/macos-apple-ui.log apps/training/docs/Test_Results/visual/
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'Record macOS Training Studio screenshots and test log'
-          git pull --rebase origin "${{ github.ref_name }}"
-          git push origin "HEAD:${{ github.ref_name }}"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$branch" && git push origin "HEAD:$branch" && exit 0
+            git rebase --abort >/dev/null 2>&1 || true
+            git fetch origin "$branch"
+            git reset --soft "origin/$branch"
+            git add -A apps/training/docs/Test_Results/non_visual/macos-apple-ui.log apps/training/docs/Test_Results/visual/
+          done
+          echo 'Could not record macOS Training Studio evidence after 3 attempts.' >&2
+          exit 1
 
   real-smol-model-api:
     uses: ./.github/workflows/smol-wrapper.yml
