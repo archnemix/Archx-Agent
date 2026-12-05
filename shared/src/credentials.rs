@@ -75,7 +75,7 @@ pub enum VaultError {
 impl VaultError {
     pub fn message(self) -> &'static str {
         match self {
-            Self::Unavailable => "The OS credential store is unavailable or locked. No key was saved.",
+            Self::Unavailable => "The OS credential store is unavailable or locked. Check that it is unlocked and try again.",
             Self::InvalidKey => "Enter a key without whitespace or control characters.",
             Self::IndexCorrupt => "The credential index could not be read safely. No changes were made.",
             Self::MissingKey => "That key is no longer available in the OS credential store.",

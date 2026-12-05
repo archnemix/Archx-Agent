@@ -1047,3 +1047,65 @@ fn saving_other_chats_does_not_replace_their_recorded_model() {
     let stored = archx_shared::transcripts::ChatStore::load().unwrap();
     assert_eq!(stored.get(app.selected_draft).unwrap().model.as_deref(), Some("vendor/one"));
 }
+
+#[test]
+fn single_test_vault_failure_does_not_deselect_an_unattempted_model() {
+    let _dir = ConfigDir::new("single-test-missing-key");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let index = provider.index();
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.catalog_selected[index] = vec!["vendor/one".into()];
+    app.settings.test_busy = true;
+    let mut diagnosis = diagnostics::invalid_input();
+    diagnosis.summary = VaultError::MissingKey.message().into();
+    let failure = Failure { diagnosis, trace: provider_api::Trace::default(), may_have_billed: false };
+    let _ = app.update(Message::AttemptFailed(1, true, Box::new(failure), 1, 0, provider,
+        "vendor/one".into(), vec![], false));
+    assert_eq!(app.settings.chosen[index], Some(0));
+    assert!(app.settings.bulk_selected.contains("vendor/one"));
+    assert_eq!(app.settings.catalog_selected[index], vec!["vendor/one"]);
+    assert!(!app.settings.test_busy);
+    assert!(app.settings.status.contains("not sent"));
+    assert!(app.settings.status.contains("no longer available"));
+}
+
+#[test]
+fn single_test_with_earlier_sent_attempt_is_still_deselected_after_vault_failure() {
+    let _dir = ConfigDir::new("single-test-retry-missing-key");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let index = provider.index();
+    app.settings.bulk_selected.insert("vendor/one".into());
+    app.settings.catalog_selected[index] = vec!["vendor/one".into()];
+    let mut diagnosis = diagnostics::invalid_input();
+    diagnosis.summary = VaultError::MissingKey.message().into();
+    let failure = Failure { diagnosis, trace: provider_api::Trace::default(), may_have_billed: false };
+    let _ = app.update(Message::AttemptFailed(1, true, Box::new(failure), 2, 0, provider,
+        "vendor/one".into(), vec![], true));
+    assert_eq!(app.settings.chosen[index], None);
+    assert!(!app.settings.bulk_selected.contains("vendor/one"));
+    assert!(app.settings.catalog_selected[index].is_empty());
+    assert!(app.settings.status.contains("model deselected"));
+}
+
+#[test]
+fn chat_vault_failure_after_key_selection_restores_the_draft() {
+    let _dir = ConfigDir::new("chat-key-disappeared");
+    let mut app = configured();
+    app.drafts[0].text = "keep this message".into();
+    app.settings.key_ids = vec![7];
+    let id = app.selected_draft;
+    let provider = app.settings.provider;
+    let _ = app.send_chat_with_fresh_keys(false);
+    assert!(app.drafts[0].busy);
+    let mut diagnosis = diagnostics::invalid_input();
+    diagnosis.summary = VaultError::MissingKey.message().into();
+    let failure = Failure { diagnosis, trace: provider_api::Trace::default(), may_have_billed: false };
+    let _ = app.update(Message::AttemptFailed(id, false, Box::new(failure), 1, 0, provider,
+        "vendor/one".into(), vec![], false));
+    assert!(!app.drafts[0].busy);
+    assert_eq!(app.drafts[0].text, "keep this message");
+    assert!(app.drafts[0].turns.is_empty());
+    assert!(app.drafts[0].error.as_deref().unwrap().contains("no longer available"));
+}

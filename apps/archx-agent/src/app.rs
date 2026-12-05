@@ -194,7 +194,7 @@ pub enum Message {
     StopChat,
     ChatResult(u32, Result<SecretReply, Box<Failure>>),
     AttemptDone(u32, bool, Box<AttemptOutcome>),
-    AttemptFailed(u32, bool, Box<Failure>, usize, u64, Provider, String, Vec<(u64, Diagnosis)>),
+    AttemptFailed(u32, bool, Box<Failure>, usize, u64, Provider, String, Vec<(u64, Diagnosis)>, bool),
     ChatProgress(u32, SecretReply),
     ChatScrolled(u32, bool),
     JumpToLatest,
@@ -1137,15 +1137,17 @@ impl App {
                 }
                 return self.update(Message::ChatResult(id, Ok(SecretReply(outcome.reply))));
             }
-            Message::AttemptFailed(id, test, failure, attempts, journal_id, provider, model, failures) => {
+            Message::AttemptFailed(id, test, failure, attempts, journal_id, provider, model, failures, sent_or_unconfirmed) => {
                 let failure = *failure;
-                let tested_model = if test && provider == self.settings.provider { Some(model.clone()) } else { None };
+                let tested_model = if test && sent_or_unconfirmed && provider == self.settings.provider { Some(model.clone()) } else { None };
                 self.fail_attempt(&failure, attempts, journal_id, provider, &model, &failures, test);
                 if test {
                     if let Some(model) = tested_model { self.deselect_tested_model(&model); }
                     self.settings.test_busy = false;
                     self.settings.test_evidence = Some(format!("Failed: {}", failure.diagnosis.summary));
-                    self.settings.status = if provider == self.settings.provider {
+                    self.settings.status = if !sent_or_unconfirmed {
+                        format!("Test was not sent; model selection unchanged. {}", failure.diagnosis.summary)
+                    } else if provider == self.settings.provider {
                         format!("Test failed; model deselected. {} This does not necessarily mean the model is invalid; you can select it again.", failure.diagnosis.summary)
                     } else {
                         format!("Earlier provider test failed; current selections were not changed. {}", failure.diagnosis.summary)
@@ -1358,6 +1360,7 @@ impl App {
             let mut attempts = 0usize;
             let mut last: Option<Failure> = None;
             let mut key_failures = Vec::new();
+            let mut sent_or_unconfirmed = false;
             for (attempt, key_id) in plan.iter().copied().enumerate() {
                 attempts = attempt + 1;
                 let started = Instant::now();
@@ -1391,6 +1394,8 @@ impl App {
                         return Ok(AttemptOutcome { provider, model: model.clone(), reply, trace, attempts, key_id, journal_id, key_failures });
                     }
                     Err(failure) => {
+                        // A later vault failure must not erase an earlier attempted request.
+                        sent_or_unconfirmed |= failure.may_have_billed || failure.trace.status.is_some();
                         let retryable_key = failure.diagnosis.retries_key();
                         key_failures.push((key_id, failure.diagnosis.clone()));
                         last = Some(failure);
@@ -1399,12 +1404,12 @@ impl App {
                     }
                 }
             }
-            Err((last.unwrap_or_else(|| Failure::from(provider_api::CallError::InvalidInput)), attempts, journal_id, provider, model, key_failures))
+            Err((last.unwrap_or_else(|| Failure::from(provider_api::CallError::InvalidInput)), attempts, journal_id, provider, model, key_failures, sent_or_unconfirmed))
         }),
             move |reply| Message::ChatProgress(id, SecretReply(reply)),
             move |result| match result {
                 Ok(outcome) => Message::AttemptDone(id, test, Box::new(outcome)),
-                Err((failure, attempts, journal_id, provider, model, failures)) => Message::AttemptFailed(id, test, Box::new(failure), attempts, journal_id, provider, model, failures),
+                Err((failure, attempts, journal_id, provider, model, failures, sent_or_unconfirmed)) => Message::AttemptFailed(id, test, Box::new(failure), attempts, journal_id, provider, model, failures, sent_or_unconfirmed),
             });
         let (task, handle) = task.abortable();
         if !test {
