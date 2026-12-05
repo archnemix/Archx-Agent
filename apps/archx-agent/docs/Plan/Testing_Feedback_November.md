@@ -1,6 +1,6 @@
 # Testing feedback: follow-up plan
 
-Status: in progress. Do not mark complete until tested and included in a rebuilt Windows executable. See `Checklist_Audit.md` for the review of previously checked items. Keep the current visual identity; apply clear hierarchy, consistent labels and uncluttered controls rather than copying another company's assets.
+Status: in progress. Do not mark complete until tested and included in a rebuilt Windows executable. See `Original_Request_Audit.md` for the item-by-item mapping of the user's original and later requests, and `Checklist_Audit.md` for the review of previously checked items. Keep the current visual identity; apply clear hierarchy, consistent labels and uncluttered controls rather than copying another company's assets.
 
 - [x] Deselect models that fail an explicit test in both the import dialog and added-model bulk selection; distinguish transient provider/key failures from model invalidity.
 - [x] Show saved key counts per provider, with loading/error/unknown states instead of inventing counts.
