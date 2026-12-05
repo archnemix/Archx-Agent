@@ -39,6 +39,8 @@ jobs:
           (
             echo 'COMMAND: cargo test --workspace --locked'
             cargo test --workspace --locked
+            echo 'COMMAND: cargo test --locked -p archx-training --test live_source_preview -- --ignored --nocapture'
+            cargo test --locked -p archx-training --test live_source_preview -- --ignored --nocapture
             echo 'COMMAND: CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training'
             CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p archx-training --bin archx-training
           ) 2>&1 | tee apps/training/docs/Test_Results/non_visual/linux-apple-ui.log
