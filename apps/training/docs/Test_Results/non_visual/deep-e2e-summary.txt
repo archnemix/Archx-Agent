@@ -1,13 +1,13 @@
 [deep] phase 1: preparing corpora (small / medium / large)
-[deep] prepared in 175.1338ms: small 1360 train/240 val (479227 B, sha f02de705...), medium 3400 train, large 8500 train (dedupe small: 50 dropped)
-[deep] tokenizers in 1.3648605s: bpe ids=65/250 chars (round-trip lossless), char ids=252
+[deep] prepared in 108.277525ms: small 1360 train/240 val (479227 B, sha f02de705...), medium 3400 train, large 8500 train (dedupe small: 50 dropped)
+[deep] tokenizers in 917.470529ms: bpe ids=65/250 chars (round-trip lossless), char ids=252
 [deep] dataset tokens: small 408844, large 2542053
-[deep] 1.4M part 1 (stop@12) done in 160.7535455s: loss 4.9139 -> 2.8728, resume bundle on disk (12/40), neural snapshots: 2
-[deep] 1.4M part 2 (RESUMED from disk) done in 373.2682714s: loss 2.9630 -> 2.4766 over steps 13-40, latest checkpoint saved
-[deep] 4.3M run done in 431.7598857s: loss 4.8381 -> 2.9220
-[deep] generation from trained checkpoint in 44.2531703s: "eeindsle osho anhngwtlhrebpp hgdu eailtstice arrb oaenfdawt f on woguyan adsasnh.eenhdpa  sthhi"
-[deep] 5.4M run done in 452.973029s: loss 4.8988 -> 2.9293, neural snapshots: 2
-[deep] run report saved: C:\Users\RUNNER~1\AppData\Local\Temp\archx-deep-e2e-6260-1796490542\run-5m\report.json + C:\Users\RUNNER~1\AppData\Local\Temp\archx-deep-e2e-6260-1796490542\run-5m\report.md
-[deep] bidirectional encoder done in 99.8168399s: masked-token loss 4.9438 -> 2.9167
+[deep] 1.4M part 1 (stop@12) done in 110.332421019s: loss 4.9139 -> 2.8728, resume bundle on disk (12/40), neural snapshots: 2
+[deep] 1.4M part 2 (RESUMED from disk) done in 250.350754244s: loss 2.9630 -> 2.4766 over steps 13-40, latest checkpoint saved
+[deep] 4.3M run done in 296.651224126s: loss 4.8381 -> 2.9218
+[deep] generation from trained checkpoint in 33.443503913s: "eeindsle osho anhnd.tlhrebhc u.ghseaaltotawet rohtiii goiy euasst. fbwsnissnped drecngtctdla lan"
+[deep] 5.4M run done in 312.05130867s: loss 4.8988 -> 2.9293, neural snapshots: 2
+[deep] run report saved: /tmp/archx-deep-e2e-9311-1796494068/run-5m/report.json + /tmp/archx-deep-e2e-9311-1796494068/run-5m/report.md
+[deep] bidirectional encoder done in 69.942091037s: masked-token loss 4.9438 -> 2.9560
 [deep] native ~125K round-trip passed: params=123264, checkpoint=462408 bytes, generated_chars=95
-[deep] ALL DEEP E2E PHASES PASSED in 1575.3166465s
+[deep] ALL DEEP E2E PHASES PASSED in 1081.699101875s
