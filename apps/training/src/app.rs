@@ -3849,6 +3849,54 @@ mod tests {
     }
 
     #[test]
+    fn use_best_benchmark_message_applies_measured_tier_and_persists_it() {
+        use crate::compute::compute_workload_tiers;
+        let dir = std::env::temp_dir().join(format!("archx-training-best-bench-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        storage::set_thread_directory(Some(dir.clone()));
+        let mut app = App::new(None);
+        app.snapshot_mode = false;
+        app.live_hardware = HardwareProfile::snapshot_cpu_only_fixture();
+        app.hardware = app.live_hardware.clone();
+        app.cfg.hardware_exec.target = ComputeTarget::Cpu;
+        let benchmark = ComputeBenchmarkReport {
+            matrix_dim: 64,
+            cpu_threads: 4,
+            cpu_ms: 1.0,
+            cpu_gflops: 1.0,
+            idle_threads: 14,
+            light_threads: 8,
+            heavy_threads: 4,
+            idle_gflops: 12.0,
+            light_gflops: 50.0,
+            heavy_gflops: 7.0,
+            gpu_adapter_name: None,
+            gpu_backend: None,
+            gpu_ms: None,
+            gpu_gflops: None,
+            max_abs_diff: None,
+            recommended_winner: "CPU".to_owned(),
+            note: "test fixture".to_owned(),
+        };
+        let mode = benchmark.best_workload_mode();
+        let expected = compute_workload_tiers(&app.live_hardware, &app.cfg, Some(&benchmark))
+            .into_iter().find(|tier| tier.mode == mode).unwrap();
+        app.compute_benchmark = Some(benchmark);
+
+        let _ = app.update(Message::UseBestBenchmarkedWorkload);
+
+        assert_eq!(app.cfg.hardware_exec.workload_mode, mode);
+        assert_eq!(app.cfg.hyper.compute_threads, expected.threads);
+        assert_eq!(app.cfg.hyper.batch_size, expected.batch_size);
+        assert_eq!(app.cfg.hyper.grad_accum_steps, expected.grad_accum);
+        assert!(app.banner.as_ref().is_some_and(|(_, msg)| msg.contains("Light Work")));
+        assert_eq!(app.active_run().unwrap().config.hardware_exec.workload_mode, mode);
+
+        storage::set_thread_directory(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn host_contract_hooks_map_surfaces_and_back_to_launcher() {
         let dir = std::env::temp_dir().join(format!("archx-training-host-{}", std::process::id()));
         storage::set_thread_directory(Some(dir.clone()));
