@@ -80,6 +80,11 @@ jobs:
               ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
             test -s "$out"
           done
+          xvfb-run -a env ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_SNAPSHOT_REMOTE_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/apple-09-source-preview.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+          xvfb-run -a env ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=mix ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/apple-10-mix-format-tags.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+          xvfb-run -a env ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=tokenize ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/apple-11-tokenize-sample.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+          xvfb-run -a env ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=ready ARCHX_SNAPSHOT_PREPARED_BUNDLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/apple-12-data-ready-picker.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/linux-apple-ui.log 2>&1
+          for out in apps/training/docs/Test_Results/visual/apple-{09-source-preview,10-mix-format-tags,11-tokenize-sample,12-data-ready-picker}.png; do test -s "$out"; done
           echo 'PASS: Linux Training Studio screenshots captured'
       - uses: actions/upload-artifact@v4
         with:
@@ -174,6 +179,11 @@ jobs:
               ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
             test -s "$out"
           done
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_SNAPSHOT_REMOTE_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-07-source-preview.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=mix ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-08-mix-format-tags.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=tokenize ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-09-tokenize-sample.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=ready ARCHX_SNAPSHOT_PREPARED_BUNDLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/win-apple-10-data-ready-picker.png ./target/release/archx-training.exe >> apps/training/docs/Test_Results/non_visual/windows-apple-ui.log 2>&1
+          for out in apps/training/docs/Test_Results/visual/win-apple-{07-source-preview,08-mix-format-tags,09-tokenize-sample,10-data-ready-picker}.png; do test -s "$out"; done
 
           cp target/release/archx-training.exe apps/training/deliverables/windows/archx-training.exe
           sha256sum apps/training/deliverables/windows/archx-training.exe > apps/training/deliverables/windows/SHA256SUMS.txt
@@ -237,6 +247,11 @@ jobs:
               ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
             test -s "$out"
           done
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_SNAPSHOT_REMOTE_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-08-source-preview.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=mix ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-09-mix-format-tags.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=tokenize ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-10-tokenize-sample.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          ARCHX_SNAPSHOT_SIZE=wide ARCHX_SNAPSHOT_MULTI_DATA=1 ARCHX_DATA_STEP=ready ARCHX_SNAPSHOT_PREPARED_BUNDLE=1 ARCHX_TRAINING_SURFACE=pipeline ARCHX_TRAINING_STAGE=data ARCHX_SNAPSHOT=apps/training/docs/Test_Results/visual/mac-apple-11-data-ready-picker.png ./target/release/archx-training >> apps/training/docs/Test_Results/non_visual/macos-apple-ui.log 2>&1
+          for out in apps/training/docs/Test_Results/visual/mac-apple-{08-source-preview,09-mix-format-tags,10-tokenize-sample,11-data-ready-picker}.png; do test -s "$out"; done
           echo 'PASS: macOS Training Studio screenshots captured'
       - uses: actions/upload-artifact@v4
         with:
@@ -249,9 +264,9 @@ jobs:
         run: |
           git config user.name 'archx-ci[bot]'
           git config user.email 'archx-ci[bot]@users.noreply.github.com'
-          git add apps/training/docs/Test_Results/non_visual/macos-apple-ui.log
+          git add -A apps/training/docs/Test_Results/non_visual/macos-apple-ui.log apps/training/docs/Test_Results/visual/
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'Record macOS Training Studio validation log'
+          git commit -m 'Record macOS Training Studio screenshots and test log'
           git pull --rebase origin "${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"
 

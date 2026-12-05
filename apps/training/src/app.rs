@@ -783,6 +783,57 @@ impl App {
             self.cfg.dataset.focused_entry_id = 2;
             let _ = self.rebuild_combined_dataset_and_resize();
         }
+        if let Ok(step) = std::env::var("ARCHX_DATA_STEP") {
+            self.data_step = match step.trim().to_ascii_lowercase().as_str() {
+                "mix" | "curate" => crate::pipeline::stages::DataStep::Mix,
+                "tokenize" | "tokens" => crate::pipeline::stages::DataStep::Tokenize,
+                "ready" | "prepared" => crate::pipeline::stages::DataStep::Ready,
+                _ => crate::pipeline::stages::DataStep::Sources,
+            };
+        }
+        if std::env::var_os("ARCHX_SNAPSHOT_REMOTE_PREVIEW").is_some() {
+            let remote = crate::config::DatasetEntry {
+                id: 5,
+                enabled: true,
+                source: crate::config::DatasetSource::HuggingFaceHub,
+                custom_label: "TinyStories · preview fixture".to_owned(),
+                local_path: String::new(),
+                hf_repo: "roneneldan/TinyStories".to_owned(),
+                hf_split: "train".to_owned(),
+                hf_config: "default".to_owned(),
+                kaggle_slug: String::new(),
+                kaggle_file: String::new(),
+                custom_url: String::new(),
+                repeat_weight: 1,
+            };
+            self.cfg.dataset.entries.retain(|entry| entry.id != remote.id);
+            self.cfg.dataset.entries.push(remote);
+            self.cfg.dataset.focused_entry_id = 5;
+            self.data_step = crate::pipeline::stages::DataStep::Sources;
+            self.source_preview = Some(crate::data::SourcePreview {
+                splits: vec![("train".to_owned(), 2_100_971)],
+                fields: vec!["text".to_owned()],
+                sample: vec!["Once upon a time, a little fox found a lantern.".to_owned()],
+                note: "Hugging Face · TinyStories (offline screenshot fixture)".to_owned(),
+            });
+        }
+        if std::env::var_os("ARCHX_SNAPSHOT_PREPARED_BUNDLE").is_some() {
+            if let Some(mut ds) = self.dataset.clone() {
+                ds.source_label = "Tiny Dialogues + Rust & Algorithms".to_owned();
+                self.prepared_datasets = vec![ds];
+            }
+        }
+        if std::env::var_os("ARCHX_SNAPSHOT_DATA_TOKEN_PREVIEW").is_some() {
+            self.token_preview_mode = TokenPreviewMode::DataDoc;
+            self.refresh_data_token_preview();
+        }
+        if std::env::var_os("ARCHX_SNAPSHOT_SELF_TEST").is_some() {
+            self.self_test_report = Some(crate::compute::run_optimization_self_test(
+                &self.hardware,
+                &self.cfg,
+                self.compute_benchmark.as_ref(),
+            ));
+        }
         if let Ok(topic_str) = std::env::var("ARCHX_DOCS_TOPIC") {
             self.docs_topic = match topic_str.trim().to_ascii_lowercase().as_str() {
                 "datasets" | "data" => DocsTopic::Datasets,

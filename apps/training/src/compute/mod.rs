@@ -795,6 +795,51 @@ mod tests {
     }
 
     #[test]
+    fn benchmark_save_best_selects_highest_tier_and_breaks_ties_deterministically() {
+        let mut report = ComputeBenchmarkReport {
+            matrix_dim: 64,
+            cpu_threads: 4,
+            cpu_ms: 1.0,
+            cpu_gflops: 1.0,
+            idle_threads: 8,
+            light_threads: 4,
+            heavy_threads: 2,
+            idle_gflops: 20.0,
+            light_gflops: 35.0,
+            heavy_gflops: 12.0,
+            gpu_adapter_name: None,
+            gpu_backend: None,
+            gpu_ms: None,
+            gpu_gflops: None,
+            max_abs_diff: None,
+            recommended_winner: "CPU".to_owned(),
+            note: String::new(),
+        };
+        assert_eq!(report.best_workload_mode(), WorkloadMode::LightWork);
+        assert_eq!(report.best_gflops(), 35.0);
+        report.idle_gflops = 35.0;
+        assert_eq!(report.best_workload_mode(), WorkloadMode::Idle, "ties prefer Idle");
+        report.idle_gflops = 10.0;
+        report.heavy_gflops = 35.0;
+        assert_eq!(report.best_workload_mode(), WorkloadMode::LightWork, "Light wins a Light/Heavy tie");
+    }
+
+    #[test]
+    fn optimization_self_test_covers_every_check_and_flags_oversized_batch() {
+        let hw = HardwareProfile::snapshot_cpu_only_fixture();
+        let mut cfg = RunConfig::default();
+        cfg.hardware_exec.target = ComputeTarget::Cpu;
+        let ok = run_optimization_self_test(&hw, &cfg, None);
+        assert_eq!(ok.checks.iter().map(|c| c.label).collect::<Vec<_>>(), vec!["Threads", "Batch", "Memory", "Throughput"]);
+        assert!(ok.all_pass(), "the default CPU profile should pass its self-test: {:?}", ok.checks.iter().map(|c| (&c.label, &c.detail)).collect::<Vec<_>>());
+
+        cfg.hyper.batch_size = 128;
+        let overloaded = run_optimization_self_test(&hw, &cfg, None);
+        assert!(!overloaded.checks.iter().find(|c| c.label == "Batch").unwrap().ok);
+        assert!(overloaded.checks.iter().find(|c| c.label == "Memory").unwrap().detail.contains("MB"));
+    }
+
+    #[test]
     fn three_workload_tiers_scale_resources_and_respect_cpu_only_hosts() {
         let cpu_hw = HardwareProfile::snapshot_cpu_only_fixture();
         assert!(!cpu_hw.has_real_gpu());
