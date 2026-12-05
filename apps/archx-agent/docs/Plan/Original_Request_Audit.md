@@ -34,3 +34,20 @@ Follow the user's instruction to focus on one issue at a time. First resolve the
 ## GitHub issue reviewed
 
 Open issue [#1, agent connectivity probe](https://github.com/archnemix/Archx-Agent/issues/1) was created by GitHub account `archnemix` on 2026-11-06. Its entire description is `probe`; it has no comments or labels. Its contents do not explain a product defect or prove who personally created it or why. It was not closed or changed.
+
+## GitHub work queue
+
+- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2)
+- [#3 Chat vault discrepancy](https://github.com/archnemix/Archx-Agent/issues/3)
+- [#4 Detailed Debug and export](https://github.com/archnemix/Archx-Agent/issues/4)
+- [#5 Runtime memory controls and measurements](https://github.com/archnemix/Archx-Agent/issues/5)
+- [#6 Launcher and app settings ownership](https://github.com/archnemix/Archx-Agent/issues/6)
+- [#7 Separate storage and crash-safe migration](https://github.com/archnemix/Archx-Agent/issues/7)
+- [#8 Encrypted SQLite and legacy migration](https://github.com/archnemix/Archx-Agent/issues/8)
+- [#9 Context limits and summaries](https://github.com/archnemix/Archx-Agent/issues/9)
+- [#10 Model-test logging and pacing](https://github.com/archnemix/Archx-Agent/issues/10)
+- [#11 RPM/TPM controls](https://github.com/archnemix/Archx-Agent/issues/11)
+- [#12 Chat viewport, reasoning and model information](https://github.com/archnemix/Archx-Agent/issues/12)
+- [#13 Responsive layout and accessibility](https://github.com/archnemix/Archx-Agent/issues/13)
+
+Full workspace verification run [47557232629](https://github.com/archnemix/Archx-Agent/actions/runs/47557232629) was started on Linux, Windows and macOS, with Linux Debug mouse/restart verification. Its result is pending; it does not exercise real provider accounts or screen readers. Initial source tracing for #3 confirms that bulk probes and chat both consult `Vault::os()` for the selected provider; chat refreshes key IDs before sending and fetches the chosen secret from that vault. This does not establish the cause of the reported failure.
