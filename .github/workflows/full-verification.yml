@@ -5,7 +5,7 @@ on:
     paths: ['.github/workflows/full-verification.yml', '.github/scripts/settings-gui-check.sh']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   workspace:
     name: Workspace tests (${{ matrix.os }})
@@ -52,6 +52,20 @@ jobs:
           grep -qi 'Archnemix' audit-output/about.txt
           grep -qi 'Runtime memory' audit-output/runtime.txt
           grep -qi 'vendor' audit-output/import.txt
+      - name: Preserve failed synthetic GUI screenshot for visual review
+        if: failure() && runner.os == 'Linux'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f audit-output/settings-free-detail.png || exit 0
+          python3 - <<'PYCODE'
+          import base64, json, os, pathlib
+          image = pathlib.Path('audit-output/settings-free-detail.png').read_bytes()
+          pathlib.Path('/tmp/gui-evidence.json').write_text(json.dumps({'message': '[skip ci] Record GUI test failure evidence', 'branch': os.environ['GITHUB_REF_NAME'], 'content': base64.b64encode(image).decode()}))
+          PYCODE
+          gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/apps/archx-agent/docs/Test_Results/Unreleased/visual/free-detail-${GITHUB_RUN_ID}.png" --input /tmp/gui-evidence.json --jq '.content.path'
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
