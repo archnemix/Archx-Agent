@@ -33,8 +33,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 120 /tmp/llama-build/bin/llama-completion -m /tmp/smol-q2.gguf -c 1024 -n 24 --no-display-prompt --ignore-eos -p 'Once upon a time' --log-disable > /tmp/direct-response.txt
-          test -s /tmp/direct-response.txt
+          set +e
+          timeout 120 /tmp/llama-build/bin/llama-completion -m /tmp/smol-q2.gguf -c 1024 -n 24 --no-display-prompt --ignore-eos -p 'Once upon a time' > /tmp/direct-response.txt 2> /tmp/direct-stderr.txt
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ] || ! test -s /tmp/direct-response.txt; then
+            echo "::error::Direct GGUF runner exit $status. Last stderr lines follow."
+            tail -20 /tmp/direct-stderr.txt | sed 's/^/::warning::/'
+            exit 1
+          fi
           python3 -c 'import pathlib; t=pathlib.Path("/tmp/direct-response.txt").read_text(errors="replace"); assert t.strip(), "No generated text"'
           echo 'Standalone llama.cpp generated nonempty text directly from the GGUF (not in-app inference).'
       - name: Run the actual model through the custom Rust endpoint adapter
