@@ -37,7 +37,7 @@ Open issue [#1, agent connectivity probe](https://github.com/archnemix/Archx-Age
 
 ## GitHub work queue
 
-- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2) — verification report completed; GitHub closure blocked by integration permissions. See `../Test_Results/Unreleased/Verification_Report.md` for counts and limitations.
+- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2) — verification remains incomplete; an earlier closure attempt was also blocked by integration permissions. See `../Test_Results/Unreleased/Verification_Report.md` for counts and limitations.
 - [#3 Chat vault discrepancy](https://github.com/archnemix/Archx-Agent/issues/3)
 - [#4 Detailed Debug and export](https://github.com/archnemix/Archx-Agent/issues/4)
 - [#5 Runtime memory controls and measurements](https://github.com/archnemix/Archx-Agent/issues/5)
@@ -65,3 +65,7 @@ Focused run [47623544270](https://github.com/archnemix/Archx-Agent/actions/runs/
 Full workspace verification was repeated at source d91a68e in run 47640126744: Linux 217 passed/1 ignored, Windows 214 passed/1 ignored, macOS 216 passed/1 ignored, zero failures. The ignored real-model test, opt-in tests and GUI/live-account limitations are documented in the verification report. Separate implementation and accessibility issues remain open.
 
 Additional user request: [#14 Direct local GGUF inference within the Agent](https://github.com/archnemix/Archx-Agent/issues/14) remains open. Real local model tests and the Linux synthetic free-tier interaction/fix are documented in `../Test_Results/Unreleased/Verification_Report.md`. The external llama.cpp CI runner is not in-app inference; GUI interaction coverage is not yet exhaustive. Issue #2 remains open.
+
+## Personalisation GUI verification
+
+Full verification run [47664100340](https://github.com/archnemix/Archx-Agent/actions/runs/47664100340) passed: Linux 217, Windows 214, macOS 216 tests passed, zero failed and two ignored on each. On Linux the native GUI test entered a synthetic user name, checked the persisted settings JSON, restarted the application and verified the name remained visible. It also exercised free-tier search and provider dialog open/close and Debug help acknowledgement/restart. This does not cover Agent name editing, all settings ownership, other OS GUI interactions, real accounts or accessibility. Issue #6 and verification issue #2 remain open. Earlier run 47663660517 failed the new name-entry check because the test clicked the explanatory text rather than the input; d8a5ef4 corrected the OCR target and preserved the latest failure screenshot for diagnosis.
