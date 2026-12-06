@@ -1,4 +1,5 @@
 name: Full workspace verification
+# Includes native UI interaction and preserved failure evidence.
 on:
   push:
     branches: [arena/53d9bc26-archx-agent]
