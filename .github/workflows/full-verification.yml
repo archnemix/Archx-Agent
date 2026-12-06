@@ -60,10 +60,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -f audit-output/settings-free-detail.png || exit 0
+          image=$(ls -t audit-output/settings-*.png 2>/dev/null | head -1) || exit 0
+          export GUI_EVIDENCE_IMAGE="$image"
           python3 - <<'PYCODE'
           import base64, json, os, pathlib
-          image = pathlib.Path('audit-output/settings-free-detail.png').read_bytes()
+          image = pathlib.Path(os.environ['GUI_EVIDENCE_IMAGE']).read_bytes()
           pathlib.Path('/tmp/gui-evidence.json').write_text(json.dumps({'message': '[skip ci] Record GUI test failure evidence', 'branch': os.environ['GITHUB_REF_NAME'], 'content': base64.b64encode(image).decode()}))
           PYCODE
           gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/apps/archx-agent/docs/Test_Results/Unreleased/visual/free-detail-${GITHUB_RUN_ID}.png" --input /tmp/gui-evidence.json --jq '.content.path'

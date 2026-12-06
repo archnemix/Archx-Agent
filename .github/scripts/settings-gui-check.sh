@@ -65,7 +65,7 @@ test -n "$coords"
 read -r x y <<< "$coords"
 click "$x" "$y"
 screen names
-coords=$(tesseract audit-output/settings-names.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="your" && $7>460 { printf "%d %d\n", $7+25, $8+($10/2); exit }')
+coords=$(tesseract audit-output/settings-names.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="your" && $7>460 { x=$7; y=$8; line=$2 FS $3 FS $4 FS $5; next } tolower($12)=="name" && x && line==$2 FS $3 FS $4 FS $5 { printf "%d %d\n", x+25, y+($10/2); exit }')
 test -n "$coords"
 read -r x y <<< "$coords"
 click "$x" "$y"
