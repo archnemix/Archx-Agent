@@ -24,8 +24,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set +e
           cargo test --workspace --locked 2>&1 | tee workspace-test.log
-          grep -E '^test result: ok\. [1-9][0-9]* passed' workspace-test.log
+          cargo_status=${PIPESTATUS[0]}
+          set -e
+          python .github/scripts/report-workspace-tests.py
+          exit "$cargo_status"
       - name: Test Debug GUI acknowledgement and restart on Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -34,6 +38,19 @@ jobs:
           cargo build --locked -p archx-ai-lab
           mkdir -p audit-output
           xvfb-run -a -s '-screen 0 1280x900x24' bash .github/scripts/debug-gui-check.sh
+          for page in about runtime import; do
+            case "$page" in
+              about) export ARCHX_SNAPSHOT_PAGE=about ARCHX_SNAPSHOT_SETTINGS= ;;
+              runtime) export ARCHX_SNAPSHOT_PAGE=settings ARCHX_SNAPSHOT_SETTINGS=runtime ;;
+              import) export ARCHX_SNAPSHOT_PAGE=settings ARCHX_SNAPSHOT_SETTINGS=import-review ;;
+            esac
+            xvfb-run -a env ARCHX_CONFIG_DIR="$PWD/audit-output/snapshot-config" ARCHX_SNAPSHOT="$PWD/audit-output/$page.png" ./target/debug/archx-ai-lab
+            test -s "audit-output/$page.png"
+            tesseract "audit-output/$page.png" stdout 2>/dev/null > "audit-output/$page.txt"
+          done
+          grep -qi 'Archnemix' audit-output/about.txt
+          grep -qi 'Runtime memory' audit-output/runtime.txt
+          grep -qi 'vendor' audit-output/import.txt
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,6 +58,7 @@ jobs:
           name: full-verification-${{ matrix.os }}
           path: |
             workspace-test.log
+            workspace-summary.txt
             audit-output/*.txt
             audit-output/*.png
           if-no-files-found: warn
