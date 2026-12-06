@@ -19,6 +19,7 @@ DATA
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 wid=$(xdotool search --sync --onlyvisible --name '^Archx AI Lab$' | head -1)
 xdotool windowsize "$wid" 1280 800
+xdotool windowfocus --sync "$wid"
 sleep 3
 click() { xdotool mousemove --window "$wid" "$1" "$2" click 1; sleep 2; }
 screen() { import -window "$wid" "audit-output/settings-$1.png"; tesseract "audit-output/settings-$1.png" stdout 2>/dev/null > "audit-output/settings-$1.txt"; cat "audit-output/settings-$1.txt"; }
@@ -35,9 +36,10 @@ coords=$(tesseract audit-output/settings-free-list.png stdout tsv 2>/dev/null | 
 test -n "$coords"
 read -r x y <<< "$coords"
 click "$x" "$y"
-xdotool type --clearmodifiers --delay 20 'shared-model'
+xdotool type --window "$wid" --clearmodifiers --delay 20 'shared-model'
 sleep 2
 screen free-search
+grep -qi 'shared-model' audit-output/settings-free-search.txt
 grep -qi 'AlphaTest' audit-output/settings-free-search.txt
 grep -qi 'BetaTest' audit-output/settings-free-search.txt
 coords=$(tesseract audit-output/settings-free-search.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="alphatest" && $7>460 { print $7+20, $8+10; exit }')
