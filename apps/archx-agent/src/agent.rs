@@ -505,13 +505,17 @@ pub fn settings_shell<'a>(app: &'a crate::app::App) -> Element<'a, Message> {
         crate::settings::view(settings, &app.display,
             &app.storage_path, &app.memory_usage, &app.memory_budget)]
         .width(Fill).height(Fill);
-    if settings.section == crate::settings::Section::Models && settings.catalog_modal {
-        stack![shell, crate::settings::catalog_overlay(settings)].width(Fill).height(Fill).into()
+    // Keep the root widget type stable when a dialog opens. Replacing the root
+    // row with a stack at runtime can retain the old row's layout in Iced; the
+    // modal state changes but the dialog never appears until another layout.
+    let overlay: Element<'_, Message> = if settings.section == crate::settings::Section::Models && settings.catalog_modal {
+        crate::settings::catalog_overlay(settings)
     } else if settings.section == crate::settings::Section::FreeTiers && settings.free_provider.is_some() {
-        #[cfg(debug_assertions)]
-        if std::env::var_os("ARCHX_GUI_TEST_TRACE").is_some() { eprintln!("GUI_TEST: free overlay view"); }
-        stack![shell, crate::settings::free_provider_overlay(settings)].width(Fill).height(Fill).into()
-    } else { shell.into() }
+        crate::settings::free_provider_overlay(settings)
+    } else {
+        space().width(0).height(0).into()
+    };
+    stack![shell, overlay].width(Fill).height(Fill).into()
 }
 
 /// The Debug page inside the Agent shell (rail + page).

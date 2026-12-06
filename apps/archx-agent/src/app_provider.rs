@@ -696,16 +696,8 @@ impl App {
                 }
             }
             Message::FreeSearch(query) if query.chars().count() <= 100 => self.settings.free_search = query,
-            Message::FreeProviderOpen(provider) => {
-                #[cfg(debug_assertions)]
-                if std::env::var_os("ARCHX_GUI_TEST_TRACE").is_some() { eprintln!("GUI_TEST: free provider open"); }
-                self.settings.free_provider = Some(provider);
-            }
-            Message::FreeProviderClose => {
-                #[cfg(debug_assertions)]
-                if std::env::var_os("ARCHX_GUI_TEST_TRACE").is_some() { eprintln!("GUI_TEST: free provider close"); }
-                self.settings.free_provider = None;
-            }
+            Message::FreeProviderOpen(provider) => self.settings.free_provider = Some(provider),
+            Message::FreeProviderClose => self.settings.free_provider = None,
             Message::RefreshFreeList if !self.settings.free_busy && self.snapshot.is_none() => {
                 self.settings.free_busy = true;
                 return Task::perform(archx_shared::free_tiers::fetch(), Message::FreeListFetched);
