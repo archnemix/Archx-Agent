@@ -37,7 +37,7 @@ Open issue [#1, agent connectivity probe](https://github.com/archnemix/Archx-Age
 
 ## GitHub work queue
 
-- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2)
+- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2) — completed; see `../Test_Results/Unreleased/Verification_Report.md` for counts and limitations.
 - [#3 Chat vault discrepancy](https://github.com/archnemix/Archx-Agent/issues/3)
 - [#4 Detailed Debug and export](https://github.com/archnemix/Archx-Agent/issues/4)
 - [#5 Runtime memory controls and measurements](https://github.com/archnemix/Archx-Agent/issues/5)
@@ -61,3 +61,5 @@ Commit ac95bac fixes a verified edge case: if a single model test loses access t
 Commits 455c10f and e7c0e05 withhold arbitrary diagnostic/detail prose from the metadata journal and its export, including legacy entries; structured stage, owner and status remain, with generic application-owned explanations. This intentionally trades old free-form detail for safety, since token-pattern redaction cannot identify every possible credential. Old journal files can still contain sensitive excerpts until removed or rewritten; Clear now reports file/staging deletion failures and warns that prior exports are not deleted. Deleted disk blocks are not securely erased. Model IDs and other metadata may themselves be sensitive; review exports before sharing. These changes do **not** implement requested exact request/response inspection, do not prove that arbitrary credentials cannot appear elsewhere, and do not close #4.
 
 Focused run [47623544270](https://github.com/archnemix/Archx-Agent/actions/runs/47623544270) passed Linux and Windows regressions, including explicit execution assertions for the legacy-secret case and three Clear outcomes. It also passed native synthetic vault checks and the Linux Debug help GUI check. Windows build run 47623544218 succeeded and published executable commit 9efadd1 for source e7c0e05.
+
+Full workspace verification was repeated at source d91a68e in run 47640126744: Linux 217 passed/1 ignored, Windows 214 passed/1 ignored, macOS 216 passed/1 ignored, zero failures. The ignored real-model test, opt-in tests and GUI/live-account limitations are documented in the verification report. Separate implementation and accessibility issues remain open.
