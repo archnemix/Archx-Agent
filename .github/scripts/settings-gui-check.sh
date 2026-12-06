@@ -50,3 +50,10 @@ click "$x" "$y"
 screen free-detail
 grep -qi 'shared-model' audit-output/settings-free-detail.txt
 grep -qi 'Synthetic provider alpha' audit-output/settings-free-detail.txt
+coords=$(tesseract audit-output/settings-free-detail.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="close" && $7>600 { printf "%d %d\n", $7+($9/2), $8+($10/2); exit }')
+test -n "$coords"
+read -r x y <<< "$coords"
+click "$x" "$y"
+screen free-closed
+! grep -qi 'Synthetic provider alpha' audit-output/settings-free-closed.txt
+grep -qi 'AlphaTest' audit-output/settings-free-closed.txt
