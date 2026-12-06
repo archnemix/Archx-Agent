@@ -37,7 +37,7 @@ Open issue [#1, agent connectivity probe](https://github.com/archnemix/Archx-Age
 
 ## GitHub work queue
 
-- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2) — completed; see `../Test_Results/Unreleased/Verification_Report.md` for counts and limitations.
+- [#2 Full workspace verification and report](https://github.com/archnemix/Archx-Agent/issues/2) — verification report completed; GitHub closure blocked by integration permissions. See `../Test_Results/Unreleased/Verification_Report.md` for counts and limitations.
 - [#3 Chat vault discrepancy](https://github.com/archnemix/Archx-Agent/issues/3)
 - [#4 Detailed Debug and export](https://github.com/archnemix/Archx-Agent/issues/4)
 - [#5 Runtime memory controls and measurements](https://github.com/archnemix/Archx-Agent/issues/5)
