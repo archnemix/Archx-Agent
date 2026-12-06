@@ -508,6 +508,8 @@ pub fn settings_shell<'a>(app: &'a crate::app::App) -> Element<'a, Message> {
     if settings.section == crate::settings::Section::Models && settings.catalog_modal {
         stack![shell, crate::settings::catalog_overlay(settings)].width(Fill).height(Fill).into()
     } else if settings.section == crate::settings::Section::FreeTiers && settings.free_provider.is_some() {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("ARCHX_GUI_TEST_TRACE").is_some() { eprintln!("GUI_TEST: free overlay view"); }
         stack![shell, crate::settings::free_provider_overlay(settings)].width(Fill).height(Fill).into()
     } else { shell.into() }
 }
