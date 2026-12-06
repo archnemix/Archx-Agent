@@ -2,7 +2,7 @@ name: Full workspace verification
 on:
   push:
     branches: [arena/53d9bc26-archx-agent]
-    paths: ['.github/workflows/full-verification.yml']
+    paths: ['.github/workflows/full-verification.yml', '.github/scripts/settings-gui-check.sh']
   workflow_dispatch:
 permissions:
   contents: read

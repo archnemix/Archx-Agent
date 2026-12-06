@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Synthetic profile; exercises actual Linux GUI controls, never real credentials.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'code=$?; echo "::error::Settings GUI check failed at line $LINENO (exit $code)"; for file in audit-output/settings-*.txt; do [ -f "$file" ] || continue; echo "::notice::OCR output from $file"; head -40 "$file" | sed "s/^/::notice::/"; done' ERR
 export ARCHX_CONFIG_DIR="$PWD/audit-output/settings-profile"
 rm -rf "$ARCHX_CONFIG_DIR"
 mkdir -p "$ARCHX_CONFIG_DIR"
