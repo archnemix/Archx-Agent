@@ -266,6 +266,22 @@ mod tests {
     }
     // Opt-in CI integration: a real llama.cpp server loaded with the Q2_K
     // SmolLM2-135M-Instruct GGUF. This is never replaced by a fixture.
+    // Real local inference through the custom adapter's Anthropic-shaped preset.
+    // This is not a test of the hosted Anthropic service or the fixed-provider path.
+    #[test]
+    #[ignore = "requires a running real Q2_K model server; run the Smol wrapper workflow"]
+    fn real_smol_anthropic_shape_via_custom_transport() {
+        let url = std::env::var("ARCHX_REAL_ANTHROPIC_URL").expect("Anthropic-shaped loopback URL required");
+        let profile = Profile { url, headers: Zeroizing::new("x-api-key: {{api_key}}|anthropic-version: 2023-06-01".into()),
+            answer_pointer: "/content/0/text".into(), stream_pointer: "/delta/text".into(), ..Profile::default() };
+        profile.check().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let reply = rt.block_on(send(profile, "smol-wrapper".into(), Zeroizing::new("synthetic-test-key".into()),
+            vec![Turn { role: "user", content: "Say hello in one sentence.".into() }], 64)).unwrap();
+        assert_eq!(reply.1.status, Some(200));
+        assert!(!reply.0.content.trim().is_empty(), "real model returned no text");
+    }
+
     #[test]
     #[ignore = "requires a running real Q2_K model server; run the Smol wrapper workflow"]
     fn real_smol_wrapper_via_custom_transport() {
