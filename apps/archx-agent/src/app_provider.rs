@@ -969,8 +969,16 @@ impl App {
             }
             Message::DebugWipe => {
                 self.journal.clear();
-                let _ = storage::wipe(storage::Area::Debug);
-                self.notice = Some("Request journal cleared.".into());
+                let removed = storage::wipe(storage::Area::Debug);
+                // wipe also attempts to remove the atomic-write staging file;
+                // do not claim disk cleanup if that attempt failed.
+                let temporary = storage::Area::Debug.path().with_extension("json.tmp");
+                let staging_gone = matches!(temporary.try_exists(), Ok(false));
+                self.notice = Some(if removed && staging_gone {
+                    "Request journal cleared. Previously exported files are not deleted.".into()
+                } else {
+                    "Journal cleared from memory, but its saved file or temporary file could not be removed. Check storage permissions; previously exported files are not deleted.".into()
+                });
             }
 
             // ---------- storage ---------------------------------------------------

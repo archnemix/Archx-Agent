@@ -1109,3 +1109,44 @@ fn chat_vault_failure_after_key_selection_restores_the_draft() {
     assert!(app.drafts[0].turns.is_empty());
     assert!(app.drafts[0].error.as_deref().unwrap().contains("no longer available"));
 }
+
+#[test]
+fn debug_clear_reports_disk_removal_failure_and_preserves_export_warning() {
+    let _dir = ConfigDir::new("debug-clear-disk-error");
+    let mut app = configured();
+    app.journal.begin("OpenRouter", "vendor/model".into(), 1, false, 42);
+    let path = storage::Area::Debug.path();
+    // A directory at the file path is a deterministic removal failure on all OSes.
+    std::fs::create_dir_all(&path).unwrap();
+    let _ = app.update(Message::DebugWipe);
+    assert!(app.journal.is_empty());
+    assert!(path.is_dir());
+    let notice = app.notice.as_deref().unwrap();
+    assert!(notice.contains("could not be removed"));
+    assert!(notice.contains("exported files are not deleted"));
+}
+
+#[test]
+fn debug_clear_reports_retained_temporary_file() {
+    let _dir = ConfigDir::new("debug-clear-temp-error");
+    let mut app = configured();
+    let temporary = storage::Area::Debug.path().with_extension("json.tmp");
+    std::fs::create_dir_all(&temporary).unwrap();
+    let _ = app.update(Message::DebugWipe);
+    assert!(app.notice.as_deref().unwrap().contains("could not be removed"));
+    assert!(temporary.is_dir());
+}
+
+#[test]
+fn debug_clear_removes_saved_journal_and_reports_export_limitation() {
+    let _dir = ConfigDir::new("debug-clear-success");
+    let mut app = configured();
+    let path = storage::Area::Debug.path();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "synthetic legacy journal").unwrap();
+    let _ = app.update(Message::DebugWipe);
+    assert!(!path.exists());
+    let notice = app.notice.as_deref().unwrap();
+    assert!(notice.contains("journal cleared"));
+    assert!(notice.contains("exported files are not deleted"));
+}

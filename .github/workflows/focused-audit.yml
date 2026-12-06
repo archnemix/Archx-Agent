@@ -29,6 +29,8 @@ jobs:
           cargo test --locked -p archx-agent single_test_with_earlier_sent_attempt_is_still_deselected_after_vault_failure
           cargo test --locked -p archx-agent chat_vault_failure_after_key_selection_restores_the_draft
           cargo test --locked -p archx-agent successful_live_vault_lookup_continues_chat_with_those_keys
+          cargo test --locked -p archx-agent debug_clear_ | tee audit-debug-clear-linux.log
+          grep -F "test result: ok. 3 passed" audit-debug-clear-linux.log
           cargo test --locked -p archx-agent debug_help_is_acknowledged_once_and_can_be_reopened
           cargo build --locked -p archx-ai-lab
           mkdir -p audit-output
@@ -59,3 +61,5 @@ jobs:
           cargo test --locked -p archx-agent single_test_with_earlier_sent_attempt_is_still_deselected_after_vault_failure
           cargo test --locked -p archx-agent chat_vault_failure_after_key_selection_restores_the_draft
           cargo test --locked -p archx-agent successful_live_vault_lookup_continues_chat_with_those_keys
+          cargo test --locked -p archx-agent debug_clear_ | tee audit-debug-clear-windows.log
+          grep -F "test result: ok. 3 passed" audit-debug-clear-windows.log
