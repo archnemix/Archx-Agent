@@ -56,9 +56,33 @@ pub struct Entry {
     pub response_bytes: usize,
     pub chars: usize,
     pub reasoning_chars: usize,
-    /// Application-generated detail; older saved entries may contain provider excerpts.
+    /// Allowlisted application-generated detail; arbitrary legacy excerpts are withheld.
     pub detail: String,
     pub diagnosis: Option<Diagnosis>,
+}
+
+// Persisted or provider-supplied prose can contain arbitrary credentials, even
+// short keys or keys embedded in punctuation. Pattern matching is not enough.
+// Keep structured fields and use application-owned text in the metadata journal.
+fn safe_diagnosis(mut diagnosis: Diagnosis) -> Diagnosis {
+    diagnosis.summary = match (diagnosis.stage, diagnosis.owner) {
+        (Stage::Request, _) => "The request was not accepted by the Agent. Check the request and vault settings.",
+        (Stage::Transport, _) => "The connection failed or timed out; the provider may still have received the request.",
+        (Stage::Http, Owner::Key) => "The provider rejected the key or reported a key quota or rate limit.",
+        (Stage::Http, Owner::Model) => "The provider reported a model availability or access problem.",
+        (Stage::Http, _) => "The provider returned an error. Check the status and provider account.",
+        (Stage::Parse, _) => "The response could not be fully accepted or reached an output limit.",
+        (Stage::Bounds, _) => "An Agent safety limit stopped the response.",
+    }.to_owned();
+    diagnosis
+}
+
+fn safe_detail(detail: &str) -> String {
+    match detail {
+        "finish_reason = length" => detail.to_owned(),
+        "Partial text was shown to the user before this failure." => detail.to_owned(),
+        _ => String::new(),
+    }
 }
 
 impl Entry {
@@ -132,7 +156,7 @@ impl Entry {
             response_bytes: value.get("response_bytes").and_then(Value::as_u64).unwrap_or(0) as usize,
             chars: value.get("chars").and_then(Value::as_u64).unwrap_or(0) as usize,
             reasoning_chars: value.get("reasoning_chars").and_then(Value::as_u64).unwrap_or(0) as usize,
-            detail: value.get("detail").and_then(Value::as_str).unwrap_or("").chars().take(600).collect(),
+            detail: safe_detail(value.get("detail").and_then(Value::as_str).unwrap_or("")),
             diagnosis: value.get("diagnosis").and_then(|d| {
                 let stage = match d.get("stage")?.as_str()? {
                     "request" => Stage::Request, "transport" => Stage::Transport, "http" => Stage::Http,
@@ -141,12 +165,12 @@ impl Entry {
                 let owner = match d.get("owner")?.as_str()? {
                     "agent" => Owner::Agent, "provider" => Owner::Provider, "key" => Owner::Key, "model" => Owner::Model, _ => return None,
                 };
-                Some(Diagnosis { stage, owner,
+                Some(safe_diagnosis(Diagnosis { stage, owner,
                     http_status: d.get("http_status").and_then(Value::as_u64).and_then(|n| u16::try_from(n).ok()),
                     cooldown: d.get("cooldown").and_then(Value::as_u64),
                     retry_after: d.get("retry_after").and_then(Value::as_u64),
-                    summary: d.get("summary").and_then(Value::as_str).unwrap_or("").chars().take(600).collect(),
-                })
+                    summary: String::new(),
+                }))
             }),
         })
     }
@@ -241,17 +265,17 @@ impl Journal {
             entry.response_bytes = response_bytes;
             // Ours, not the provider's: the page labels this line by who said it.
             entry.detail = "finish_reason = length".to_owned();
-            entry.diagnosis = Some(diagnosis);
+            entry.diagnosis = Some(safe_diagnosis(diagnosis));
         }
     }
 
-    pub fn finish_failed(&mut self, id: u64, duration_ms: u128, diagnosis: Diagnosis, detail: String) {
+    pub fn finish_failed(&mut self, id: u64, duration_ms: u128, diagnosis: Diagnosis, _detail: String) {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) {
             entry.outcome = Outcome::Failed;
             entry.duration_ms = duration_ms;
             entry.status = diagnosis.http_status;
-            entry.detail = redact(&detail);
-            entry.diagnosis = Some(diagnosis);
+            entry.detail.clear();
+            entry.diagnosis = Some(safe_diagnosis(diagnosis));
         }
     }
 
@@ -263,8 +287,8 @@ impl Journal {
             entry.status = diagnosis.http_status;
             entry.chars = chars;
             entry.reasoning_chars = reasoning_chars;
-            entry.detail = format!("Partial text was shown to the user before this failure. {}", redact(&diagnosis.summary));
-            entry.diagnosis = Some(diagnosis);
+            entry.detail = "Partial text was shown to the user before this failure.".to_owned();
+            entry.diagnosis = Some(safe_diagnosis(diagnosis));
         }
     }
 
@@ -408,6 +432,30 @@ mod tests {
         assert!(redact(&"x".repeat(2_000)).chars().count() <= 600);
         let long = "word ".repeat(400);
         assert!(redact(&long).chars().count() <= 600);
+    }
+
+    #[test]
+    fn journal_discards_untrusted_failure_prose_on_write_and_legacy_reload() {
+        // Short and punctuation-wrapped values deliberately evade token-pattern heuristics.
+        let secret = "tiny.key!?";
+        let mut journal = Journal::new();
+        let id = journal.begin("OpenRouter", "vendor/model".into(), 1, false, 100);
+        let mut diagnosis = from_http(401, None);
+        diagnosis.summary = format!("provider echoed ({secret})");
+        journal.finish_failed(id, 3, diagnosis, format!("Authorization={secret}"));
+        assert!(!journal.export().contains(secret));
+        assert!(!journal.to_json().to_string().contains(secret));
+        assert_eq!(journal.entries()[0].diagnosis.as_ref().unwrap().owner, Owner::Key);
+
+        let legacy = json!({"entries": [{"id": 1, "provider": "OpenRouter", "model": "vendor/model",
+            "outcome": "failed", "detail": format!("echoed ({secret})"),
+            "diagnosis": {"stage": "http", "owner": "key", "http_status": 401,
+                "summary": format!("Authorization={secret}")}}]});
+        let restored = Journal::from_json(&legacy);
+        assert!(!restored.export().contains(secret));
+        assert!(!restored.to_json().to_string().contains(secret));
+        assert_eq!(restored.entries()[0].status, None); // absent entry status is not invented
+        assert_eq!(restored.entries()[0].diagnosis.as_ref().unwrap().http_status, Some(401));
     }
 
     #[test]

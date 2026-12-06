@@ -51,9 +51,8 @@ fn entry_row(entry: &Entry, selected: bool, id: u64) -> Element<'static, Message
             }
         }
         if !entry.detail.is_empty() {
-            // This line is either the provider's own words or our note about its
-            // finish reason, so it is labelled by who actually said it.
-            let label = if entry.is_capped() { "our reading" } else { "provider said" };
+            // The metadata journal retains only allowlisted application-owned text.
+            let label = "our note";
             details = details.push(text(format!("{label}: {}", entry.detail)).size(10.5).color(style::GREY));
         }
     }
