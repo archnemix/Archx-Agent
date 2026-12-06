@@ -42,7 +42,7 @@ screen free-search
 grep -qi 'shared-model' audit-output/settings-free-search.txt
 grep -qi 'AlphaTest' audit-output/settings-free-search.txt
 grep -qi 'BetaTest' audit-output/settings-free-search.txt
-coords=$(tesseract audit-output/settings-free-search.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="alphatest" && $7>460 { print $7+200, $8+($10/2); exit }')
+coords=$(tesseract audit-output/settings-free-search.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="alphatest" && $7>460 { printf "%d %d\n", $7+200, $8+($10/2); exit }')
 test -n "$coords"
 read -r x y <<< "$coords"
 echo "::notice::Clicking provider card at $x,$y"
