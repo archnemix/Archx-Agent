@@ -57,3 +57,41 @@ click "$x" "$y"
 screen free-closed
 ! grep -qi 'Synthetic provider alpha' audit-output/settings-free-closed.txt
 grep -qi 'AlphaTest' audit-output/settings-free-closed.txt
+# General -> Personalisation: enter synthetic names and verify persisted values.
+click 320 235
+screen general
+coords=$(tesseract audit-output/settings-general.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="personalisation" && $7>270 && $7<460 { printf "%d %d\n", $7+20, $8+($10/2); exit }')
+test -n "$coords"
+read -r x y <<< "$coords"
+click "$x" "$y"
+screen names
+coords=$(tesseract audit-output/settings-names.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="your" && $7>460 { printf "%d %d\n", $7+25, $8+($10/2); exit }')
+test -n "$coords"
+read -r x y <<< "$coords"
+click "$x" "$y"
+xdotool type --window "$wid" --clearmodifiers --delay 20 'SyntheticUser'
+sleep 2
+screen name-typed
+grep -qi 'SyntheticUser' audit-output/settings-name-typed.txt
+python3 - <<'PY'
+import json, os, pathlib
+files = list(pathlib.Path(os.environ['ARCHX_CONFIG_DIR']).rglob('*.json'))
+assert any(json.loads(p.read_text()).get('body', {}).get('user_name') == 'SyntheticUser' for p in files), files
+PY
+# Restart, return through actual navigation and ensure the name survived.
+kill "$pid"; wait "$pid" || true
+./target/debug/archx-ai-lab > audit-output/settings-gui-restart.log 2>&1 & pid=$!
+wid=$(xdotool search --sync --onlyvisible --name '^Archx AI Lab$' | head -1)
+xdotool windowsize "$wid" 1280 800
+xdotool windowfocus --sync "$wid"
+sleep 3
+click 90 250
+click 90 118
+click 320 235
+screen general-restarted
+coords=$(tesseract audit-output/settings-general-restarted.png stdout tsv 2>/dev/null | awk -F '\t' 'tolower($12)=="personalisation" && $7>270 && $7<460 { printf "%d %d\n", $7+20, $8+($10/2); exit }')
+test -n "$coords"
+read -r x y <<< "$coords"
+click "$x" "$y"
+screen names-restarted
+grep -qi 'SyntheticUser' audit-output/settings-names-restarted.txt
