@@ -38,6 +38,7 @@ jobs:
           cargo build --locked -p archx-ai-lab
           mkdir -p audit-output
           xvfb-run -a -s '-screen 0 1280x900x24' bash .github/scripts/debug-gui-check.sh
+          xvfb-run -a -s '-screen 0 1280x900x24' bash .github/scripts/settings-gui-check.sh
           for page in about runtime import; do
             case "$page" in
               about) export ARCHX_SNAPSHOT_PAGE=about ARCHX_SNAPSHOT_SETTINGS= ;;
