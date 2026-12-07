@@ -1190,6 +1190,9 @@ impl App {
                 } else { Ok(Zeroizing::new(String::new())) };
                 let (result, source) = match key {
                     Ok(key) => {
+                        // Share spacing with single tests and other probe runs in
+                        // this process. Cancellation while waiting reserves nothing.
+                        wait_for_probe_slot(provider, key_id).await;
                         let turns = vec![Turn { role: "user", content: format!("Reply with the word {word}.") }];
                         let request_bytes = provider_api::request_size(provider, &id, &turns, 256);
                         sender.send(ProbeEvent::Started(id.clone(), key_id, request_bytes)).await;
@@ -1375,6 +1378,41 @@ pub(super) fn scope_label(scope: MemoryScope) -> &'static str {
 const PROBE_KEY_INTERVAL_MS: u64 = 12_000;
 const PROBE_GLOBAL_INTERVAL_MS: u64 = 2_000;
 
+/// In-process test pacing shared by bulk and single tests. This is not a
+/// provider/account quota: chat, other processes and devices are not included.
+#[derive(Default)]
+struct ProcessProbeGate {
+    keys: std::collections::HashMap<(usize, u64), u64>,
+    global_ready: u64,
+}
+
+impl ProcessProbeGate {
+    /// Reserve only when ready; a cancelled waiter therefore consumes no slot.
+    fn try_take(&mut self, provider: Provider, key_id: u64, now_ms: u64) -> u64 {
+        let ready = self.global_ready.max(*self.keys.get(&(provider.index(), key_id)).unwrap_or(&0));
+        let wait = ready.saturating_sub(now_ms);
+        if wait == 0 {
+            self.global_ready = now_ms.saturating_add(PROBE_GLOBAL_INTERVAL_MS);
+            self.keys.insert((provider.index(), key_id), now_ms.saturating_add(PROBE_KEY_INTERVAL_MS));
+        }
+        wait
+    }
+}
+
+pub(super) async fn wait_for_probe_slot(provider: Provider, key_id: u64) {
+    use std::sync::{Mutex, OnceLock};
+    static GATE: OnceLock<Mutex<ProcessProbeGate>> = OnceLock::new();
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    let start = START.get_or_init(std::time::Instant::now);
+    loop {
+        let now = start.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;
+        let wait = GATE.get_or_init(|| Mutex::new(ProcessProbeGate::default()))
+            .lock().unwrap_or_else(|poison| poison.into_inner()).try_take(provider, key_id, now);
+        if wait == 0 { return; }
+        tokio::time::sleep(Duration::from_millis(wait.min(60_000))).await;
+    }
+}
+
 struct ProbeSchedule {
     slots: Vec<(u64, u64)>, // key id, earliest local monotonic time in ms
     cursor: usize,
@@ -1453,6 +1491,33 @@ mod probe_scheduler_tests {
         assert_eq!(schedule.next(2_000), (1, 10_000));
         schedule.defer(1, 2_000, 300);
         assert_eq!(schedule.next(2_000), (2, 12_000));
+    }
+
+    #[test]
+    fn one_key_probe_run_stays_sequential_and_obeys_a_longer_cooldown() {
+        let mut schedule = ProbeSchedule::new(&[7], &KeyHealthSet::new(), 0);
+        assert_eq!(schedule.next(0), (7, 0));
+        schedule.sent(7, 0);
+        assert_eq!(schedule.next(1_000), (7, 11_000));
+        schedule.defer(7, 1_000, 60);
+        assert_eq!(schedule.next(12_000), (7, 49_000));
+        assert_eq!(schedule.next(61_000), (7, 0));
+    }
+
+    #[test]
+    fn process_gate_spaces_single_and_bulk_without_reserving_for_waiters() {
+        let mut gate = ProcessProbeGate::default();
+        let p = Provider::OpenRouter;
+        assert_eq!(gate.try_take(p, 1, 0), 0);
+        assert_eq!(gate.try_take(p, 1, 1_000), 11_000);
+        // A different key cannot bypass global spacing; a cancelled waiter leaves
+        // no reservation and can be used as soon as the global interval ends.
+        assert_eq!(gate.try_take(p, 2, 1_000), 1_000);
+        assert_eq!(gate.try_take(p, 2, 2_000), 0);
+        assert_eq!(gate.try_take(p, 1, 4_000), 8_000);
+        assert_eq!(gate.try_take(p, 1, 12_000), 0);
+        assert_eq!(gate.try_take(Provider::Gemini, 1, 12_000), 2_000);
+        assert_eq!(gate.try_take(Provider::Gemini, 1, 14_000), 0);
     }
 
     #[test]

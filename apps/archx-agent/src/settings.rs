@@ -761,7 +761,7 @@ fn models(state: &SettingsState) -> Element<'static, Message> {
             space().height(6),
             text(state.test_evidence.clone().unwrap_or_default()).size(10.5).color(style::GREY),
             space().height(6),
-            text("Tests are explicit and may be billable. Results are saved until you re-run or wipe them.").size(10.5).color(style::DIM),
+            text("Each test sends at most one billable request, rotating keys between tests. This process spaces tests by 12 seconds per key and 2 seconds overall; chat, other processes and devices share no limiter. Results remain until re-run or wiped.").size(10.5).color(style::DIM),
             space().height(8),
             saved_run_panel(state)
         ].width(Fill))

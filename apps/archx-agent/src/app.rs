@@ -1297,7 +1297,7 @@ impl App {
         let keys = self.settings.key_ids.clone();
         self.keys.sync(&keys);
         self.keys.expire(now);
-        let plan: Vec<u64> = if provider.needs_key() {
+        let mut plan: Vec<u64> = if provider.needs_key() {
             let picks = self.key_plan(now);
             if picks.is_empty() {
                 let message = if keys.is_empty() { "No keys are saved for this provider. Add one in Providers.".to_owned() } else {
@@ -1312,6 +1312,9 @@ impl App {
             picks
         } else { vec![0] };
 
+        // A single-model test sends at most one request. Subsequent tests use
+        // normal key rotation; chat retains its existing fallback behavior.
+        if test { plan.truncate(1); }
         let id = self.selected_draft;
         let custom = self.settings.custom.clone();
         let registry = self.endpoints.clone();
@@ -1321,7 +1324,7 @@ impl App {
             self.settings.test_busy = true;
             self.settings.test_evidence = None;
             let word = if self.settings.expected_word.is_empty() { "OK" } else { &self.settings.expected_word };
-            self.settings.status = "Sending a small billable generation test…".into();
+            self.settings.status = "Waiting for test pacing, then sending one small billable generation test…".into();
             vec![Turn { role: "user", content: format!("Reply with the word {word}.") }]
         } else {
             let Some(draft) = self.drafts.iter_mut().find(|draft| draft.id == id) else { return Task::none(); };
@@ -1376,6 +1379,7 @@ impl App {
                         continue;
                     }
                 };
+                if test { crate::app_provider::wait_for_probe_slot(provider, key_id).await; }
                 let result = if streamed {
                     if provider == Provider::Custom {
                         custom_endpoint::send_stream(custom.clone(), model.clone(), key, turns.clone(), CHAT_OUTPUT_TOKENS, &mut progress).await
