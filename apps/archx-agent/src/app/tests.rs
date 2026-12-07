@@ -1222,3 +1222,21 @@ fn probe_start_acknowledges_only_after_journal_persistence() {
     assert!(app.probe_journal_pending.is_none());
     assert_eq!(app.journal.entries().last().unwrap().outcome, debug_log::Outcome::Failed);
 }
+
+#[test]
+fn navigating_settings_does_not_cancel_a_model_test_run() {
+    let _dir = ConfigDir::new("probe-navigation");
+    let mut app = configured();
+    app.settings.probe_busy = true;
+    let provider = app.settings.provider;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::SettingsSection(Section::General));
+    assert!(app.settings.probe_busy);
+    assert_eq!(app.settings.probe_nonce, nonce);
+    let ack = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
+    let _ = app.update(Message::ProbeEvent(provider, nonce,
+        ProbeEvent::Started("vendor/one".into(), 1, 42, ack.clone())));
+    assert_eq!(ack.load(std::sync::atomic::Ordering::Acquire), 1);
+    let _ = app.update(Message::CancelCatalogProbe);
+    assert!(!app.settings.probe_busy);
+}

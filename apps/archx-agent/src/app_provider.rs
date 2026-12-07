@@ -849,12 +849,8 @@ impl App {
             // ---------- provider settings sections --------------------------------
             Message::SettingsSection(section) => {
                 self.settings.clear_secret();
-                if section != Section::Models && self.settings.probe_busy {
-                    if let Some(handle) = self.probe_handle.take() { handle.abort(); }
-                    self.cancel_probe_journal();
-                    self.settings.probe_busy = false;
-                    self.settings.probe_nonce = self.settings.probe_nonce.wrapping_add(1);
-                }
+                // Changing settings pages is navigation, not an instruction to
+                // cancel a potentially billable run. Only Stop testing aborts it.
                 self.settings.probe_pending = false;
                 if self.settings.catalog_modal && section != Section::Models {
                     self.settings.discard_catalog_staging();
