@@ -23,6 +23,8 @@ jobs:
           cargo test --locked -p archx-shared verified_count_refuses_missing_indexed_credentials
           dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared -- --exact credentials::tests::ci_os_vault_verified_counts' | tee audit-vault-linux.log
           grep -F 'test credentials::tests::ci_os_vault_verified_counts ... ok' audit-vault-linux.log
+          cargo test --locked -p archx-agent model_probe_echoed_credentials_are_not_saved_or_displayed | tee audit-probe-privacy-linux.log
+          grep -F "test app::tests::model_probe_echoed_credentials_are_not_saved_or_displayed ... ok" audit-probe-privacy-linux.log
           cargo test --locked -p archx-agent provider_counts_show_loading_error_and_ignore_stale_responses
           cargo test --locked -p archx-agent stale_key_list_cannot_replace_a_newer_refresh_or_vault_mutation
           cargo test --locked -p archx-agent single_test_vault_failure_does_not_deselect_an_unattempted_model
@@ -57,6 +59,8 @@ jobs:
           cargo test --locked -p archx-shared journal_discards_untrusted_failure_prose_on_write_and_legacy_reload | tee audit-debug-privacy-windows.log
           grep -F 'test debug_log::tests::journal_discards_untrusted_failure_prose_on_write_and_legacy_reload ... ok' audit-debug-privacy-windows.log
           cargo test --locked -p archx-shared debug_log::tests
+          cargo test --locked -p archx-agent model_probe_echoed_credentials_are_not_saved_or_displayed | tee audit-probe-privacy-windows.log
+          grep -F "test app::tests::model_probe_echoed_credentials_are_not_saved_or_displayed ... ok" audit-probe-privacy-windows.log
           cargo test --locked -p archx-agent single_test_vault_failure_does_not_deselect_an_unattempted_model
           cargo test --locked -p archx-agent single_test_with_earlier_sent_attempt_is_still_deselected_after_vault_failure
           cargo test --locked -p archx-agent chat_vault_failure_after_key_selection_restores_the_draft

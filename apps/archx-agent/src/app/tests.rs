@@ -1150,3 +1150,31 @@ fn debug_clear_removes_saved_journal_and_reports_export_limitation() {
     assert!(notice.contains("journal cleared"));
     assert!(notice.contains("exported files are not deleted"));
 }
+
+#[test]
+fn model_probe_echoed_credentials_are_not_saved_or_displayed() {
+    let _dir = ConfigDir::new("probe-echo-privacy");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    let fake_secret = "synthetic-echo-sensitive-value";
+    let reply = format!("OK {fake_secret}");
+    app.settings.probe_busy = true;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::CatalogProbeProgress(provider, nonce, "vendor/one".into(),
+        Ok((SecretText::new(reply.clone()), 10)), crate::test_journal::Source::Provider));
+    assert!(app.settings.probe_results[0].1);
+    assert!(!app.settings.probe_results[0].2.contains(fake_secret));
+    let disk = std::fs::read_to_string(storage::Area::ModelTests.path()).unwrap();
+    assert!(!disk.contains(fake_secret));
+
+    let outcome = AttemptOutcome {
+        provider, model: "vendor/one".into(), key_failures: vec![],
+        reply: Reply { content: reply, ..Reply::default() }, trace: provider_api::Trace::default(),
+        attempts: 1, key_id: 1, journal_id: 0,
+    };
+    let _ = app.update(Message::AttemptDone(0, true, Box::new(outcome)));
+    assert!(app.settings.test_evidence.as_deref().unwrap().contains("found"));
+    assert!(!app.settings.test_evidence.as_deref().unwrap().contains(fake_secret));
+    let disk = std::fs::read_to_string(storage::Area::ModelTests.path()).unwrap();
+    assert!(!disk.contains(fake_secret));
+}

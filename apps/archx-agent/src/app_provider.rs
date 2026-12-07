@@ -565,10 +565,9 @@ impl App {
                 && self.settings.probe_busy && self.settings.probe_nonce == nonce => {
                 let (ok, mut output) = match result {
                     Ok((text, ms)) => {
-                        let received: String = text.0.chars().filter(|c| !c.is_control() || *c == '\n').take(240).collect();
                         let expected = if self.settings.expected_word.is_empty() { "OK" } else { &self.settings.expected_word };
                         let passed = text.0.to_lowercase().contains(&expected.to_lowercase());
-                        (passed, format!("{ms} ms · {} · {received}", if passed { "expected word found" } else { "expected word missing" }))
+                        (passed, format!("{ms} ms · {} · response text withheld for privacy", if passed { "expected word found" } else { "expected word missing" }))
                     }
                     Err(error) => (false, error),
                 };

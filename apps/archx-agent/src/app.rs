@@ -1121,7 +1121,7 @@ impl App {
                     let word = if self.settings.expected_word.is_empty() { "OK".to_owned() } else { self.settings.expected_word.clone() };
                     let passed = received.to_lowercase().contains(&word.to_lowercase());
                     self.settings.test_busy = false;
-                    self.settings.test_evidence = Some(format!("Sent: Reply with the word {word}.  ·  Received: {received}  ·  Expected word: {}",
+                    self.settings.test_evidence = Some(format!("Expected word: {} · response text withheld for privacy",
                         if passed { "found" } else { "not found" }));
                     if passed {
                         self.settings.status = format!("Test passed in {} ms using key {}.",
@@ -1217,7 +1217,7 @@ impl App {
                         let passed = received.to_lowercase().contains(&word.to_lowercase());
                         (if passed { "Generation probe received the expected word (not a permanent availability guarantee).".to_owned() }
                             else { "Generation returned text, but the expected word was not found.".to_owned() },
-                         format!("Sent: Reply with the word {word}.  ·  Received: {received}  ·  Expected word: {}", if passed { "found" } else { "not found" }))
+                         format!("Expected word: {} · response text withheld for privacy", if passed { "found" } else { "not found" }))
                     }
                     Err(error) => (error.clone(), format!("Sent: Reply with the word {word}.  ·  Failed: {error}")),
                 };
