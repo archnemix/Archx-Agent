@@ -1,5 +1,5 @@
 name: Full workspace verification
-# Includes native UI interaction and preserved failure evidence.
+# Includes native UI interaction and preserved failure evidence. Model-test pacing and privacy regression pass.
 on:
   push:
     branches: [arena/53d9bc26-archx-agent]

@@ -1178,3 +1178,22 @@ fn model_probe_echoed_credentials_are_not_saved_or_displayed() {
     let disk = std::fs::read_to_string(storage::Area::ModelTests.path()).unwrap();
     assert!(!disk.contains(fake_secret));
 }
+
+#[test]
+fn probe_cancel_marks_inflight_and_ignores_late_events() {
+    let _dir = ConfigDir::new("probe-cancel-inflight");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    app.settings.probe_busy = true;
+    let nonce = app.settings.probe_nonce;
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 42)));
+    assert_eq!(app.journal.entries().len(), 1);
+    assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Pending);
+    let _ = app.update(Message::CancelCatalogProbe);
+    assert!(!app.settings.probe_busy);
+    assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Failed);
+    assert!(app.probe_journal_pending.is_none());
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 5, 5, 10, None)));
+    assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Failed);
+    assert!(app.settings.probe_results.is_empty());
+}

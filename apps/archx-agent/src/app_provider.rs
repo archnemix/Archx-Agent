@@ -1494,6 +1494,20 @@ mod probe_scheduler_tests {
     }
 
     #[test]
+    fn real_probe_gate_waits_for_key_spacing_and_waiter_cancellation() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        runtime.block_on(async {
+            let provider = Provider::Custom;
+            let key_id = u64::MAX - 2; // synthetic, never an OS-vault lookup
+            wait_for_probe_slot(provider, key_id).await;
+            let start = std::time::Instant::now();
+            assert!(tokio::time::timeout(Duration::from_millis(50), wait_for_probe_slot(provider, key_id)).await.is_err());
+            wait_for_probe_slot(provider, key_id).await;
+            assert!(start.elapsed() >= Duration::from_millis(PROBE_KEY_INTERVAL_MS));
+        });
+    }
+
+    #[test]
     fn one_key_probe_run_stays_sequential_and_obeys_a_longer_cooldown() {
         let mut schedule = ProbeSchedule::new(&[7], &KeyHealthSet::new(), 0);
         assert_eq!(schedule.next(0), (7, 0));
