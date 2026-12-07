@@ -170,7 +170,8 @@ pub struct Finished {
 pub enum ProbeEvent {
     Keys(Vec<u64>),
     Waiting(u64),
-    Started(String, u64, usize),
+    // The request waits until the UI has persisted its pending journal entry.
+    Started(String, u64, usize, std::sync::Arc<std::sync::atomic::AtomicU8>),
     Finished(u64, u128, usize, usize, Option<Failure>),
     Result(String, Result<(SecretText, u128), String>, crate::test_journal::Source),
 }
@@ -1357,7 +1358,12 @@ impl App {
         if !test && self.snapshot.is_none() { self.apply_memory_stage(); }
         let request_bytes = provider_api::request_size(provider, &model, &turns, if test { TEST_OUTPUT_TOKENS } else { CHAT_OUTPUT_TOKENS });
         let journal_id = self.journal.begin(provider.name(), model.clone(), plan.first().copied().unwrap_or(0), streamed, request_bytes);
-        self.save_journal();
+        if !self.save_journal() && test {
+            self.journal.finish_failed(journal_id, 0, diagnostics::invalid_input(), String::new());
+            self.settings.test_busy = false;
+            self.settings.status = "Test not sent: the Debug journal could not be saved. Check its storage permissions.".into();
+            return Task::none();
+        }
 
         let task = Task::sip(sipper(async move |mut progress| {
             let mut attempts = 0usize;

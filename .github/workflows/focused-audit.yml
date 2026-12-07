@@ -25,6 +25,8 @@ jobs:
           cargo test --locked -p archx-shared verified_count_refuses_missing_indexed_credentials
           dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared -- --exact credentials::tests::ci_os_vault_verified_counts' | tee audit-vault-linux.log
           grep -F 'test credentials::tests::ci_os_vault_verified_counts ... ok' audit-vault-linux.log
+          cargo test --locked -p archx-agent probe_start_acknowledges_only_after_journal_persistence | tee audit-probe-ack.log
+          grep -F "test app::tests::probe_start_acknowledges_only_after_journal_persistence ... ok" audit-probe-ack.log
           cargo test --locked -p archx-agent probe_cancel_marks_inflight_and_ignores_late_events | tee audit-probe-cancel.log
           grep -F "test app::tests::probe_cancel_marks_inflight_and_ignores_late_events ... ok" audit-probe-cancel.log
           cargo test --locked -p archx-agent probe_scheduler_tests | tee audit-probe-schedule.log
@@ -68,6 +70,8 @@ jobs:
           cargo test --locked -p archx-shared untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries | tee audit-model-privacy.log
           grep -F "test debug_log::tests::untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries ... ok" audit-model-privacy.log
           cargo test --locked -p archx-shared debug_log::tests
+          cargo test --locked -p archx-agent probe_start_acknowledges_only_after_journal_persistence | tee audit-probe-ack.log
+          grep -F "test app::tests::probe_start_acknowledges_only_after_journal_persistence ... ok" audit-probe-ack.log
           cargo test --locked -p archx-agent probe_cancel_marks_inflight_and_ignores_late_events | tee audit-probe-cancel.log
           grep -F "test app::tests::probe_cancel_marks_inflight_and_ignores_late_events ... ok" audit-probe-cancel.log
           cargo test --locked -p archx-agent probe_scheduler_tests | tee audit-probe-schedule.log

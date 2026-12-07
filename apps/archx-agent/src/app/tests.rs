@@ -530,7 +530,7 @@ fn probe_events_persist_request_metadata_and_no_reply_body() {
     app.settings.probe_busy = true;
     let nonce = app.settings.probe_nonce;
     let provider = app.settings.provider;
-    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 7, 123)));
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 7, 123, std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)))));
     let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(7, 20, 5, 50, None)));
     assert_eq!(app.journal.entries().len(), 1);
     assert_eq!(app.journal.entries()[0].key_id, 7);
@@ -627,7 +627,7 @@ fn explicit_probe_distinguishes_temporary_failure_from_invalid_model() {
     for _ in 0..4 {
         app.settings.bulk_selected.insert("vendor/one".into());
         app.settings.catalog_selected[provider.index()] = vec!["vendor/one".into()];
-        let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+        let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100, std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)))));
         let failure = Failure { diagnosis: diagnostics::from_http(503, Some("overloaded")),
             trace: provider_api::Trace::default(), may_have_billed: true };
         let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
@@ -648,7 +648,7 @@ fn explicit_probe_uses_real_model_diagnosis_not_guessed_status() {
     app.keys.sync(&[1]);
     let provider = app.settings.provider;
     let nonce = app.settings.probe_nonce;
-    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100, std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)))));
     let failure = Failure { diagnosis: diagnostics::from_http(400, Some("unknown model")),
         trace: provider_api::Trace::default(), may_have_billed: true };
     let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
@@ -969,7 +969,7 @@ fn a_probe_records_cooldown_for_the_actual_key() {
     app.keys.sync(&[1, 2]);
     let provider = app.settings.provider;
     let nonce = app.settings.probe_nonce;
-    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100)));
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 100, std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)))));
     let failure = Failure { diagnosis: archx_shared::diagnostics::from_http(429, Some("rate limit")),
         trace: provider_api::Trace::default(), may_have_billed: true };
     let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 25, 0, 30, Some(failure))));
@@ -1186,7 +1186,7 @@ fn probe_cancel_marks_inflight_and_ignores_late_events() {
     let provider = app.settings.provider;
     app.settings.probe_busy = true;
     let nonce = app.settings.probe_nonce;
-    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 42)));
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Started("vendor/one".into(), 1, 42, std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0)))));
     assert_eq!(app.journal.entries().len(), 1);
     assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Pending);
     let _ = app.update(Message::CancelCatalogProbe);
@@ -1196,4 +1196,29 @@ fn probe_cancel_marks_inflight_and_ignores_late_events() {
     let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 5, 5, 10, None)));
     assert_eq!(app.journal.entries()[0].outcome, debug_log::Outcome::Failed);
     assert!(app.settings.probe_results.is_empty());
+}
+
+#[test]
+fn probe_start_acknowledges_only_after_journal_persistence() {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    use std::sync::Arc;
+    let dir = ConfigDir::new("probe-journal-ack");
+    let mut app = configured();
+    let provider = app.settings.provider;
+    app.settings.probe_busy = true;
+    let nonce = app.settings.probe_nonce;
+    let ok = Arc::new(AtomicU8::new(0));
+    let _ = app.update(Message::ProbeEvent(provider, nonce,
+        ProbeEvent::Started("vendor/one".into(), 1, 42, ok.clone())));
+    assert_eq!(ok.load(Ordering::Acquire), 1);
+    assert!(storage::load_body(storage::Area::Debug).is_some());
+    let _ = app.update(Message::ProbeEvent(provider, nonce, ProbeEvent::Finished(1, 1, 1, 1, None)));
+    // A directory at the temporary-file path reliably prevents the next save.
+    std::fs::create_dir_all(dir.path.join("debug-journal.json.tmp")).unwrap();
+    let failed = Arc::new(AtomicU8::new(0));
+    let _ = app.update(Message::ProbeEvent(provider, nonce,
+        ProbeEvent::Started("vendor/two".into(), 1, 42, failed.clone())));
+    assert_eq!(failed.load(Ordering::Acquire), 2);
+    assert!(app.probe_journal_pending.is_none());
+    assert_eq!(app.journal.entries().last().unwrap().outcome, debug_log::Outcome::Failed);
 }

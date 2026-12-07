@@ -528,9 +528,18 @@ impl App {
                     ProbeEvent::Waiting(seconds) => {
                         self.settings.status = format!("Waiting {seconds} seconds for a key's test pacing or cooldown. Stop testing remains available.");
                     }
-                    ProbeEvent::Started(model, key_id, request_bytes) => {
+                    ProbeEvent::Started(model, key_id, request_bytes, ack) => {
                         self.probe_journal_pending = Some(self.journal.begin(provider.name(), model, key_id, false, request_bytes));
-                        self.save_journal();
+                        let saved = self.save_journal();
+                        if !saved {
+                            if let Some(id) = self.probe_journal_pending.take() {
+                                self.journal.finish_failed(id, 0, diagnostics::invalid_input(), String::new());
+                            }
+                        }
+                        // Never send if recording failed. The producer waits for
+                        // this acknowledgement, so cancellation cannot race a
+                        // queued Started event and hide an already-sent request.
+                        ack.store(if saved { 1 } else { 2 }, std::sync::atomic::Ordering::Release);
                     }
                     ProbeEvent::Finished(key_id, ms, chars, bytes, failure) => {
                         if let Some(failure) = &failure {
@@ -1195,7 +1204,19 @@ impl App {
                         wait_for_probe_slot(provider, key_id).await;
                         let turns = vec![Turn { role: "user", content: format!("Reply with the word {word}.") }];
                         let request_bytes = provider_api::request_size(provider, &id, &turns, 256);
-                        sender.send(ProbeEvent::Started(id.clone(), key_id, request_bytes)).await;
+                        let ack = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
+                        sender.send(ProbeEvent::Started(id.clone(), key_id, request_bytes, ack.clone())).await;
+                        let recorded = loop {
+                            match ack.load(std::sync::atomic::Ordering::Acquire) {
+                                1 => break true,
+                                2 => break false,
+                                _ => tokio::time::sleep(Duration::from_millis(10)).await,
+                            }
+                        };
+                        if !recorded {
+                            sender.send(ProbeEvent::Result(id, Err("Debug journal could not be saved; test was not sent.".into()), test_journal::Source::NotSent)).await;
+                            continue;
+                        }
                         let start = std::time::Instant::now();
                         scheduler.sent(key_id, started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
                         let response = provider_api::send_via(provider, id.clone(), key, turns, 256, &registry).await;
@@ -1357,9 +1378,13 @@ impl App {
         self.save_journal();
     }
 
-    pub(super) fn save_journal(&mut self) {
-        if let Err(error) = storage::save(storage::Area::Debug, self.journal.to_json()) {
-            if self.journal.len() > 0 { self.notice = Some(error.message()); }
+    pub(super) fn save_journal(&mut self) -> bool {
+        match storage::save(storage::Area::Debug, self.journal.to_json()) {
+            Ok(()) => true,
+            Err(error) => {
+                if !self.journal.is_empty() { self.notice = Some(error.message()); }
+                false
+            }
         }
     }
 }
