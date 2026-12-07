@@ -214,14 +214,14 @@ impl Journal {
     }
 
     /// Records the start of a request and returns its id for the completion.
-    pub fn begin(&mut self, provider: &'static str, model: String, key_id: u64, streamed: bool, request_bytes: usize) -> u64 {
+    pub fn begin(&mut self, provider: &'static str, _model: String, key_id: u64, streamed: bool, request_bytes: usize) -> u64 {
         let id = self.next_id;
         self.next_id = self.next_id.saturating_add(1);
         self.entries.push(Entry {
             id,
             at: crate::storage::now_secs(),
             provider,
-            model,
+            model: WITHHELD_MODEL.to_owned(),
             key_id,
             streamed,
             outcome: Outcome::Pending,
@@ -470,6 +470,7 @@ mod tests {
         journal.finish_ok(id, 2, 3, 0, 4);
         assert!(!journal.to_json().to_string().contains(secret));
         assert!(!journal.export().contains(secret));
+        assert!(!journal.entries()[0].summary().contains(secret));
         let legacy = json!({"entries": [{"id": 1, "provider": "OpenRouter", "model": secret}]});
         let loaded = Journal::from_json(&legacy);
         assert!(!loaded.to_json().to_string().contains(secret));

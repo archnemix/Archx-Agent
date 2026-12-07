@@ -529,10 +529,12 @@ impl App {
                         self.settings.status = format!("Waiting {seconds} seconds for a key's test pacing or cooldown. Stop testing remains available.");
                     }
                     ProbeEvent::Started(model, key_id, request_bytes, ack) => {
-                        self.probe_journal_pending = Some(self.journal.begin(provider.name(), model, key_id, false, request_bytes));
+                        let id = self.journal.begin(provider.name(), model.clone(), key_id, false, request_bytes);
+                        // Keep the ID outside Debug only for in-flight model-health updates.
+                        self.probe_journal_pending = Some((id, model));
                         let saved = self.save_journal();
                         if !saved {
-                            if let Some(id) = self.probe_journal_pending.take() {
+                            if let Some((id, _)) = self.probe_journal_pending.take() {
                                 self.journal.finish_failed(id, 0, diagnostics::invalid_input(), String::new());
                             }
                         }
@@ -546,18 +548,16 @@ impl App {
                             self.keys.record_failure(key_id, &failure.diagnosis, storage::now_secs());
                         } else { self.keys.record_success(key_id, storage::now_secs()); }
                         let _ = self.persist_settings();
-                        if let Some(id) = self.probe_journal_pending.take() {
+                        if let Some((id, model)) = self.probe_journal_pending.take() {
                             if let Some(failure) = failure {
                                 // Use the actual structured diagnosis, never a redacted
                                 // display string or a guessed HTTP status, for health.
-                                if let Some(model) = self.journal.entries().iter().find(|entry| entry.id == id).map(|entry| entry.model.clone()) {
-                                    if failure.diagnosis.retries_model() {
-                                        if let Some(note) = self.model_health.record_failure(&model, &failure.diagnosis, storage::now_secs()) {
-                                            self.notice = Some(note);
-                                        }
+                                if failure.diagnosis.retries_model() {
+                                    if let Some(note) = self.model_health.record_failure(&model, &failure.diagnosis, storage::now_secs()) {
+                                        self.notice = Some(note);
                                     }
-                                    let _ = self.persist_settings();
                                 }
+                                let _ = self.persist_settings();
                                 self.journal.finish_failed(id, ms, failure.diagnosis, failure.trace.provider_message);
                             } else {
                                 self.journal.finish_ok(id, ms, chars, 0, bytes);
@@ -1128,7 +1128,7 @@ impl App {
     }
 
     fn cancel_probe_journal(&mut self) {
-        if let Some(id) = self.probe_journal_pending.take() {
+        if let Some((id, _)) = self.probe_journal_pending.take() {
             let diagnosis = diagnostics::Diagnosis {
                 stage: diagnostics::Stage::Request, owner: diagnostics::Owner::Agent,
                 http_status: None, cooldown: None, retry_after: None,

@@ -394,7 +394,7 @@ pub struct App {
     pub endpoint_draft: Option<(endpoints::Kind, String)>,
     /// The last explicit probe run's handle, so Stop can abort it.
     pub probe_handle: Option<iced::task::Handle>,
-    pub probe_journal_pending: Option<u64>,
+    pub probe_journal_pending: Option<(u64, String)>,
     pub display: DisplaySettings,
     pub meta: Option<model_meta::Registry>,
     pub meta_checked: Option<u64>,
@@ -1249,11 +1249,9 @@ impl App {
 
     /// Sends the composer text (or runs the explicit settings test).
     ///
-    /// Key policy (item 2): the rotation state chooses one key that is not
-    /// resting; if the provider blames the key and another healthy key exists,
-    /// the request is retried exactly once on the next key. Every attempt is
-    /// recorded in the journal, and a model-specific refusal disables the model
-    /// (never the key).
+    /// Single-model tests use one rotated key and do not retry automatically.
+    /// Chat may fall back to another key after a key-specific refusal; chat
+    /// fallback attempts are not yet separately recorded in the journal.
     pub(crate) fn send_chat(&mut self, test: bool) -> Task<Message> {
         self.send_chat_inner(test, false)
     }
