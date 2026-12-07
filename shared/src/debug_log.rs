@@ -7,7 +7,7 @@
 //! mirrored to `debug-journal.json` (the `Debug` storage area), which the Settings
 //! page can read, filter, export and wipe.
 //!
-//! Only metadata is stored: provider, model, key slot number, timings, byte
+//! Only metadata is stored: provider, key slot number, timings, byte
 //! counts, HTTP status and a diagnosis. New transport traces omit raw provider error text.
 //! The prompt and answer bodies are never recorded.
 
@@ -16,6 +16,9 @@ use serde_json::{json, Value};
 use crate::diagnostics::{Diagnosis, Owner, Stage};
 
 pub const MAX_ENTRIES: usize = 200;
+// Model IDs are untrusted input: a user or provider can put a credential in
+// one, even a very short credential. Never serialize or export the raw ID.
+const WITHHELD_MODEL: &str = "[model withheld]";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -112,7 +115,7 @@ impl Entry {
             "id": self.id,
             "at": self.at,
             "provider": self.provider,
-            "model": self.model,
+            "model": WITHHELD_MODEL,
             "key_id": self.key_id,
             "streamed": self.streamed,
             "outcome": self.outcome.label(),
@@ -142,7 +145,7 @@ impl Entry {
             id: value.get("id").and_then(Value::as_u64)?,
             at: value.get("at").and_then(Value::as_u64).unwrap_or(0),
             provider,
-            model: value.get("model").and_then(Value::as_str).unwrap_or("").chars().take(200).collect(),
+            model: WITHHELD_MODEL.to_owned(),
             key_id: value.get("key_id").and_then(Value::as_u64).unwrap_or(0),
             streamed: value.get("streamed").and_then(Value::as_bool).unwrap_or(false),
             outcome: match value.get("outcome").and_then(Value::as_str) {
@@ -340,7 +343,7 @@ impl Journal {
         for entry in self.entries.iter().rev() {
             text.push_str(&format!(
                 "#{:04} {} · {} · {} · key {} · {} · {} ms · in {} B · out {} B · {} chars\n",
-                entry.id, entry.provider, entry.model, entry.outcome.label(),
+                entry.id, entry.provider, WITHHELD_MODEL, entry.outcome.label(),
                 if entry.key_id == 0 { "none".to_owned() } else { format!("#{}", entry.key_id) },
                 entry.status.map_or("-".to_owned(), |status| status.to_string()),
                 entry.duration_ms, entry.request_bytes, entry.response_bytes, entry.chars));
@@ -417,7 +420,7 @@ mod tests {
         assert_eq!(journal.len(), MAX_ENTRIES);
         let restored = Journal::from_json(&journal.to_json());
         assert_eq!(restored.len(), MAX_ENTRIES);
-        assert_eq!(restored.entries().last().map(|entry| entry.model.clone()), Some(format!("m{}", MAX_ENTRIES + 11)));
+        assert_eq!(restored.entries().last().map(|entry| entry.model.as_str()), Some(WITHHELD_MODEL));
         // A hostile document cannot grow the journal past the bound.
         let many: Vec<_> = (0..500).map(|n| json!({"id": n + 1, "provider": "OpenAI", "model": "x"})).collect();
         assert_eq!(Journal::from_json(&json!({ "entries": many })).len(), MAX_ENTRIES);
@@ -456,6 +459,22 @@ mod tests {
         assert!(!restored.to_json().to_string().contains(secret));
         assert_eq!(restored.entries()[0].status, None); // absent entry status is not invented
         assert_eq!(restored.entries()[0].diagnosis.as_ref().unwrap().http_status, Some(401));
+    }
+
+
+    #[test]
+    fn untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries() {
+        let secret = "short.key!?";
+        let mut journal = Journal::new();
+        let id = journal.begin("OpenRouter", format!("vendor/{secret}"), 1, false, 42);
+        journal.finish_ok(id, 2, 3, 0, 4);
+        assert!(!journal.to_json().to_string().contains(secret));
+        assert!(!journal.export().contains(secret));
+        let legacy = json!({"entries": [{"id": 1, "provider": "OpenRouter", "model": secret}]});
+        let loaded = Journal::from_json(&legacy);
+        assert!(!loaded.to_json().to_string().contains(secret));
+        assert!(!loaded.export().contains(secret));
+        assert!(!loaded.entries()[0].summary().contains(secret));
     }
 
     #[test]

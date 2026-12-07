@@ -19,6 +19,8 @@ jobs:
           set -euo pipefail
           cargo test --locked -p archx-shared journal_discards_untrusted_failure_prose_on_write_and_legacy_reload | tee audit-debug-privacy-linux.log
           grep -F "test debug_log::tests::journal_discards_untrusted_failure_prose_on_write_and_legacy_reload ... ok" audit-debug-privacy-linux.log
+          cargo test --locked -p archx-shared untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries | tee audit-model-privacy.log
+          grep -F "test debug_log::tests::untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries ... ok" audit-model-privacy.log
           cargo test --locked -p archx-shared debug_log::tests
           cargo test --locked -p archx-shared verified_count_refuses_missing_indexed_credentials
           dbus-run-session -- bash -eu -c 'echo ci-only-password | gnome-keyring-daemon --unlock --components=secrets >/dev/null; ARCHX_TEST_ISOLATED_OS_VAULT=1 cargo test --locked -p archx-shared -- --exact credentials::tests::ci_os_vault_verified_counts' | tee audit-vault-linux.log
@@ -58,6 +60,8 @@ jobs:
           grep -F 'test credentials::tests::ci_os_vault_verified_counts ... ok' audit-vault-windows.log
           cargo test --locked -p archx-shared journal_discards_untrusted_failure_prose_on_write_and_legacy_reload | tee audit-debug-privacy-windows.log
           grep -F 'test debug_log::tests::journal_discards_untrusted_failure_prose_on_write_and_legacy_reload ... ok' audit-debug-privacy-windows.log
+          cargo test --locked -p archx-shared untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries | tee audit-model-privacy.log
+          grep -F "test debug_log::tests::untrusted_model_ids_are_never_serialized_or_exported_even_for_legacy_entries ... ok" audit-model-privacy.log
           cargo test --locked -p archx-shared debug_log::tests
           cargo test --locked -p archx-agent model_probe_echoed_credentials_are_not_saved_or_displayed | tee audit-probe-privacy-windows.log
           grep -F "test app::tests::model_probe_echoed_credentials_are_not_saved_or_displayed ... ok" audit-probe-privacy-windows.log

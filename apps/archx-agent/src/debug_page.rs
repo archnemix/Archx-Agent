@@ -77,7 +77,7 @@ pub fn view(journal: &Journal, filter: Filter, selected: Option<u64>, help_open:
     let mut list = column![].spacing(4).width(Fill);
     if entries.is_empty() {
         list = list.push(text(if total == 0 {
-            "No requests recorded yet. Every send, test and probe appears here with its outcome."
+            "No requests recorded yet. Some fallback attempts are not individually logged."
         } else {
             "No request matches this filter."
         }).size(12).color(style::GREY));
